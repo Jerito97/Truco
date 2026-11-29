@@ -120,6 +120,38 @@ export function filterPicaPicaDuelsAgainst(duels: PicaPicaDuelEntry[], rivalId: 
   return duels.filter((d) => (d.rivalId !== undefined ? d.rivalId === rivalId : d.rivalName === rivalName))
 }
 
+// Mismo criterio que computePicaPicaMatchRecord (a nivel PARTIDO: si jugaste
+// pica-pica contra este rival más de una vez en el mismo partido, suma esos
+// duelos y el neto decide si ese partido fue ganado/empatado/perdido), pero a
+// partir de una lista de duelos ya filtrada a un rival puntual (ver
+// filterPicaPicaDuelsAgainst) en vez de recorrer los partidos de nuevo. Para
+// el cara a cara del perfil: "jugamos pica-pica en 3 partidos" es un dato
+// distinto, y más esperable, que "jugamos 15 duelos" cuando hay rondas con
+// varios duelos por partido.
+export function computePicaPicaMatchRecordFromDuels(duels: PicaPicaDuelEntry[]): {
+  played: number
+  won: number
+  drawn: number
+  lost: number
+} {
+  const byMatch = new Map<string, { my: number; rival: number }>()
+  for (const d of duels) {
+    const entry = byMatch.get(d.matchId) ?? { my: 0, rival: 0 }
+    entry.my += d.myScore
+    entry.rival += d.rivalScore
+    byMatch.set(d.matchId, entry)
+  }
+  let won = 0
+  let drawn = 0
+  let lost = 0
+  for (const { my, rival } of byMatch.values()) {
+    if (my > rival) won += 1
+    else if (my < rival) lost += 1
+    else drawn += 1
+  }
+  return { played: won + drawn + lost, won, drawn, lost }
+}
+
 // Suma de (mis puntos - los del rival) en cada duelo: el diferencial total
 // de puntos de pica-pica, que no es lo mismo que el récord de ganados/
 // empatados/perdidos (un duelo ganado 5-4 pesa menos acá que uno ganado 5-0).

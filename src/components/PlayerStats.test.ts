@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   computePicaPicaMatchRecord,
+  computePicaPicaMatchRecordFromDuels,
   computePicaPicaPointDiff,
   computePicaPicaRivalStats,
   computeRivalStats,
@@ -177,6 +178,31 @@ describe('computePicaPicaRivalStats', () => {
     const stats = computePicaPicaRivalStats(duels)
     // El primero en la lista es el más reciente, así que su nombre es el que queda.
     expect(stats).toEqual([{ name: 'Nombre Nuevo', played: 2, won: 1, drawn: 0, lost: 1, pointDiff: 0 }])
+  })
+})
+
+describe('computePicaPicaMatchRecordFromDuels', () => {
+  it('sin duelos, todo en 0', () => {
+    expect(computePicaPicaMatchRecordFromDuels([])).toEqual({ played: 0, won: 0, drawn: 0, lost: 0 })
+  })
+
+  it('un duelo por partido: cada uno cuenta como un partido', () => {
+    const duels = [
+      duel({ matchId: 'm1', myScore: 3, rivalScore: 1 }),
+      duel({ matchId: 'm2', myScore: 0, rivalScore: 2 }),
+      duel({ matchId: 'm3', myScore: 2, rivalScore: 2 }),
+    ]
+    expect(computePicaPicaMatchRecordFromDuels(duels)).toEqual({ played: 3, won: 1, drawn: 1, lost: 1 })
+  })
+
+  it('varios duelos en el mismo partido (varias rondas) cuentan como UN solo partido, por el neto', () => {
+    const duels = [
+      duel({ matchId: 'm1', myScore: 3, rivalScore: 0 }), // ganó esta ronda
+      duel({ matchId: 'm1', myScore: 0, rivalScore: 1 }), // perdió esta otra
+      duel({ matchId: 'm2', myScore: 1, rivalScore: 1 }),
+    ]
+    // m1: neto 3 a 1 a favor → un solo partido ganado, no dos duelos sueltos
+    expect(computePicaPicaMatchRecordFromDuels(duels)).toEqual({ played: 2, won: 1, drawn: 1, lost: 0 })
   })
 })
 

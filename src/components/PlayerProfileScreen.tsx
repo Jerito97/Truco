@@ -4,6 +4,7 @@ import { useMatches } from '../state/useMatches'
 import { useStreaks } from '../state/useStreaks'
 import {
   computePicaPicaMatchRecord,
+  computePicaPicaMatchRecordFromDuels,
   computePicaPicaPointDiff,
   computeRivalStats,
   filterPicaPicaDuelsAgainst,
@@ -45,6 +46,13 @@ function HeadToHeadCard({ currentUser, player }: { currentUser: User; player: Us
   }
 
   const record = headToHeadRecord(matches, currentUser.id)
+  // Dos niveles distintos del mismo pica-pica: a nivel PARTIDO (si jugaron
+  // pica-pica más de una vez en el mismo partido, el neto de esos duelos
+  // decide un solo resultado — lo esperable, "jugamos pica-pica en 3
+  // partidos") y a nivel DUELO (cada ronda cuenta aparte, siempre un número
+  // más alto). Se muestra primero el de partido, por ser el dato principal,
+  // y el de duelo como detalle debajo.
+  const picaPicaMatchRecord = picaPicaDuels ? computePicaPicaMatchRecordFromDuels(picaPicaDuels) : null
   const picaPicaWon = picaPicaDuels?.filter((d) => d.myScore > d.rivalScore).length ?? 0
   const picaPicaDrawn = picaPicaDuels?.filter((d) => d.myScore === d.rivalScore).length ?? 0
   const picaPicaLost = picaPicaDuels?.filter((d) => d.myScore < d.rivalScore).length ?? 0
@@ -63,10 +71,18 @@ function HeadToHeadCard({ currentUser, player }: { currentUser: User; player: Us
         {matches.length} partido{matches.length === 1 ? '' : 's'} jugado{matches.length === 1 ? '' : 's'} entre ustedes
       </p>
 
-      {picaPicaDuels && picaPicaDuels.length > 0 && (
-        <div className="pt-2 mt-1" style={{ borderTop: '1px solid rgba(203, 170, 106, 0.15)' }}>
+      {picaPicaMatchRecord && picaPicaDuels && picaPicaDuels.length > 0 && (
+        <div className="pt-2 mt-1 space-y-1.5" style={{ borderTop: '1px solid rgba(203, 170, 106, 0.15)' }}>
+          <p className="text-xs font-bold" style={{ color: 'var(--color-paper-100)' }}>
+            Pica-Pica
+          </p>
           <p className="text-xs opacity-70">
-            Pica-Pica: {picaPicaWon}G - {picaPicaDrawn}E - {picaPicaLost}P
+            {picaPicaMatchRecord.played} partido{picaPicaMatchRecord.played === 1 ? '' : 's'}: {picaPicaMatchRecord.won}G -{' '}
+            {picaPicaMatchRecord.drawn}E - {picaPicaMatchRecord.lost}P
+          </p>
+          <p className="text-xs opacity-50">
+            {picaPicaDuels.length} duelo{picaPicaDuels.length === 1 ? '' : 's'}: {picaPicaWon}G - {picaPicaDrawn}E -{' '}
+            {picaPicaLost}P
           </p>
           <p
             className="font-num text-xs opacity-60"
