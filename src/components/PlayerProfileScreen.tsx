@@ -4,7 +4,9 @@ import { useMatches } from '../state/useMatches'
 import { useStreaks } from '../state/useStreaks'
 import {
   computePicaPicaMatchRecord,
+  computePicaPicaPointDiff,
   computeRivalStats,
+  filterPicaPicaDuelsAgainst,
   headToHeadRecord,
   listPicaPicaDuels,
   PlayerStatBlocks,
@@ -14,11 +16,24 @@ import { PersonIcon } from './icons'
 import { useScrollToTop } from '../state/useScrollToTop'
 import { ScreenHeader } from './ScreenHeader'
 
+const LOST_COLOR = '#d9695f'
+
+function signed(n: number): string {
+  return n > 0 ? `+${n}` : String(n)
+}
+
 // Cara a cara entre quien está mirando y el perfil que abrió: reusa el mismo
 // filtro "player + against" de /api/matches que ya usa el buscador de
-// Historial, solo que acá siempre es "vos vs esta persona".
+// Historial, solo que acá siempre es "vos vs esta persona". El pica-pica
+// entre ambos sale de esos mismos partidos (un duelo de pica-pica siempre es
+// entre dos jugadores de equipos contrarios, así que no puede haber pasado
+// en ningún otro partido que no esté ya en esta lista).
 function HeadToHeadCard({ currentUser, player }: { currentUser: User; player: User }) {
   const { matches } = useMatches(currentUser.id, 0, 'all', player.id, currentUser.id)
+  const picaPicaDuels = useMemo(
+    () => (matches ? filterPicaPicaDuelsAgainst(listPicaPicaDuels(matches, currentUser.id), player.id, player.name) : null),
+    [matches, currentUser.id, player.id, player.name],
+  )
 
   if (matches === null) return null
   if (matches.length === 0) {
@@ -30,6 +45,11 @@ function HeadToHeadCard({ currentUser, player }: { currentUser: User; player: Us
   }
 
   const record = headToHeadRecord(matches, currentUser.id)
+  const picaPicaWon = picaPicaDuels?.filter((d) => d.myScore > d.rivalScore).length ?? 0
+  const picaPicaDrawn = picaPicaDuels?.filter((d) => d.myScore === d.rivalScore).length ?? 0
+  const picaPicaLost = picaPicaDuels?.filter((d) => d.myScore < d.rivalScore).length ?? 0
+  const picaPicaDiff = picaPicaDuels ? computePicaPicaPointDiff(picaPicaDuels) : 0
+
   return (
     <div
       className="rounded-2xl border p-4 text-center space-y-1"
@@ -42,6 +62,20 @@ function HeadToHeadCard({ currentUser, player }: { currentUser: User; player: Us
       <p className="text-xs opacity-50">
         {matches.length} partido{matches.length === 1 ? '' : 's'} jugado{matches.length === 1 ? '' : 's'} entre ustedes
       </p>
+
+      {picaPicaDuels && picaPicaDuels.length > 0 && (
+        <div className="pt-2 mt-1" style={{ borderTop: '1px solid rgba(203, 170, 106, 0.15)' }}>
+          <p className="text-xs opacity-70">
+            Pica-Pica: {picaPicaWon}G - {picaPicaDrawn}E - {picaPicaLost}P
+          </p>
+          <p
+            className="font-num text-xs opacity-60"
+            style={{ color: picaPicaDiff > 0 ? 'var(--color-ember-500)' : picaPicaDiff < 0 ? LOST_COLOR : undefined }}
+          >
+            Diferencial: {signed(picaPicaDiff)}
+          </p>
+        </div>
+      )}
     </div>
   )
 }

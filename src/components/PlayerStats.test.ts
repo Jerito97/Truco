@@ -4,6 +4,7 @@ import {
   computePicaPicaPointDiff,
   computePicaPicaRivalStats,
   computeRivalStats,
+  filterPicaPicaDuelsAgainst,
   headToHeadRecord,
   listPicaPicaDuels,
   type PicaPicaDuelEntry,
@@ -167,6 +168,31 @@ describe('computePicaPicaRivalStats', () => {
     expect(stats).toContainEqual({ name: 'Mulo', played: 2, won: 1, drawn: 0, lost: 1, pointDiff: 0 })
     expect(stats).toContainEqual({ name: 'Patroclo', played: 1, won: 0, drawn: 1, lost: 0, pointDiff: 0 })
   })
+
+  it('agrupa por rivalId, no por nombre (sobrevive a un renombre)', () => {
+    const duels = [
+      duel({ rivalId: 'r1', rivalName: 'Nombre Nuevo', myScore: 5, rivalScore: 2 }),
+      duel({ rivalId: 'r1', rivalName: 'Nombre Viejo', myScore: 1, rivalScore: 4 }),
+    ]
+    const stats = computePicaPicaRivalStats(duels)
+    // El primero en la lista es el más reciente, así que su nombre es el que queda.
+    expect(stats).toEqual([{ name: 'Nombre Nuevo', played: 2, won: 1, drawn: 0, lost: 1, pointDiff: 0 }])
+  })
+})
+
+describe('filterPicaPicaDuelsAgainst', () => {
+  it('se queda solo con los duelos contra ese rival puntual', () => {
+    const duels = [
+      duel({ rivalId: 'r1', rivalName: 'Mulo' }),
+      duel({ rivalId: 'r2', rivalName: 'Patroclo' }),
+    ]
+    expect(filterPicaPicaDuelsAgainst(duels, 'r1', 'Mulo')).toEqual([duels[0]])
+  })
+
+  it('sin rivalId (partido muy viejo), cae al nombre', () => {
+    const duels = [duel({ rivalId: undefined, rivalName: 'Mulo' })]
+    expect(filterPicaPicaDuelsAgainst(duels, 'r1', 'Mulo')).toEqual(duels)
+  })
 })
 
 describe('listPicaPicaDuels', () => {
@@ -183,8 +209,20 @@ describe('listPicaPicaDuels', () => {
       }),
     ]
     expect(listPicaPicaDuels(matches, U)).toEqual([
-      { matchId: 'm1', playedAt: '2026-02-01T00:00:00.000Z', rivalName: 'Rival', myScore: 2, rivalScore: 1 },
+      { matchId: 'm1', playedAt: '2026-02-01T00:00:00.000Z', rivalId: 'rival-1', rivalName: 'Rival', myScore: 2, rivalScore: 1 },
     ])
+  })
+
+  it('si el duelo no guarda el id del rival (partido viejo), lo resuelve buscando el nombre en la lista de jugadores de ese mismo partido', () => {
+    const matches = [
+      match({
+        id: 'm1',
+        team_b_player_ids: ['rival-1'],
+        team_b_player_names: ['Rival'],
+        pica_pica_rounds: [{ duels: [{ aName: 'Yo', bName: 'Rival', scoreA: 2, scoreB: 1 }] }],
+      }),
+    ]
+    expect(listPicaPicaDuels(matches, U)[0].rivalId).toBe('rival-1')
   })
 
   it('un mismo partido jugado dos veces aparece como dos entradas separadas', () => {

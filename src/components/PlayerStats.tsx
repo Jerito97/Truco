@@ -19,6 +19,19 @@ function isMyDuel(
   return null
 }
 
+// Los duelos guardados antes de que empezáramos a persistir aId/bId no
+// tienen el id del rival, solo su nombre de aquel momento. Pero el partido
+// en sí SIEMPRE guardó la lista completa de sus jugadores con id y nombre
+// juntos (team_a_player_ids/names), así que no hace falta adivinar quién se
+// llama así hoy (eso sí podría pisar a otra persona si el nombre quedó
+// libre y alguien más lo tomó después): alcanza con buscar ese nombre
+// dentro de la lista de jugadores de ESE MISMO partido, que nunca cambia.
+function resolveRivalId(rivalId: string | undefined, rivalName: string, rivalIds: string[], rivalNames: string[]): string | undefined {
+  if (rivalId !== undefined) return rivalId
+  const idx = rivalNames.indexOf(rivalName)
+  return idx !== -1 ? rivalIds[idx] : undefined
+}
+
 // A nivel PARTIDO (no duelo): si jugaste pica-pica una sola vez en ese
 // partido, es lo mismo; si entraste varias veces en el mismo partido, suma
 // todos tus duelos de ESE partido y el resultado neto decide si ese partido
@@ -58,6 +71,11 @@ export function computePicaPicaMatchRecord(
 export interface PicaPicaDuelEntry {
   matchId: string
   playedAt: string
+  // Puede faltar si ni el duelo guardó el id (partido viejo) ni se pudo
+  // resolver buscando el nombre en la lista de jugadores de ese partido
+  // (no debería pasar, pero por las dudas se sigue pudiendo agrupar por
+  // nombre como antes).
+  rivalId?: string
   rivalName: string
   myScore: number
   rivalScore: number
@@ -76,9 +94,14 @@ export function listPicaPicaDuels(matches: FinishedMatch[], userId: string): Pic
         const side = isMyDuel(duel, userId, aIdx, bIdx, m.team_a_player_names, m.team_b_player_names)
         if (!side) continue
         if (duel.scoreA === 0 && duel.scoreB === 0) continue
+        const rivalId =
+          side === 'A'
+            ? resolveRivalId(duel.bId, duel.bName, m.team_b_player_ids, m.team_b_player_names)
+            : resolveRivalId(duel.aId, duel.aName, m.team_a_player_ids, m.team_a_player_names)
         entries.push({
           matchId: m.id,
           playedAt: m.played_at,
+          rivalId,
           rivalName: side === 'A' ? duel.bName : duel.aName,
           myScore: side === 'A' ? duel.scoreA : duel.scoreB,
           rivalScore: side === 'A' ? duel.scoreB : duel.scoreA,
@@ -87,6 +110,14 @@ export function listPicaPicaDuels(matches: FinishedMatch[], userId: string): Pic
     }
   }
   return entries
+}
+
+// Los duelos de un rival puntual (id conocido), para el cara a cara de
+// pica-pica entre dos personas específicas (PlayerProfileScreen). Si el
+// duelo no pudo resolver el id del rival (caso raro, ver PicaPicaDuelEntry),
+// cae al nombre como antes.
+export function filterPicaPicaDuelsAgainst(duels: PicaPicaDuelEntry[], rivalId: string, rivalName: string): PicaPicaDuelEntry[] {
+  return duels.filter((d) => (d.rivalId !== undefined ? d.rivalId === rivalId : d.rivalName === rivalName))
 }
 
 // Suma de (mis puntos - los del rival) en cada duelo: el diferencial total
@@ -107,19 +138,23 @@ export interface PicaPicaRivalStat {
 
 // Por duelo (no por partido, a diferencia de computePicaPicaMatchRecord):
 // agrupa los duelos de pica-pica por rival, para el desglose "contra cada
-// rival" de la pestaña de Pica-Pica. Agrupa por nombre (los duelos no
-// guardan el id del rival), igual que el resto de las estadísticas de
-// pica-pica de esta pantalla.
+// rival" de la pestaña de Pica-Pica. Agrupa por id (no por nombre, para no
+// separar a alguien que se renombró en dos entradas distintas) y cae al
+// nombre solo si no se pudo resolver el id (ver PicaPicaDuelEntry).
 export function computePicaPicaRivalStats(duels: PicaPicaDuelEntry[]): PicaPicaRivalStat[] {
   const map = new Map<string, PicaPicaRivalStat>()
   for (const d of duels) {
-    const entry = map.get(d.rivalName) ?? { name: d.rivalName, played: 0, won: 0, drawn: 0, lost: 0, pointDiff: 0 }
+    const key = d.rivalId ?? d.rivalName
+    // El primero en aparecer es el más reciente (los partidos llegan del más
+    // nuevo al más viejo), así que si hubo un renombre el nombre que queda
+    // es el actual.
+    const entry = map.get(key) ?? { name: d.rivalName, played: 0, won: 0, drawn: 0, lost: 0, pointDiff: 0 }
     entry.played += 1
     entry.pointDiff += d.myScore - d.rivalScore
     if (d.myScore > d.rivalScore) entry.won += 1
     else if (d.myScore < d.rivalScore) entry.lost += 1
     else entry.drawn += 1
-    map.set(d.rivalName, entry)
+    map.set(key, entry)
   }
   return Array.from(map.values())
 }
