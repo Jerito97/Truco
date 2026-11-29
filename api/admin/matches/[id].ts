@@ -39,6 +39,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       res.status(400).json({ error: 'Datos de partido inválidos' })
       return
     }
+    // No hay empates en este juego (siempre hay un ganador): un marcador
+    // 5-3 guardado con "ganó B" dejaría una estadística contradictoria con
+    // el marcador que se ve en la pantalla.
+    if (scoreA === scoreB || (winner === 'A') !== (scoreA > scoreB)) {
+      res.status(400).json({ error: 'El ganador no coincide con el marcador' })
+      return
+    }
 
     const updated = await pool.query(
       `update matches

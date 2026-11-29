@@ -102,6 +102,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         [fromUserId],
       )
 
+      // Fusionar está pensado para dos cuentas duplicadas de LA MISMA
+      // persona, que nunca pudieron haber jugado entre sí. Si alguna vez
+      // compartieron un partido (de cualquier lado), fusionarlos de todos
+      // modos dejaría ese partido con el mismo id de los dos lados (o
+      // repetido en el mismo equipo) — un registro sin sentido que además no
+      // se puede deshacer.
+      const playedTogether = matchesResult.rows.some(
+        (m) => m.team_a_player_ids.includes(intoUserId) || m.team_b_player_ids.includes(intoUserId),
+      )
+      if (playedTogether) {
+        await client.query('ROLLBACK')
+        res.status(409).json({ error: 'Estos dos usuarios ya jugaron algún partido juntos: no se pueden fusionar' })
+        return
+      }
+
       for (const m of matchesResult.rows) {
         const teamAPlayerIds: string[] = [...m.team_a_player_ids]
         const teamAPlayerNames: string[] = [...m.team_a_player_names]
