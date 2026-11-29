@@ -1,11 +1,12 @@
 import type { TournamentBoard } from '../api/_lib/tournament'
+import type { Tier } from '../api/_lib/tier'
 
 export interface User {
   id: string
   name: string
   created_at?: string
   is_admin?: boolean
-  tier?: 1 | 2 | 3 | null
+  tier?: Tier | null
 }
 
 export interface Pairing {

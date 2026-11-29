@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import type { FinishedMatch } from '../types'
+import type { Tier } from '../../api/_lib/tier'
 import { ChevronRightIcon, FlameIcon } from './icons'
 
 function isMyDuel(
@@ -138,21 +139,26 @@ const dividerStyle = { backgroundColor: 'rgba(203, 170, 106, 0.25)' }
 // como un bloque propio, separado de los demás.
 const blockStyle = { borderColor: 'rgba(203, 170, 106, 0.25)', backgroundColor: 'rgba(203, 170, 106, 0.04)' }
 
-export const TIER_STYLE: Record<1 | 2 | 3, { label: string; color: string; border: string }> = {
-  1: { label: 'Tier 1', color: 'var(--color-ember-500)', border: 'var(--color-ember-600)' },
-  2: { label: 'Tier 2', color: 'var(--color-paper-100)', border: 'var(--color-wood-600)' },
-  3: { label: 'Tier 3', color: 'var(--color-paper-100)', border: 'var(--color-wood-700)' },
+// La opacidad va incluida acá (no un "tier === N ? ... : ..." repetido en
+// cada lugar que lo pinta): va bajando a medida que el tier empeora, para
+// que Tier 1 brille y Tier 5 se note apagado de un vistazo.
+export const TIER_STYLE: Record<Tier, { label: string; color: string; border: string; opacity: number }> = {
+  1: { label: 'Tier 1', color: 'var(--color-ember-500)', border: 'var(--color-ember-600)', opacity: 1 },
+  2: { label: 'Tier 2', color: 'var(--color-paper-100)', border: 'var(--color-wood-600)', opacity: 1 },
+  3: { label: 'Tier 3', color: 'var(--color-paper-100)', border: 'var(--color-wood-700)', opacity: 0.85 },
+  4: { label: 'Tier 4', color: 'var(--color-paper-100)', border: 'var(--color-wood-700)', opacity: 0.7 },
+  5: { label: 'Tier 5', color: 'var(--color-paper-100)', border: 'var(--color-wood-800)', opacity: 0.55 },
 }
 
 // Versión chica para meter en una fila de lista (PlayersScreen, TeamPicker):
 // una pastilla con borde fino (no el recuadro grande y en mayúsculas de
 // TierBadge, que es para destacarlo solo, centrado).
-export function TierTag({ tier }: { tier: 1 | 2 | 3 }) {
+export function TierTag({ tier }: { tier: Tier }) {
   const s = TIER_STYLE[tier]
   return (
     <span
       className="text-xs font-bold shrink-0 px-2.5 py-1 rounded-full border"
-      style={{ color: s.color, borderColor: s.border, opacity: tier === 3 ? 0.7 : 1 }}
+      style={{ color: s.color, borderColor: s.border, opacity: s.opacity }}
     >
       {s.label}
     </span>
@@ -175,7 +181,7 @@ export function PlayerStatBlocks({
 }: {
   played: number
   won: number
-  streaks: { current: number; best: number; tier: 1 | 2 | 3 | null } | null
+  streaks: { current: number; best: number; tier: Tier | null } | null
   picaPicaMatchRecord: { played: number; won: number; drawn: number; lost: number } | null
   picaPicaDuels: PicaPicaDuelEntry[] | null
   rivalStats: { best: { name: string; wins: number } | null; worst: { name: string; losses: number } | null } | null
