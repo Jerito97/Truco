@@ -335,7 +335,6 @@ function EditMatchDialog({
   const [teamBName, setTeamBName] = useState('')
   const [scoreA, setScoreA] = useState('')
   const [scoreB, setScoreB] = useState('')
-  const [winner, setWinner] = useState<'A' | 'B'>('A')
 
   // Se re-arma con los datos del partido cada vez que se abre uno nuevo (en
   // vez de arrastrar lo que había quedado tipeado del partido anterior).
@@ -345,20 +344,20 @@ function EditMatchDialog({
     setTeamBName(match.team_b_name)
     setScoreA(String(match.score_a))
     setScoreB(String(match.score_b))
-    setWinner(match.winner)
   }, [match])
 
   if (!match) return null
 
   const parsedA = Number(scoreA)
   const parsedB = Number(scoreB)
-  const valid =
-    teamAName.trim().length > 0 &&
-    teamBName.trim().length > 0 &&
-    Number.isInteger(parsedA) &&
-    parsedA >= 0 &&
-    Number.isInteger(parsedB) &&
-    parsedB >= 0
+  const scoresValid = Number.isInteger(parsedA) && parsedA >= 0 && Number.isInteger(parsedB) && parsedB >= 0
+  // No hay empates en este juego (siempre hay un ganador): en vez de dejar
+  // elegir el ganador aparte del marcador (podía quedar uno sin el otro,
+  // ej. 5-3 guardado con "ganó B"), el ganador se calcula solo a partir del
+  // marcador y no se puede guardar mientras estén empatados.
+  const tied = scoresValid && parsedA === parsedB
+  const winner: 'A' | 'B' = parsedA > parsedB ? 'A' : 'B'
+  const valid = teamAName.trim().length > 0 && teamBName.trim().length > 0 && scoresValid && !tied
 
   return (
     <Overlay onDismiss={onCancel}>
@@ -401,30 +400,14 @@ function EditMatchDialog({
             style={scoreInputStyle}
           />
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => setWinner('A')}
-            className="py-2 rounded-lg text-xs font-bold border truncate px-1"
-            style={{
-              borderColor: winner === 'A' ? 'var(--color-ember-600)' : 'var(--color-wood-600)',
-              color: winner === 'A' ? 'var(--color-ember-500)' : 'var(--color-paper-100)',
-            }}
-          >
-            Ganó {teamAName.trim() || 'equipo A'}
-          </button>
-          <button
-            type="button"
-            onClick={() => setWinner('B')}
-            className="py-2 rounded-lg text-xs font-bold border truncate px-1"
-            style={{
-              borderColor: winner === 'B' ? 'var(--color-ember-600)' : 'var(--color-wood-600)',
-              color: winner === 'B' ? 'var(--color-ember-500)' : 'var(--color-paper-100)',
-            }}
-          >
-            Ganó {teamBName.trim() || 'equipo B'}
-          </button>
-        </div>
+        <p
+          className="text-xs text-center font-bold py-1"
+          style={{ color: tied ? '#d9695f' : 'var(--color-ember-500)' }}
+        >
+          {tied
+            ? 'El marcador no puede quedar empatado'
+            : `Ganó ${winner === 'A' ? teamAName.trim() || 'equipo A' : teamBName.trim() || 'equipo B'}`}
+        </p>
       </div>
       <DialogButtons
         cancelLabel="Cancelar"
