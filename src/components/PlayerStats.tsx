@@ -154,6 +154,18 @@ export function computeRivalStats(matches: FinishedMatch[], userId: string) {
   return { best, worst }
 }
 
+// Record de partidos (no duelos de pica-pica) jugados por playerId en
+// equipos contrarios dentro de la lista recibida — se usa junto al filtro
+// "player + against" de /api/matches, que ya deja solo esos cara a cara.
+export function headToHeadRecord(matches: FinishedMatch[], playerId: string): { wins: number; losses: number } {
+  let wins = 0
+  for (const m of matches) {
+    const onA = m.team_a_player_ids.includes(playerId)
+    if ((onA && m.winner === 'A') || (!onA && m.winner === 'B')) wins++
+  }
+  return { wins, losses: matches.length - wins }
+}
+
 export function StatBlock({ value, label, valueColor }: { value: ReactNode; label: string; valueColor?: string }) {
   return (
     <div className="flex-1 text-center">

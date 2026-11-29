@@ -7,6 +7,7 @@ import { MatchRow } from './MatchRow'
 import { MatchDetailScreen } from './MatchDetailScreen'
 import { SearchIcon } from './icons'
 import { ScreenHeader } from './ScreenHeader'
+import { headToHeadRecord } from './PlayerStats'
 
 function PlayerSearchInput({
   placeholder,
@@ -100,15 +101,6 @@ function PlayerSearchInput({
       )}
     </div>
   )
-}
-
-function headToHeadRecord(matches: FinishedMatch[], playerId: string) {
-  let wins = 0
-  for (const m of matches) {
-    const onA = m.team_a_player_ids.includes(playerId)
-    if ((onA && m.winner === 'A') || (!onA && m.winner === 'B')) wins++
-  }
-  return { wins, losses: matches.length - wins }
 }
 
 function PlayerFilterBar({

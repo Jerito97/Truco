@@ -4,6 +4,7 @@ import {
   computePicaPicaPointDiff,
   computePicaPicaRivalStats,
   computeRivalStats,
+  headToHeadRecord,
   listPicaPicaDuels,
   type PicaPicaDuelEntry,
 } from './PlayerStats'
@@ -80,6 +81,21 @@ describe('computeRivalStats', () => {
     // Cualquiera de los dos rivales del otro equipo es un candidato válido a
     // "más ganado" con 1 victoria cada uno; alcanza con que no cuente a mate.
     expect(['Rival1', 'Rival2']).toContain(best?.name)
+  })
+})
+
+describe('headToHeadRecord', () => {
+  it('sin partidos, 0 a 0', () => {
+    expect(headToHeadRecord([], U)).toEqual({ wins: 0, losses: 0 })
+  })
+
+  it('cuenta victorias y derrotas de playerId sin importar de qué lado jugó', () => {
+    const matches = [
+      match({ winner: 'A' }), // U en A, gana
+      match({ team_a_player_ids: ['rival-1'], team_a_player_names: ['Rival'], team_b_player_ids: [U], team_b_player_names: ['Yo'], winner: 'A' }), // U en B, pierde
+      match({ winner: 'B' }), // U en A, pierde
+    ]
+    expect(headToHeadRecord(matches, U)).toEqual({ wins: 1, losses: 2 })
   })
 })
 
