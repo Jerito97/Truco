@@ -89,6 +89,41 @@ export function listPicaPicaDuels(matches: FinishedMatch[], userId: string): Pic
   return entries
 }
 
+// Suma de (mis puntos - los del rival) en cada duelo: el diferencial total
+// de puntos de pica-pica, que no es lo mismo que el récord de ganados/
+// empatados/perdidos (un duelo ganado 5-4 pesa menos acá que uno ganado 5-0).
+export function computePicaPicaPointDiff(duels: PicaPicaDuelEntry[]): number {
+  return duels.reduce((sum, d) => sum + (d.myScore - d.rivalScore), 0)
+}
+
+export interface PicaPicaRivalStat {
+  name: string
+  played: number
+  won: number
+  drawn: number
+  lost: number
+  pointDiff: number
+}
+
+// Por duelo (no por partido, a diferencia de computePicaPicaMatchRecord):
+// agrupa los duelos de pica-pica por rival, para el desglose "contra cada
+// rival" de la pestaña de Pica-Pica. Agrupa por nombre (los duelos no
+// guardan el id del rival), igual que el resto de las estadísticas de
+// pica-pica de esta pantalla.
+export function computePicaPicaRivalStats(duels: PicaPicaDuelEntry[]): PicaPicaRivalStat[] {
+  const map = new Map<string, PicaPicaRivalStat>()
+  for (const d of duels) {
+    const entry = map.get(d.rivalName) ?? { name: d.rivalName, played: 0, won: 0, drawn: 0, lost: 0, pointDiff: 0 }
+    entry.played += 1
+    entry.pointDiff += d.myScore - d.rivalScore
+    if (d.myScore > d.rivalScore) entry.won += 1
+    else if (d.myScore < d.rivalScore) entry.lost += 1
+    else entry.drawn += 1
+    map.set(d.rivalName, entry)
+  }
+  return Array.from(map.values())
+}
+
 // Separada del componente para poder testearla sin armar un match real: para
 // cada rival (identificado por id, no por nombre, para no separar a alguien
 // que se renombró en dos entradas distintas) suma cuántas veces jugó en el
