@@ -137,6 +137,7 @@ function App() {
                 onPicaPicaSub={state.subtractPicaPicaPoint}
                 onPicaPicaClose={state.closePicaPica}
                 onPicaPicaCancel={state.cancelPicaPica}
+                onEditLastPicaPica={state.editLastPicaPica}
                 onRematch={state.rematch}
                 onNewMatch={state.clearMatch}
                 onBackToTournament={backToTournament}
