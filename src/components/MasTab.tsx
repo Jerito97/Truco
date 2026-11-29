@@ -7,6 +7,7 @@ import {
   ChartIcon,
   ChevronRightIcon,
   CrownIcon,
+  FlameIcon,
   LogoutIcon,
   PeopleIcon,
   ShieldIcon,
@@ -14,6 +15,7 @@ import {
 } from './icons'
 import { AdminScreen } from './AdminScreen'
 import { StatsScreen } from './StatsScreen'
+import { PicaPicaStatsScreen } from './PicaPicaStatsScreen'
 import { RankingScreen, sortRows, type LeaderboardEntry } from './RankingScreen'
 import { PlayersScreen } from './PlayersScreen'
 import { MyMatchesScreen } from './MyMatchesScreen'
@@ -149,7 +151,9 @@ export function MasTab({
   onOpenTournaments?: () => void
   onOpenKak?: () => void
 }) {
-  const [view, setView] = useState<'menu' | 'unlock' | 'admin' | 'stats' | 'ranking' | 'players' | 'matches'>('menu')
+  const [view, setView] = useState<
+    'menu' | 'unlock' | 'admin' | 'stats' | 'picaPica' | 'ranking' | 'players' | 'matches'
+  >('menu')
   const [confirmingLogout, setConfirmingLogout] = useState(false)
   const { matches } = useMatches(user.id, 0)
 
@@ -203,6 +207,10 @@ export function MasTab({
     return <StatsScreen user={user} matches={matches} onBack={() => setView('menu')} />
   }
 
+  if (view === 'picaPica') {
+    return <PicaPicaStatsScreen user={user} matches={matches} onBack={() => setView('menu')} />
+  }
+
   if (view === 'matches') {
     return <MyMatchesScreen user={user} onBack={() => setView('menu')} />
   }
@@ -244,6 +252,12 @@ export function MasTab({
           label="Estadísticas"
           subtitle="Contra cada rival y compañero"
           onClick={() => setView('stats')}
+        />
+        <MenuCard
+          icon={<FlameIcon className="w-5 h-5" style={{ color: 'var(--color-ember-500)' }} />}
+          label="Pica-Pica"
+          subtitle="Récord y diferencial contra cada rival"
+          onClick={() => setView('picaPica')}
         />
       </div>
 

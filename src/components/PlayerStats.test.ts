@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { computePicaPicaMatchRecord, computeRivalStats, listPicaPicaDuels } from './PlayerStats'
+import {
+  computePicaPicaMatchRecord,
+  computePicaPicaPointDiff,
+  computePicaPicaRivalStats,
+  computeRivalStats,
+  listPicaPicaDuels,
+  type PicaPicaDuelEntry,
+} from './PlayerStats'
 import type { FinishedMatch } from '../types'
+
+function duel(overrides: Partial<PicaPicaDuelEntry>): PicaPicaDuelEntry {
+  return { matchId: 'm', playedAt: '2026-01-01T00:00:00.000Z', rivalName: 'Rival', myScore: 1, rivalScore: 0, ...overrides }
+}
 
 const U = 'user-1'
 
@@ -106,6 +117,39 @@ describe('computePicaPicaMatchRecord', () => {
       pica_pica_rounds: [{ duels: [{ aId: U, bId: 'rival-1', aName: 'Yo', bName: 'Rival', scoreA: 0, scoreB: 0 }] }],
     })
     expect(computePicaPicaMatchRecord([m], U)).toEqual({ played: 0, won: 0, drawn: 0, lost: 0 })
+  })
+})
+
+describe('computePicaPicaPointDiff', () => {
+  it('sin duelos, 0', () => {
+    expect(computePicaPicaPointDiff([])).toBe(0)
+  })
+
+  it('suma (mis puntos - los del rival) de cada duelo', () => {
+    const duels = [duel({ myScore: 5, rivalScore: 2 }), duel({ myScore: 1, rivalScore: 4 }), duel({ myScore: 3, rivalScore: 3 })]
+    // (5-2) + (1-4) + (3-3) = 3 - 3 + 0 = 0
+    expect(computePicaPicaPointDiff(duels)).toBe(0)
+  })
+
+  it('puede dar negativo', () => {
+    expect(computePicaPicaPointDiff([duel({ myScore: 0, rivalScore: 5 })])).toBe(-5)
+  })
+})
+
+describe('computePicaPicaRivalStats', () => {
+  it('sin duelos, lista vacía', () => {
+    expect(computePicaPicaRivalStats([])).toEqual([])
+  })
+
+  it('agrupa los duelos por rival, con récord y diferencial de puntos', () => {
+    const duels = [
+      duel({ rivalName: 'Mulo', myScore: 5, rivalScore: 2 }),
+      duel({ rivalName: 'Mulo', myScore: 1, rivalScore: 4 }),
+      duel({ rivalName: 'Patroclo', myScore: 3, rivalScore: 3 }),
+    ]
+    const stats = computePicaPicaRivalStats(duels)
+    expect(stats).toContainEqual({ name: 'Mulo', played: 2, won: 1, drawn: 0, lost: 1, pointDiff: 0 })
+    expect(stats).toContainEqual({ name: 'Patroclo', played: 1, won: 0, drawn: 1, lost: 0, pointDiff: 0 })
   })
 })
 
