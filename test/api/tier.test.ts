@@ -17,19 +17,29 @@ describe('computeTier', () => {
     expect(computeTier(rows, U)).toBeNull()
   })
 
-  it('con exactamente 5 partidos y 60% o más de victorias, tier 1', () => {
-    const rows = [row('A', true), row('A', true), row('A', true), row('A', false), row('A', false)]
+  it('con 70% o más de victorias, tier 1', () => {
+    const rows = [row('A', true), row('A', true), row('A', true), row('A', true), row('A', false)]
     expect(computeTier(rows, U)).toBe(1)
   })
 
-  it('con 40% a 59% de victorias, tier 2', () => {
-    const rows = [row('A', true), row('A', true), row('A', false), row('A', false), row('A', false)]
+  it('con 55% a 69% de victorias, tier 2', () => {
+    const rows = Array.from({ length: 9 }, (_, i) => row('A', i < 5))
     expect(computeTier(rows, U)).toBe(2)
   })
 
-  it('con menos de 40% de victorias, tier 3', () => {
-    const rows = [row('A', true), row('A', false), row('A', false), row('A', false), row('A', false)]
+  it('con 45% a 54% de victorias, tier 3', () => {
+    const rows = Array.from({ length: 10 }, (_, i) => row('A', i < 5))
     expect(computeTier(rows, U)).toBe(3)
+  })
+
+  it('con 30% a 44% de victorias, tier 4', () => {
+    const rows = Array.from({ length: 10 }, (_, i) => row('A', i < 3))
+    expect(computeTier(rows, U)).toBe(4)
+  })
+
+  it('con menos de 30% de victorias, tier 5', () => {
+    const rows = [row('A', true), row('A', false), row('A', false), row('A', false), row('A', false)]
+    expect(computeTier(rows, U)).toBe(5)
   })
 
   it('solo mira los últimos 10 partidos: lo viejo no pesa aunque haya sido un desastre', () => {
@@ -43,7 +53,7 @@ describe('computeTier', () => {
     const viejosGanados = Array.from({ length: 20 }, () => row('A', true))
     const ultimos10Perdidos = Array.from({ length: 10 }, () => row('A', false))
     const rows = [...viejosGanados, ...ultimos10Perdidos]
-    expect(computeTier(rows, U)).toBe(3)
+    expect(computeTier(rows, U)).toBe(5)
   })
 })
 
@@ -53,8 +63,10 @@ describe('tierFromWinCount', () => {
   })
 
   it('reproduce los mismos cortes que computeTier, a partir de conteos ya agregados', () => {
-    expect(tierFromWinCount(6, 10)).toBe(1)
-    expect(tierFromWinCount(4, 10)).toBe(2)
-    expect(tierFromWinCount(3, 10)).toBe(3)
+    expect(tierFromWinCount(7, 10)).toBe(1)
+    expect(tierFromWinCount(6, 10)).toBe(2)
+    expect(tierFromWinCount(5, 10)).toBe(3)
+    expect(tierFromWinCount(3, 10)).toBe(4)
+    expect(tierFromWinCount(2, 10)).toBe(5)
   })
 })

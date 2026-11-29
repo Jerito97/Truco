@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
+import type { Tier } from '../../api/_lib/tier'
 
 interface Streaks {
   current: number
   best: number
-  tier: 1 | 2 | 3 | null
+  tier: Tier | null
 }
 
 export function useStreaks(userId: string, refreshKey: number) {
