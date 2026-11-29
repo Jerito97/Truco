@@ -60,6 +60,22 @@ function App() {
     window.scrollTo(0, 0)
   }, [tab])
 
+  // Recién abierta como ícono en iOS, a veces el 100dvh que usa toda la app
+  // (ver index.css) se calcula al toque contra un alto todavía chico (el real
+  // tarda un instante más en asentarse), y la página queda dibujada más baja
+  // que la pantalla de verdad: abajo del todo se asoma el fondo nativo negro
+  // en vez del marrón de la app, hasta que algo fuerza a iOS a recalcular —
+  // un scroll manual lo arregla al toque, pero no hay por qué hacerle
+  // esperar eso a quien recién abre la app. Mover el scroll un pixel y
+  // devolverlo (en vez de a 0 y quedarse, que no dispara nada por no cambiar
+  // de posición) es el único gesto que un script puede hacer sin tocar la
+  // pantalla y que alcanza para que haga ese recálculo solo.
+  useEffect(() => {
+    window.scrollTo(0, 1)
+    const t = window.setTimeout(() => window.scrollTo(0, 0), 50)
+    return () => window.clearTimeout(t)
+  }, [])
+
   if (!user) {
     return (
       <>
