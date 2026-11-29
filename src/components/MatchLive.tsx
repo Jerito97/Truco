@@ -11,6 +11,7 @@ export function MatchLive({
   onAdd,
   onSub,
   onEnterPicaPica,
+  onEditLastPicaPica,
   onBack,
   onOpenKak,
 }: {
@@ -18,9 +19,14 @@ export function MatchLive({
   onAdd: (team: 'A' | 'B') => void
   onSub: (team: 'A' | 'B') => void
   onEnterPicaPica: () => void
+  onEditLastPicaPica: () => void
   onBack: () => void
   onOpenKak?: () => void
 }) {
+  // No se puede corregir si esa ronda fue la que terminó el partido (acá
+  // nunca pasa, porque un partido terminado no vuelve a mostrar esta
+  // pantalla) ni mientras se está jugando una ronda nueva.
+  const canEditLastPicaPica = !match.inPicaPica && match.picaPicaRoundsHistory.length > 0
   const elapsed = useElapsedSeconds(match.startedAt)
 
   return (
@@ -71,6 +77,17 @@ export function MatchLive({
           style={{ borderColor: 'var(--color-ember-600)', color: 'var(--color-ember-500)' }}
         >
           Pica-pica
+        </button>
+      )}
+
+      {canEditLastPicaPica && (
+        <button
+          type="button"
+          onClick={onEditLastPicaPica}
+          className="w-full py-2 text-sm font-semibold"
+          style={{ color: 'var(--color-paper-400)' }}
+        >
+          Corregir último pica-pica
         </button>
       )}
     </div>

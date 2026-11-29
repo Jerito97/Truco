@@ -20,6 +20,7 @@ export function PartidoTab({
   onPicaPicaSub,
   onPicaPicaClose,
   onPicaPicaCancel,
+  onEditLastPicaPica,
   onRematch,
   onNewMatch,
   onBackToTournament,
@@ -45,6 +46,7 @@ export function PartidoTab({
   onPicaPicaSub: (duelIndex: number, team: 'A' | 'B') => void
   onPicaPicaClose: () => void
   onPicaPicaCancel: () => void
+  onEditLastPicaPica: () => void
   onRematch: () => void
   onNewMatch: () => void
   onBackToTournament?: (tournamentId: string) => void
@@ -118,6 +120,7 @@ export function PartidoTab({
       onAdd={onAdd}
       onSub={onSub}
       onEnterPicaPica={onEnterPicaPica}
+      onEditLastPicaPica={onEditLastPicaPica}
       onBack={() => setView('dashboard')}
       onOpenKak={onOpenKak}
     />

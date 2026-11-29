@@ -271,7 +271,10 @@ export function useAppState() {
       const diff = sumA - sumB
       const winnerTeam: 'A' | 'B' | null = diff > 0 ? 'A' : diff < 0 ? 'B' : null
       const scoreEvents = winnerTeam
-        ? [...m.scoreEvents, { team: winnerTeam, atSeconds: elapsedSeconds(m.startedAt), delta: Math.abs(diff) }]
+        ? [
+            ...m.scoreEvents,
+            { team: winnerTeam, atSeconds: elapsedSeconds(m.startedAt), delta: Math.abs(diff), picaPica: true as const },
+          ]
         : m.scoreEvents
       const roundResult = {
         duels: m.pairings.map((p, i) => ({
@@ -299,6 +302,50 @@ export function useAppState() {
     })
   }, [])
 
+  // Para corregir un error de carga recién cometido: deshace el último
+  // pica-pica jugado (saca su efecto del marcador y de los totales) y lo
+  // deja otra vez en edición, con los mismos puntos que tenía, para que se
+  // puedan corregir y volver a cerrar con closePicaPica como si nada. No se
+  // puede usar si esa ronda fue la que terminó el partido (ya se mandó a la
+  // cola de sincronización, y reabrirlo no cancela ese envío).
+  const editLastPicaPica = useCallback(() => {
+    setState((s) => {
+      const m = s.activeMatch
+      if (!m || m.status !== 'playing' || m.inPicaPica || m.picaPicaRoundsHistory.length === 0) return s
+      const lastRound = m.picaPicaRoundsHistory[m.picaPicaRoundsHistory.length - 1]
+      const sumA = lastRound.duels.reduce((acc, d) => acc + d.scoreA, 0)
+      const sumB = lastRound.duels.reduce((acc, d) => acc + d.scoreB, 0)
+      const diff = sumA - sumB
+
+      // Saca el evento que esa ronda había sumado (si tuvo ganador: un
+      // empate no agrega ninguno), nunca un "+1" manual que por casualidad
+      // tenga el mismo delta.
+      const scoreEvents = [...m.scoreEvents]
+      for (let i = scoreEvents.length - 1; i >= 0; i--) {
+        if (scoreEvents[i].picaPica) {
+          scoreEvents.splice(i, 1)
+          break
+        }
+      }
+
+      return {
+        ...s,
+        activeMatch: {
+          ...m,
+          scoreA: m.scoreA - (diff > 0 ? diff : 0),
+          scoreB: m.scoreB - (diff < 0 ? -diff : 0),
+          inPicaPica: true,
+          picaPicaDuels: lastRound.duels.map((d) => ({ scoreA: d.scoreA, scoreB: d.scoreB })),
+          picaPicaTotalA: m.picaPicaTotalA - sumA,
+          picaPicaTotalB: m.picaPicaTotalB - sumB,
+          picaPicaRounds: m.picaPicaRounds - 1,
+          picaPicaRoundsHistory: m.picaPicaRoundsHistory.slice(0, -1),
+          scoreEvents,
+        },
+      }
+    })
+  }, [])
+
   return {
     activeMatch: state.activeMatch,
     isSyncPending,
@@ -312,5 +359,6 @@ export function useAppState() {
     addPicaPicaPoint,
     subtractPicaPicaPoint,
     closePicaPica,
+    editLastPicaPica,
   }
 }

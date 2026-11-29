@@ -47,6 +47,11 @@ export interface ScoreEvent {
   // Casi siempre 1 (un "+1" tocado a mano), salvo la diferencia que suma de
   // una sola vez el pica-pica al cerrar la ronda.
   delta: number
+  // Marca el evento que sumó un cierre de pica-pica (en vez de un "+1" a
+  // mano): hace falta para poder deshacer justo ESE evento si se corrige la
+  // última ronda, sin confundirlo con un punto manual que casualmente tenga
+  // el mismo delta.
+  picaPica?: true
 }
 
 export interface ActiveMatch {
