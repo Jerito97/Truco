@@ -11,8 +11,13 @@ export interface PairStat {
 
 // Mismo recorrido para ambas relaciones: 'teammate' se queda en el lado del
 // usuario, 'opponent' se va al lado contrario. iWon siempre se calcula desde
-// la perspectiva del usuario (no del lado que terminamos mirando).
-function computePairStats(matches: FinishedMatch[], userId: string, relation: 'teammate' | 'opponent'): PairStat[] {
+// la perspectiva del usuario (no del lado que terminamos mirando). Agrupa por
+// id (no por nombre, para no separar a alguien que se renombró en dos
+// entradas distintas) y, como useMatches trae los partidos del más nuevo al
+// más viejo, se queda con el nombre del PRIMERO que aparece para cada id (el
+// más reciente) y no lo vuelve a tocar — si lo sobreescribiera en cada
+// partido, terminaría mostrando el nombre más VIEJO en vez del actual.
+export function computePairStats(matches: FinishedMatch[], userId: string, relation: 'teammate' | 'opponent'): PairStat[] {
   const map = new Map<string, PairStat>()
   for (const m of matches) {
     const onA = m.team_a_player_ids.includes(userId)
@@ -26,7 +31,6 @@ function computePairStats(matches: FinishedMatch[], userId: string, relation: 't
     ids.forEach((id, i) => {
       if (id === userId) return
       const entry = map.get(id) ?? { name: names[i] ?? '?', played: 0, won: 0 }
-      entry.name = names[i] ?? entry.name
       entry.played += 1
       if (iWon) entry.won += 1
       map.set(id, entry)
