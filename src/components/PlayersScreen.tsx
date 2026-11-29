@@ -49,7 +49,7 @@ export function PlayersScreen({ currentUser, onBack }: { currentUser: User; onBa
   }, [])
 
   if (selected) {
-    return <PlayerProfileScreen player={selected} onBack={() => setSelected(null)} />
+    return <PlayerProfileScreen player={selected} currentUser={currentUser} onBack={() => setSelected(null)} />
   }
 
   const normalizedQuery = query.trim().toLowerCase()
