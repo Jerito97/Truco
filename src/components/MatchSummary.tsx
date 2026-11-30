@@ -3,6 +3,7 @@ import { RefreshIcon } from './icons'
 import { MatchResultCard } from './MatchResultCard'
 import { ShareResultButton } from './ShareResultButton'
 import type { ShareableMatch } from '../lib/shareImage'
+import { aggregatePicaPicaRounds } from '../lib/picaPica'
 
 export function MatchSummary({
   match,
@@ -34,6 +35,7 @@ export function MatchSummary({
     playedAt: match.finishedAt ?? new Date().toISOString(),
     scoreEvents: match.scoreEvents,
     durationSeconds,
+    picaPicaDuels: aggregatePicaPicaRounds(match.picaPicaRoundsHistory),
   }
 
   return (

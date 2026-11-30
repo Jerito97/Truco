@@ -1,4 +1,4 @@
-import type { ScoreEvent } from '../types'
+import type { PicaPicaDuelResult, ScoreEvent } from '../types'
 import { TARGET_SCORE } from '../types'
 import { buildProgressionSeries, buildTimeTicks } from './scoreProgression'
 import { formatDuration } from './formatDuration'
@@ -18,16 +18,18 @@ export interface ShareableMatch {
   playedAt: string
   scoreEvents: ScoreEvent[]
   durationSeconds: number | null
+  // Ya agregado por pareja a lo largo de todo el partido (ver
+  // aggregatePicaPicaRounds): lista vacía si no se jugó pica-pica.
+  picaPicaDuels: PicaPicaDuelResult[]
 }
 
-export type ShareVariant = 'directo' | 'linea-tiempo' | 'afiche'
+export type ShareVariant = 'directo' | 'linea-tiempo'
 
-const VARIANT_ORDER: ShareVariant[] = ['directo', 'linea-tiempo', 'afiche']
+const VARIANT_ORDER: ShareVariant[] = ['directo', 'linea-tiempo']
 
 export const SHARE_VARIANT_INFO: Record<ShareVariant, { title: string; caption: string }> = {
   directo: { title: 'Directo', caption: 'Solo lo esencial: equipos y marcador.' },
   'linea-tiempo': { title: 'Con línea de tiempo', caption: 'El resultado y cómo fue avanzando el partido.' },
-  afiche: { title: 'Afiche', caption: 'Más decorado, como para enmarcar.' },
 }
 
 // "Con línea de tiempo" necesita datos que los partidos guardados antes de
@@ -49,17 +51,19 @@ const PAPER_100 = '#f5e8cc'
 const EMBER_500 = '#c9a227'
 const SKY_500 = '#3987e5'
 
-const SIZE = 1080
+// Formato historia (9:16, como Instagram/WhatsApp Stories), no cuadrado: es
+// lo que la gente realmente comparte hoy.
+const WIDTH = 1080
+const HEIGHT = 1920
 
 export function generateShareImageBlob(match: ShareableMatch, variant: ShareVariant): Promise<Blob | null> {
   const canvas = document.createElement('canvas')
-  canvas.width = SIZE
-  canvas.height = SIZE
+  canvas.width = WIDTH
+  canvas.height = HEIGHT
   const ctx = canvas.getContext('2d')
   if (!ctx) return Promise.resolve(null)
 
   if (variant === 'linea-tiempo') drawLineaTiempo(ctx, match)
-  else if (variant === 'afiche') drawAfiche(ctx, match)
   else drawDirecto(ctx, match)
 
   return new Promise((resolve) => {
@@ -68,17 +72,21 @@ export function generateShareImageBlob(match: ShareableMatch, variant: ShareVari
 }
 
 function drawWoodBackground(ctx: CanvasRenderingContext2D) {
-  const bgGrad = ctx.createLinearGradient(0, 0, 0, SIZE)
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, HEIGHT)
   bgGrad.addColorStop(0, WOOD_900)
   bgGrad.addColorStop(1, WOOD_950)
   ctx.fillStyle = bgGrad
-  ctx.fillRect(0, 0, SIZE, SIZE)
+  ctx.fillRect(0, 0, WIDTH, HEIGHT)
 
-  const glow = ctx.createRadialGradient(SIZE / 2, 0, 0, SIZE / 2, 0, SIZE * 0.7)
+  // El resplandor va en el mismo fondo (no un rectángulo aparte encima) para
+  // que se apague del todo antes de cualquier borde: un recuadro propio con
+  // alto fijo corta de golpe en vez de desvanecerse, y se nota como una
+  // franja de otro color.
+  const glow = ctx.createRadialGradient(WIDTH / 2, 0, 0, WIDTH / 2, 0, WIDTH * 0.95)
   glow.addColorStop(0, 'rgba(201,162,39,0.14)')
   glow.addColorStop(1, 'rgba(201,162,39,0)')
   ctx.fillStyle = glow
-  ctx.fillRect(0, 0, SIZE, SIZE)
+  ctx.fillRect(0, 0, WIDTH, HEIGHT)
 }
 
 // Achica la fuente hasta que el texto entre en maxWidth (nombres de equipo o
@@ -105,63 +113,119 @@ function winnerOf(match: ShareableMatch): { aWins: boolean; winnerName: string }
   return { aWins, winnerName: aWins ? match.teamAName : match.teamBName }
 }
 
+// El pie con el récord de cada pareja de pica-pica, compartido entre las dos
+// variantes: se omite entero si el partido no tuvo pica-pica (1v1/2v2 nunca
+// lo tienen). Devuelve el y donde quedó el cursor, para poder seguir
+// dibujando después (el footer) a partir de ahí.
+function drawPicaPicaBlock(ctx: CanvasRenderingContext2D, match: ShareableMatch, startY: number): number {
+  if (match.picaPicaDuels.length === 0) return startY
+  let y = startY
+
+  ctx.textAlign = 'center'
+  ctx.fillStyle = PAPER_100
+  ctx.globalAlpha = 0.5
+  ctx.font = '700 28px -apple-system, sans-serif'
+  ctx.fillText('PICA-PICA', WIDTH / 2, y)
+  ctx.globalAlpha = 1
+  y += 56
+
+  ctx.font = '34px -apple-system, sans-serif'
+  ctx.globalAlpha = 0.75
+  for (const d of match.picaPicaDuels) {
+    const line = `${d.aName} ${d.scoreA} - ${d.scoreB} ${d.bName}`
+    fitFont(ctx, line, WIDTH - 140, 34, 22, (px) => `${px}px -apple-system, sans-serif`)
+    ctx.fillText(line, WIDTH / 2, y)
+    y += 52
+  }
+  ctx.globalAlpha = 1
+  return y
+}
+
 // ---------- Variante 1: Directo ----------
 
 function drawDirecto(ctx: CanvasRenderingContext2D, match: ShareableMatch) {
   drawWoodBackground(ctx)
   const { aWins, winnerName } = winnerOf(match)
-  const leftX = SIZE * 0.28
-  const rightX = SIZE * 0.72
+  const winnerPlayers = joinNames(aWins ? match.teamAPlayerNames : match.teamBPlayerNames)
+  const loserName = aWins ? match.teamBName : match.teamAName
+  const loserPlayers = joinNames(aWins ? match.teamBPlayerNames : match.teamAPlayerNames)
+  const winnerScore = aWins ? match.scoreA : match.scoreB
+  const loserScore = aWins ? match.scoreB : match.scoreA
 
   ctx.textAlign = 'center'
   ctx.textBaseline = 'alphabetic'
 
   ctx.fillStyle = EMBER_500
   ctx.font = '700 32px -apple-system, sans-serif'
-  ctx.fillText('OSOBUCO', SIZE / 2, 120)
+  ctx.fillText('OSOBUCO', WIDTH / 2, 130)
 
   ctx.fillStyle = EMBER_500
   const titleText = `¡Ganó ${winnerName}!`
-  fitFont(ctx, titleText, SIZE - 140, 64, 36, (px) => `700 ${px}px Georgia, serif`)
-  ctx.fillText(titleText, SIZE / 2, 290)
+  fitFont(ctx, titleText, WIDTH - 140, 70, 40, (px) => `700 ${px}px Georgia, serif`)
+  ctx.fillText(titleText, WIDTH / 2, 280)
 
   ctx.strokeStyle = 'rgba(203, 170, 106, 0.3)'
   ctx.lineWidth = 2
   ctx.beginPath()
-  ctx.moveTo(SIZE / 2, 350)
-  ctx.lineTo(SIZE / 2, 660)
+  ctx.moveTo(WIDTH / 2 - 70, 335)
+  ctx.lineTo(WIDTH / 2 + 70, 335)
   ctx.stroke()
 
+  // Ganador: grande y a toda opacidad.
   ctx.fillStyle = PAPER_100
-  fitFont(ctx, match.teamAName, 320, 34, 20, (px) => `${px}px Georgia, serif`)
-  ctx.fillText(match.teamAName, leftX, 400)
-  fitFont(ctx, match.teamBName, 320, 34, 20, (px) => `${px}px Georgia, serif`)
-  ctx.fillText(match.teamBName, rightX, 400)
+  ctx.globalAlpha = 0.75
+  ctx.font = '600 32px -apple-system, sans-serif'
+  ctx.fillText(winnerName.toUpperCase(), WIDTH / 2, 420)
+  ctx.globalAlpha = 1
 
-  ctx.font = `700 ${aWins ? 150 : 110}px -apple-system, sans-serif`
   ctx.fillStyle = PAPER_50
-  ctx.globalAlpha = aWins ? 1 : 0.55
-  ctx.fillText(String(match.scoreA), leftX, 580)
+  ctx.font = '700 230px -apple-system, sans-serif'
+  ctx.fillText(String(winnerScore), WIDTH / 2, 670)
 
-  ctx.font = `700 ${aWins ? 110 : 150}px -apple-system, sans-serif`
-  ctx.globalAlpha = aWins ? 0.55 : 1
-  ctx.fillText(String(match.scoreB), rightX, 580)
+  ctx.fillStyle = PAPER_100
+  ctx.globalAlpha = 0.5
+  fitFont(ctx, winnerPlayers, WIDTH - 160, 30, 20, (px) => `${px}px -apple-system, sans-serif`)
+  ctx.fillText(winnerPlayers, WIDTH / 2, 720)
   ctx.globalAlpha = 1
 
   ctx.fillStyle = PAPER_100
-  ctx.globalAlpha = 0.55
-  const namesA = joinNames(match.teamAPlayerNames)
-  const namesB = joinNames(match.teamBPlayerNames)
-  fitFont(ctx, namesA, 320, 24, 14, (px) => `${px}px -apple-system, sans-serif`)
-  ctx.fillText(namesA, leftX, 630)
-  fitFont(ctx, namesB, 320, 24, 14, (px) => `${px}px -apple-system, sans-serif`)
-  ctx.fillText(namesB, rightX, 630)
+  ctx.globalAlpha = 0.3
+  ctx.font = '600 28px -apple-system, sans-serif'
+  ctx.fillText('VS', WIDTH / 2, 795)
   ctx.globalAlpha = 1
+
+  // Perdedor: más chico y apagado.
+  ctx.globalAlpha = 0.55
+  ctx.fillStyle = PAPER_100
+  ctx.font = '600 26px -apple-system, sans-serif'
+  ctx.fillText(loserName.toUpperCase(), WIDTH / 2, 860)
+
+  ctx.fillStyle = PAPER_50
+  ctx.font = '700 140px -apple-system, sans-serif'
+  ctx.fillText(String(loserScore), WIDTH / 2, 1010)
+
+  ctx.fillStyle = PAPER_100
+  fitFont(ctx, loserPlayers, WIDTH - 160, 26, 18, (px) => `${px}px -apple-system, sans-serif`)
+  ctx.fillText(loserPlayers, WIDTH / 2, 1050)
+  ctx.globalAlpha = 1
+
+  let y = 1130
+  if (match.picaPicaDuels.length > 0) {
+    ctx.strokeStyle = 'rgba(203, 170, 106, 0.2)'
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    ctx.moveTo(WIDTH / 2 - 120, y)
+    ctx.lineTo(WIDTH / 2 + 120, y)
+    ctx.stroke()
+    y += 60
+    y = drawPicaPicaBlock(ctx, match, y)
+  }
 
   ctx.fillStyle = PAPER_100
   ctx.globalAlpha = 0.4
-  ctx.font = '22px -apple-system, sans-serif'
-  ctx.fillText(`${formatDate(match.playedAt)} · Partido a ${TARGET_SCORE}`, SIZE / 2, SIZE - 70)
+  ctx.font = '26px -apple-system, sans-serif'
+  const footerExtra = match.durationSeconds ? `${formatDuration(match.durationSeconds)} de partido` : `Partido a ${TARGET_SCORE}`
+  ctx.fillText(`${formatDate(match.playedAt)} · ${footerExtra}`, WIDTH / 2, HEIGHT - 70)
   ctx.globalAlpha = 1
 }
 
@@ -177,28 +241,29 @@ function drawLineaTiempo(ctx: CanvasRenderingContext2D, match: ShareableMatch) {
 
   ctx.fillStyle = EMBER_500
   ctx.font = '700 26px -apple-system, sans-serif'
-  ctx.fillText('OSOBUCO', SIZE / 2, 85)
+  ctx.fillText('OSOBUCO', WIDTH / 2, 85)
 
   ctx.fillStyle = EMBER_500
   const resultText = `¡Ganó ${winnerName}! ${match.scoreA} - ${match.scoreB}`
-  fitFont(ctx, resultText, SIZE - 120, 46, 26, (px) => `700 ${px}px Georgia, serif`)
-  ctx.fillText(resultText, SIZE / 2, 145)
+  fitFont(ctx, resultText, WIDTH - 120, 46, 26, (px) => `700 ${px}px Georgia, serif`)
+  ctx.fillText(resultText, WIDTH / 2, 145)
 
   ctx.fillStyle = PAPER_100
   ctx.globalAlpha = 0.65
   const playersText = `${joinNames(match.teamAPlayerNames)} vs ${joinNames(match.teamBPlayerNames)}`
-  fitFont(ctx, playersText, SIZE - 160, 26, 16, (px) => `${px}px -apple-system, sans-serif`)
-  ctx.fillText(playersText, SIZE / 2, 185)
+  fitFont(ctx, playersText, WIDTH - 160, 26, 16, (px) => `${px}px -apple-system, sans-serif`)
+  ctx.fillText(playersText, WIDTH / 2, 185)
   ctx.globalAlpha = 0.7
   ctx.font = '24px -apple-system, sans-serif'
-  ctx.fillText(`${formatDuration(duration)} de partido`, SIZE / 2, 222)
+  ctx.fillText(`${formatDuration(duration)} de partido`, WIDTH / 2, 222)
   ctx.globalAlpha = 1
 
-  drawTimelineChart(ctx, match, duration, 90, 270, SIZE - 90, 910)
+  const chartTop = 260
+  const chartBottom = 1300
+  drawTimelineChart(ctx, match, duration, 90, chartTop, WIDTH - 90, chartBottom)
 
-  const legendY = 970
+  const legendY = 1400
   ctx.textAlign = 'left'
-  ctx.font = '600 26px -apple-system, sans-serif'
   const namesA = joinNames(match.teamAPlayerNames)
   const namesB = joinNames(match.teamBPlayerNames)
   const gap = 50
@@ -206,7 +271,7 @@ function drawLineaTiempo(ctx: CanvasRenderingContext2D, match: ShareableMatch) {
   const wA = ctx.measureText(namesA).width + 34
   const wB = ctx.measureText(namesB).width + 34
   const totalW = wA + gap + wB
-  let x = SIZE / 2 - totalW / 2
+  let x = WIDTH / 2 - totalW / 2
 
   ctx.fillStyle = EMBER_500
   ctx.fillRect(x, legendY - 18, 20, 20)
@@ -218,6 +283,15 @@ function drawLineaTiempo(ctx: CanvasRenderingContext2D, match: ShareableMatch) {
   ctx.fillRect(x, legendY - 18, 20, 20)
   ctx.fillStyle = PAPER_100
   ctx.fillText(namesB, x + 30, legendY)
+
+  const afterPicaPica = drawPicaPicaBlock(ctx, match, legendY + 90)
+
+  ctx.textAlign = 'center'
+  ctx.fillStyle = PAPER_100
+  ctx.globalAlpha = 0.4
+  ctx.font = '26px -apple-system, sans-serif'
+  ctx.fillText(formatDate(match.playedAt), WIDTH / 2, Math.max(afterPicaPica + 30, HEIGHT - 70))
+  ctx.globalAlpha = 1
 }
 
 function drawTimelineChart(
@@ -296,159 +370,4 @@ function drawTimelineChart(
   }
   drawLine(pointsA, EMBER_500)
   drawLine(pointsB, SKY_500)
-}
-
-// ---------- Variante 3: Afiche ----------
-
-function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath()
-  if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, w, h, r)
-  else ctx.rect(x, y, w, h)
-}
-
-function drawSuitIcon(
-  ctx: CanvasRenderingContext2D,
-  type: 'espada' | 'oro' | 'basto' | 'copa',
-  cx: number,
-  cy: number,
-  size: number,
-  alpha: number,
-) {
-  ctx.save()
-  ctx.globalAlpha = alpha
-  ctx.fillStyle = EMBER_500
-  ctx.strokeStyle = EMBER_500
-  ctx.translate(cx - size / 2, cy - size / 2)
-  ctx.scale(size / 24, size / 24)
-
-  if (type === 'espada') {
-    ctx.beginPath()
-    ctx.moveTo(12, 1.5)
-    ctx.lineTo(13.5, 12)
-    ctx.lineTo(10.5, 12)
-    ctx.closePath()
-    ctx.fill()
-    roundRectPath(ctx, 7.5, 12, 9, 1.6, 0.6)
-    ctx.fill()
-    roundRectPath(ctx, 11.2, 13.6, 1.6, 6.4, 0)
-    ctx.fill()
-    ctx.beginPath()
-    ctx.arc(12, 21, 1.5, 0, Math.PI * 2)
-    ctx.fill()
-  } else if (type === 'oro') {
-    ctx.lineWidth = 1.6
-    ctx.beginPath()
-    ctx.arc(12, 12, 8.5, 0, Math.PI * 2)
-    ctx.stroke()
-    ctx.beginPath()
-    ctx.arc(12, 12, 4, 0, Math.PI * 2)
-    ctx.stroke()
-  } else if (type === 'basto') {
-    roundRectPath(ctx, 10.2, 7, 3.6, 15, 1.8)
-    ctx.fill()
-    ctx.beginPath()
-    ctx.arc(12, 5, 3.4, 0, Math.PI * 2)
-    ctx.fill()
-  } else {
-    ctx.beginPath()
-    ctx.moveTo(6, 3)
-    ctx.lineTo(18, 3)
-    ctx.lineTo(16.9, 9.2)
-    ctx.arc(12, 9.2, 4.9, 0, Math.PI, false)
-    ctx.lineTo(7.1, 9.2)
-    ctx.closePath()
-    ctx.fill()
-    roundRectPath(ctx, 11.1, 13.8, 1.8, 4.4, 0)
-    ctx.fill()
-    roundRectPath(ctx, 7.8, 19, 8.4, 1.8, 0.9)
-    ctx.fill()
-  }
-  ctx.restore()
-}
-
-function drawAfiche(ctx: CanvasRenderingContext2D, match: ShareableMatch) {
-  drawWoodBackground(ctx)
-  const { aWins, winnerName } = winnerOf(match)
-  const leftX = SIZE * 0.3
-  const rightX = SIZE * 0.7
-
-  // Marco doble, como un cuadro para colgar.
-  ctx.strokeStyle = 'rgba(203, 170, 106, 0.55)'
-  ctx.lineWidth = 3
-  roundRectPath(ctx, 54, 54, SIZE - 108, SIZE - 108, 10)
-  ctx.stroke()
-  ctx.strokeStyle = 'rgba(203, 170, 106, 0.25)'
-  ctx.lineWidth = 1
-  roundRectPath(ctx, 68, 68, SIZE - 136, SIZE - 136, 6)
-  ctx.stroke()
-
-  drawSuitIcon(ctx, 'espada', 150, 150, 64, 0.55)
-  drawSuitIcon(ctx, 'oro', SIZE - 150, 150, 64, 0.55)
-  drawSuitIcon(ctx, 'basto', 150, SIZE - 150, 64, 0.55)
-  drawSuitIcon(ctx, 'copa', SIZE - 150, SIZE - 150, 64, 0.55)
-
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'alphabetic'
-
-  // Sello "Partido finalizado"
-  ctx.font = '700 24px -apple-system, sans-serif'
-  const sealText = 'PARTIDO FINALIZADO'
-  const sealW = ctx.measureText(sealText).width + 70
-  ctx.fillStyle = EMBER_500
-  roundRectPath(ctx, SIZE / 2 - sealW / 2, 230, sealW, 56, 28)
-  ctx.fill()
-  ctx.fillStyle = WOOD_950
-  ctx.fillText(sealText, SIZE / 2, 266)
-
-  ctx.fillStyle = EMBER_500
-  ctx.font = 'italic 700 78px Georgia, serif'
-  ctx.fillText('¡Ganó', SIZE / 2, 410)
-  const winnerLine = `${winnerName}!`
-  fitFont(ctx, winnerLine, SIZE - 220, 78, 40, (px) => `italic 700 ${px}px Georgia, serif`)
-  ctx.fillText(winnerLine, SIZE / 2, 500)
-
-  ctx.strokeStyle = 'rgba(203, 170, 106, 0.3)'
-  ctx.lineWidth = 2
-  ctx.beginPath()
-  ctx.moveTo(SIZE / 2, 545)
-  ctx.lineTo(SIZE / 2, 760)
-  ctx.stroke()
-
-  ctx.fillStyle = PAPER_100
-  fitFont(ctx, match.teamAName, 280, 32, 18, (px) => `italic ${px}px Georgia, serif`)
-  ctx.fillText(match.teamAName, leftX, 590)
-  fitFont(ctx, match.teamBName, 280, 32, 18, (px) => `italic ${px}px Georgia, serif`)
-  ctx.fillText(match.teamBName, rightX, 590)
-
-  ctx.font = `700 ${aWins ? 110 : 82}px Georgia, serif`
-  ctx.fillStyle = PAPER_50
-  ctx.globalAlpha = aWins ? 1 : 0.5
-  ctx.fillText(String(match.scoreA), leftX, 700)
-  ctx.font = `700 ${aWins ? 82 : 110}px Georgia, serif`
-  ctx.globalAlpha = aWins ? 0.5 : 1
-  ctx.fillText(String(match.scoreB), rightX, 700)
-  ctx.globalAlpha = 1
-
-  ctx.fillStyle = PAPER_100
-  ctx.globalAlpha = 0.5
-  const namesA = joinNames(match.teamAPlayerNames)
-  const namesB = joinNames(match.teamBPlayerNames)
-  fitFont(ctx, namesA, 280, 22, 13, (px) => `${px}px -apple-system, sans-serif`)
-  ctx.fillText(namesA, leftX, 745)
-  fitFont(ctx, namesB, 280, 22, 13, (px) => `${px}px -apple-system, sans-serif`)
-  ctx.fillText(namesB, rightX, 745)
-  ctx.globalAlpha = 1
-
-  ctx.strokeStyle = 'rgba(203, 170, 106, 0.4)'
-  ctx.lineWidth = 1
-  ctx.beginPath()
-  ctx.moveTo(SIZE / 2 - 150, 820)
-  ctx.lineTo(SIZE / 2 + 150, 820)
-  ctx.stroke()
-
-  ctx.fillStyle = PAPER_100
-  ctx.globalAlpha = 0.5
-  ctx.font = '700 22px -apple-system, sans-serif'
-  ctx.fillText(`OSOBUCO · ${formatDate(match.playedAt).toUpperCase()}`, SIZE / 2, 870)
-  ctx.globalAlpha = 1
 }
