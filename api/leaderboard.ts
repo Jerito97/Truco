@@ -43,12 +43,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   await ensureSchema()
   const pool = getPool()
 
-  // ?seasons=1: años con al menos un partido jugado, para el selector de
-  // Temporadas (lista aparte en vez de un endpoint nuevo por el tope de 12
-  // funciones serverless de Vercel Hobby).
+  // ?seasons=1: años YA CERRADOS (el actual todavía puede cambiar hasta el
+  // 31 de diciembre, así que mostrarlo como si fuera un resumen final no
+  // tiene sentido: recién aparece acá al año siguiente). Para el selector
+  // de Temporadas (lista aparte en vez de un endpoint nuevo por el tope de
+  // 12 funciones serverless de Vercel Hobby).
   if (req.query.seasons === '1') {
     const result = await pool.query<{ year: number }>(
-      'select distinct extract(year from played_at)::int as year from matches order by year desc',
+      `select distinct extract(year from played_at)::int as year
+       from matches
+       where played_at < date_trunc('year', now())
+       order by year desc`,
     )
     res.status(200).json(result.rows.map((r) => r.year))
     return
