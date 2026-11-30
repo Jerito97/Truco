@@ -5,9 +5,10 @@ import { ScreenHeader } from './ScreenHeader'
 import { SeasonRecapScreen } from './SeasonRecapScreen'
 
 // Cada 1° de enero el Elo arranca de cero (ver api/_lib/eloRecompute.ts), así
-// que cada año calendario es su propia temporada cerrada (salvo la que está
-// en curso). ?seasons=1 de /api/leaderboard dice qué años tienen al menos un
-// partido jugado.
+// que cada año calendario es su propia temporada. ?seasons=1 de
+// /api/leaderboard solo devuelve años YA CERRADOS: mostrar el año en curso
+// acá (campeón, batacazo, etc.) no tendría sentido porque todavía puede
+// cambiar hasta el 31 de diciembre.
 export function SeasonsScreen({ currentUser, onBack }: { currentUser: User; onBack: () => void }) {
   const [years, setYears] = useState<number[] | null>(null)
   const [error, setError] = useState(false)
@@ -56,7 +57,7 @@ export function SeasonsScreen({ currentUser, onBack }: { currentUser: User; onBa
             <CalendarIcon className="w-8 h-8" style={{ color: 'var(--color-ember-500)' }} />
           </div>
           <p className="text-sm opacity-60 max-w-xs mx-auto">
-            Todavía no hay partidos jugados: en cuanto empiecen a jugar, acá va a quedar la temporada de este año.
+            Todavía no terminó ninguna temporada: la de este año se va a poder ver acá recién el 1° de enero, cuando cierre.
           </p>
         </div>
       )}
