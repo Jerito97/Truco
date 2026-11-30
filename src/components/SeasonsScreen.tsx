@@ -9,6 +9,10 @@ import { SeasonRecapScreen } from './SeasonRecapScreen'
 // /api/leaderboard solo devuelve años YA CERRADOS: mostrar el año en curso
 // acá (campeón, batacazo, etc.) no tendría sentido porque todavía puede
 // cambiar hasta el 31 de diciembre.
+//
+// Siempre se entra primero a este menú con una tarjeta por temporada
+// cerrada (aunque haya una sola): cada 1° de enero, cuando cierra un año
+// más, aparece una tarjeta nueva sola, sin que haga falta tocar nada acá.
 export function SeasonsScreen({ currentUser, onBack }: { currentUser: User; onBack: () => void }) {
   const [years, setYears] = useState<number[] | null>(null)
   const [error, setError] = useState(false)
@@ -20,21 +24,12 @@ export function SeasonsScreen({ currentUser, onBack }: { currentUser: User; onBa
         if (!r.ok) throw new Error()
         return r.json() as Promise<number[]>
       })
-      .then((ys) => {
-        setYears(ys)
-        if (ys.length === 1) setSelectedYear(ys[0])
-      })
+      .then(setYears)
       .catch(() => setError(true))
   }, [])
 
   if (selectedYear !== null) {
-    return (
-      <SeasonRecapScreen
-        year={selectedYear}
-        currentUser={currentUser}
-        onBack={() => (years && years.length > 1 ? setSelectedYear(null) : onBack())}
-      />
-    )
+    return <SeasonRecapScreen year={selectedYear} currentUser={currentUser} onBack={() => setSelectedYear(null)} />
   }
 
   return (
@@ -62,7 +57,7 @@ export function SeasonsScreen({ currentUser, onBack }: { currentUser: User; onBa
         </div>
       )}
 
-      {!error && years !== null && years.length > 1 && (
+      {!error && years !== null && years.length > 0 && (
         <div className="flex flex-col gap-4 mt-2">
           <div className="divide-y" style={{ borderColor: 'rgba(203, 170, 106, 0.15)' }}>
             {years.map((y) => (
