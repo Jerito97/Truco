@@ -28,13 +28,35 @@ function match(overrides: Partial<FinishedMatch> & { id: string }): FinishedMatc
 describe('buildEloEvolution', () => {
   it('da vuelta el orden (más nuevo primero -> cronológico) y solo toma las filas de ese jugador', () => {
     const matches = [
-      match({ id: 'm3', played_at: '2026-01-03', elo: [{ user_id: 'a', elo_before: 1010, elo_team_delta: 6, elo_pica_delta: 0, elo_after: 1016 }] }),
-      match({ id: 'm2', played_at: '2026-01-02', elo: [{ user_id: 'a', elo_before: 1000, elo_team_delta: 10, elo_pica_delta: 0, elo_after: 1010 }] }),
+      match({
+        id: 'm3',
+        played_at: '2026-01-03',
+        team_a_player_ids: ['a'],
+        team_a_player_names: ['Ana'],
+        team_b_player_ids: ['c'],
+        team_b_player_names: ['Cata'],
+        score_a: 15,
+        score_b: 10,
+        winner: 'A',
+        elo: [{ user_id: 'a', elo_before: 1010, elo_team_delta: 6, elo_pica_delta: 0, elo_after: 1016 }],
+      }),
+      match({
+        id: 'm2',
+        played_at: '2026-01-02',
+        team_a_player_ids: ['b'],
+        team_a_player_names: ['Beto'],
+        team_b_player_ids: ['a'],
+        team_b_player_names: ['Ana'],
+        score_a: 5,
+        score_b: 15,
+        winner: 'B',
+        elo: [{ user_id: 'a', elo_before: 1000, elo_team_delta: 10, elo_pica_delta: 0, elo_after: 1010 }],
+      }),
       match({ id: 'm1', played_at: '2026-01-01', elo: [] }),
     ]
     expect(buildEloEvolution(matches, 'a')).toEqual([
-      { playedAt: '2026-01-02', eloAfter: 1010 },
-      { playedAt: '2026-01-03', eloAfter: 1016 },
+      { playedAt: '2026-01-02', eloAfter: 1010, rivalName: 'Beto', scoreSelf: 15, scoreRival: 5, won: true },
+      { playedAt: '2026-01-03', eloAfter: 1016, rivalName: 'Cata', scoreSelf: 15, scoreRival: 10, won: true },
     ])
   })
 

@@ -3,6 +3,15 @@ import type { FinishedMatch } from '../types'
 export interface EloEvolutionPoint {
   playedAt: string
   eloAfter: number
+  // Para el tooltip del gráfico (ver EloEvolutionChart): quién fue el
+  // rival y cómo terminó ESE partido puntual, desde el punto de vista de
+  // userId. Opcionales porque no todos los que arman un EloEvolutionPoint
+  // los tienen: el resumen de temporada (api/_lib/season.ts) solo manda
+  // fecha + Elo, así que el tooltip se arma con lo que haya.
+  rivalName?: string
+  scoreSelf?: number
+  scoreRival?: number
+  won?: boolean
 }
 
 // matches viene en el mismo orden que devuelve /api/matches (más nuevo
@@ -14,7 +23,16 @@ export function buildEloEvolution(matchesDesc: FinishedMatch[], userId: string):
   const points: EloEvolutionPoint[] = []
   for (const m of matchesDesc) {
     const row = m.elo.find((e) => e.user_id === userId)
-    if (row) points.push({ playedAt: m.played_at, eloAfter: row.elo_after })
+    if (!row) continue
+    const onA = m.team_a_player_ids.includes(userId)
+    points.push({
+      playedAt: m.played_at,
+      eloAfter: row.elo_after,
+      rivalName: (onA ? m.team_b_player_names : m.team_a_player_names).join(' y '),
+      scoreSelf: onA ? m.score_a : m.score_b,
+      scoreRival: onA ? m.score_b : m.score_a,
+      won: (onA && m.winner === 'A') || (!onA && m.winner === 'B'),
+    })
   }
   points.reverse()
   return points
