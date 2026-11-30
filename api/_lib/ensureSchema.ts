@@ -100,9 +100,11 @@ async function createSchema(): Promise<void> {
   `)
   await pool.query('create index if not exists tournaments_status_idx on tournaments (status)')
 
-  // Historial de Elo por jugador y por partido (se borra y se vuelve a
-  // llenar entero cada vez que se recalcula, nunca se actualiza fila por
-  // fila: ver api/_lib/elo.ts). user_id no tiene foreign key a propósito,
+  // Historial de Elo por jugador y por partido (los de la temporada en
+  // curso se borran y se vuelven a llenar enteros cada vez que se
+  // recalcula, nunca se actualizan fila por fila; los de temporadas ya
+  // cerradas quedan de archivo para siempre: ver api/_lib/eloRecompute.ts
+  // y api/_lib/season.ts). user_id no tiene foreign key a propósito,
   // igual que team_a_player_ids/team_b_player_ids en matches: si se borra
   // un usuario que ya jugó partidos, su id sigue apareciendo en el
   // historial, y un FK acá rompería el recálculo entero (todo o nada) para

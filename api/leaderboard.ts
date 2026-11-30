@@ -2,6 +2,8 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getPool } from './_lib/db.js'
 import { CALIBRATION_GAMES, eloTierFromRating } from './_lib/elo.js'
 import { ensureSchema } from './_lib/ensureSchema.js'
+import { computeSeasonSummary, type SeasonEloRow, type SeasonMatchRow } from './_lib/season.js'
+import { UUID_RE } from './_lib/validation.js'
 import { computeStreaks } from './streaks.js'
 
 interface StreakMatchRow {
@@ -40,6 +42,96 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   await ensureSchema()
   const pool = getPool()
+
+  // ?seasons=1: años con al menos un partido jugado, para el selector de
+  // Temporadas (lista aparte en vez de un endpoint nuevo por el tope de 12
+  // funciones serverless de Vercel Hobby).
+  if (req.query.seasons === '1') {
+    const result = await pool.query<{ year: number }>(
+      'select distinct extract(year from played_at)::int as year from matches order by year desc',
+    )
+    res.status(200).json(result.rows.map((r) => r.year))
+    return
+  }
+
+  // ?season=<año>: el resumen completo de esa temporada (reseteo anual del
+  // Elo, ver api/_lib/eloRecompute.ts). ?userId= además agrega "mi
+  // evolución" para ese jugador en particular.
+  const seasonParam = typeof req.query.season === 'string' ? req.query.season : ''
+  if (/^\d{4}$/.test(seasonParam)) {
+    const year = Number(seasonParam)
+    const start = new Date(Date.UTC(year, 0, 1)).toISOString()
+    const end = new Date(Date.UTC(year + 1, 0, 1)).toISOString()
+    const seasonUserId = typeof req.query.userId === 'string' && UUID_RE.test(req.query.userId) ? req.query.userId : undefined
+
+    const matchesResult = await pool.query<{
+      id: string
+      team_a_player_ids: string[]
+      team_b_player_ids: string[]
+      winner: 'A' | 'B'
+      score_a: number
+      score_b: number
+      pica_pica_rounds: SeasonMatchRow['picaPicaRounds']
+      played_at: string
+    }>(
+      `select id, team_a_player_ids, team_b_player_ids, winner, score_a, score_b, pica_pica_rounds, played_at
+       from matches
+       where played_at >= $1 and played_at < $2
+       order by played_at asc, id asc`,
+      [start, end],
+    )
+    const eloRowsResult = await pool.query<{
+      match_id: string
+      user_id: string
+      elo_before: number
+      elo_team_delta: number
+      elo_pica_delta: number
+      elo_after: number
+    }>(
+      `select me.match_id, me.user_id, me.elo_before, me.elo_team_delta, me.elo_pica_delta, me.elo_after
+       from match_elo me
+       join matches m on m.id = me.match_id
+       where m.played_at >= $1 and m.played_at < $2`,
+      [start, end],
+    )
+    const usersResult = await pool.query<{ id: string; name: string }>('select id, name from users')
+
+    const matches: SeasonMatchRow[] = matchesResult.rows.map((m) => ({
+      id: m.id,
+      teamAPlayerIds: m.team_a_player_ids,
+      teamBPlayerIds: m.team_b_player_ids,
+      winner: m.winner,
+      scoreA: m.score_a,
+      scoreB: m.score_b,
+      picaPicaRounds: m.pica_pica_rounds,
+      // pg devuelve las columnas timestamptz como Date, no como string: hay
+      // que normalizarlas acá porque computeSeasonSummary compara playedAt
+      // con localeCompare (espera string).
+      playedAt: new Date(m.played_at).toISOString(),
+    }))
+    const eloRows: SeasonEloRow[] = eloRowsResult.rows.map((r) => ({
+      matchId: r.match_id,
+      userId: r.user_id,
+      eloBefore: r.elo_before,
+      eloTeamDelta: r.elo_team_delta,
+      eloPicaDelta: r.elo_pica_delta,
+      eloAfter: r.elo_after,
+    }))
+
+    const summary = computeSeasonSummary(matches, eloRows, usersResult.rows, seasonUserId)
+    const now = new Date()
+    res.status(200).json({
+      year,
+      startedAt: start,
+      endedAt: end,
+      // Cerrada si ya pasó el 1° de enero siguiente: desde ahí el Elo en
+      // vivo (users.elo_rating) ya es de la temporada nueva y esta queda
+      // fija para siempre.
+      closed: now >= new Date(end),
+      ...summary,
+    })
+    return
+  }
 
   // ?since=<ISO date> deja pedir el ranking de una ventana de tiempo (por
   // ejemplo "este año", "este mes") en vez de todo el historial acumulado.

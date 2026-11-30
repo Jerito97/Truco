@@ -1,31 +1,91 @@
-import { CalendarIcon } from './icons'
+import { useEffect, useState } from 'react'
+import type { User } from '../types'
+import { CalendarIcon, ChevronRightIcon } from './icons'
 import { ScreenHeader } from './ScreenHeader'
+import { SeasonRecapScreen } from './SeasonRecapScreen'
 
-// Placeholder mientras se arma el sistema de Elo y el cierre de temporada: acá
-// va a vivir, por año, la posición final, el Elo/Tier con el que terminó cada
-// uno, su mejor racha, el batacazo del año, etc. Por ahora solo visible para
-// admin (ver gating en MasTab.tsx) hasta que haya algo real para mostrar.
-export function SeasonsScreen({ onBack }: { onBack: () => void }) {
+// Cada 1° de enero el Elo arranca de cero (ver api/_lib/eloRecompute.ts), así
+// que cada año calendario es su propia temporada cerrada (salvo la que está
+// en curso). ?seasons=1 de /api/leaderboard dice qué años tienen al menos un
+// partido jugado.
+export function SeasonsScreen({ currentUser, onBack }: { currentUser: User; onBack: () => void }) {
+  const [years, setYears] = useState<number[] | null>(null)
+  const [error, setError] = useState(false)
+  const [selectedYear, setSelectedYear] = useState<number | null>(null)
+
+  useEffect(() => {
+    fetch('/api/leaderboard?seasons=1')
+      .then((r) => {
+        if (!r.ok) throw new Error()
+        return r.json() as Promise<number[]>
+      })
+      .then((ys) => {
+        setYears(ys)
+        if (ys.length === 1) setSelectedYear(ys[0])
+      })
+      .catch(() => setError(true))
+  }, [])
+
+  if (selectedYear !== null) {
+    return (
+      <SeasonRecapScreen
+        year={selectedYear}
+        currentUser={currentUser}
+        onBack={() => (years && years.length > 1 ? setSelectedYear(null) : onBack())}
+      />
+    )
+  }
+
   return (
     <div className="screen-fill flex flex-col">
       <ScreenHeader title="Temporadas" onBack={onBack} />
-      <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center px-6">
-        <div
-          className="w-16 h-16 rounded-2xl flex items-center justify-center border"
-          style={{ borderColor: 'var(--color-ember-600)', backgroundColor: 'rgba(203, 170, 106, 0.08)' }}
-        >
-          <CalendarIcon className="w-8 h-8" style={{ color: 'var(--color-ember-500)' }} />
-        </div>
-        <div>
-          <p className="font-poster text-xl mb-1" style={{ color: 'var(--color-paper-50)' }}>
-            Próximamente
-          </p>
+
+      {error && (
+        <p className="text-sm text-center py-4" style={{ color: '#d9695f' }}>
+          No se pudieron cargar las temporadas.
+        </p>
+      )}
+      {!error && years === null && <p className="text-center opacity-60 py-6">Cargando...</p>}
+
+      {!error && years !== null && years.length === 0 && (
+        <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center px-6">
+          <div
+            className="w-16 h-16 rounded-2xl flex items-center justify-center border"
+            style={{ borderColor: 'var(--color-ember-600)', backgroundColor: 'rgba(203, 170, 106, 0.08)' }}
+          >
+            <CalendarIcon className="w-8 h-8" style={{ color: 'var(--color-ember-500)' }} />
+          </div>
           <p className="text-sm opacity-60 max-w-xs mx-auto">
-            Cada año va a quedar su propia temporada: posición final, Elo y Tier con el que terminaste, mejor racha,
-            el batacazo del año y más. Todavía se está armando.
+            Todavía no hay partidos jugados: en cuanto empiecen a jugar, acá va a quedar la temporada de este año.
           </p>
         </div>
-      </div>
+      )}
+
+      {!error && years !== null && years.length > 1 && (
+        <div className="flex flex-col gap-4 mt-2">
+          <div className="divide-y" style={{ borderColor: 'rgba(203, 170, 106, 0.15)' }}>
+            {years.map((y) => (
+              <button
+                key={y}
+                type="button"
+                onClick={() => setSelectedYear(y)}
+                className="w-full flex items-center gap-3 py-3.5 text-left"
+              >
+                <div
+                  className="w-10 h-10 rounded-xl flex items-center justify-center border shrink-0"
+                  style={{ borderColor: 'var(--color-ember-600)', backgroundColor: 'rgba(203, 170, 106, 0.08)' }}
+                >
+                  <CalendarIcon className="w-5 h-5" style={{ color: 'var(--color-ember-500)' }} />
+                </div>
+                <span className="flex-1 font-bold" style={{ color: 'var(--color-paper-50)' }}>
+                  Temporada {y}
+                </span>
+                <ChevronRightIcon className="w-5 h-5 opacity-40 shrink-0" />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

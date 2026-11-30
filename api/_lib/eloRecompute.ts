@@ -17,15 +17,25 @@ export interface EloRecomputeSummary {
   bottom: { userId: string; name: string; rating: number }[]
 }
 
-// Recalcula el Elo de TODO el historial desde cero y reemplaza lo que había
-// guardado. No se puede actualizar de forma incremental: played_at lo pone
-// el servidor al insertar, y la cola de sincronización offline puede subir
-// un partido viejo después de uno más nuevo, así que solo recorriendo todo
-// en orden cronológico el antes/después de cada fila queda bien.
+// Recalcula el Elo de la TEMPORADA ACTUAL (este año calendario) desde cero
+// y reemplaza lo que había guardado de esos partidos. No se puede
+// actualizar de forma incremental: played_at lo pone el servidor al
+// insertar, y la cola de sincronización offline puede subir un partido
+// viejo después de uno más nuevo, así que solo recorriendo todos los
+// partidos del año en orden cronológico el antes/después de cada fila
+// queda bien.
+//
+// Temporadas: cada 1° de enero arranca de cero (reseteo duro) porque acá
+// mismo se filtra por el año en curso — ni bien cambia el año, esta misma
+// consulta deja de incluir los partidos del año anterior sin que haga
+// falta ningún proceso aparte. Los match_elo de temporadas ya cerradas NO
+// se tocan (ni se borran ni se recalculan): quedan de archivo para el
+// resumen de esa temporada en api/_lib/season.ts.
 export async function recomputeElo(pool: Pool): Promise<EloRecomputeSummary> {
   const matchesResult = await pool.query<MatchRow>(
     `select id, team_a_player_ids, team_b_player_ids, winner, pica_pica_rounds, played_at
      from matches
+     where played_at >= date_trunc('year', now())
      order by played_at asc, id asc`,
   )
 
@@ -42,8 +52,14 @@ export async function recomputeElo(pool: Pool): Promise<EloRecomputeSummary> {
   const client = await pool.connect()
   try {
     await client.query('begin')
-    await client.query('update users set elo_rating = $1', [1000])
-    await client.query('delete from match_elo')
+    // Solo se resetea a 1000 quien jugó o no esta temporada: a alguien con
+    // Elo de una temporada vieja que todavía no jugó nada este año también
+    // le corresponde arrancar de nuevo.
+    await client.query('update users set elo_rating = 1000')
+    await client.query(
+      `delete from match_elo
+       where match_id in (select id from matches where played_at >= date_trunc('year', now()))`,
+    )
 
     for (const [userId, rating] of ratings) {
       await client.query('update users set elo_rating = $1 where id = $2', [rating, userId])

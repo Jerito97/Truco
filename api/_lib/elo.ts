@@ -105,7 +105,7 @@ export interface EloRecomputeResult {
 // acá en vez de importado): si se jugó más de una ronda, el neto de esa
 // pareja en TODO el partido es lo que cuenta para el Elo, no cada ronda
 // suelta.
-function aggregateMatchPicaPica(rounds: EloRound[]): EloDuel[] {
+export function aggregateMatchPicaPica(rounds: EloRound[]): EloDuel[] {
   const totals: EloDuel[] = []
   for (const round of rounds) {
     round.duels.forEach((d, i) => {
