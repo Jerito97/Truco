@@ -44,6 +44,18 @@ function BoltIcon() {
   )
 }
 
+// Distinto del rayo del batacazo a propósito: el batacazo es sorpresa (un
+// desfavorecido que ganó), esto es paliza (la mayor diferencia de puntos,
+// sin importar quién era favorito) — dos cosas distintas, no la misma idea
+// con otro nombre.
+function ClashIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M4 20L20 4M4 4l16 16" stroke="var(--color-ember-500)" strokeWidth="2.2" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number; currentUser: User; onBack: () => void }) {
   const [data, setData] = useState<SeasonResponse | null>(null)
   const [error, setError] = useState(false)
@@ -224,23 +236,27 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
             </div>
           )}
 
-          {data.bestPicaPica && (
+          {data.biggestPicaPicaBlowout && (
             <div>
-              <SectionLabel>Mejor pica-pica de la temporada</SectionLabel>
-              <div className="rounded-2xl border p-4 flex items-center gap-3" style={CARD_STYLE}>
-                <Avatar name={data.bestPicaPica.name} />
-                <div className="flex-1">
-                  <p className="font-bold mb-0.5" style={{ color: 'var(--color-paper-50)' }}>
-                    {data.bestPicaPica.name}
-                  </p>
-                  <p className="text-xs opacity-60">
-                    {data.bestPicaPica.duels} duelos · {data.bestPicaPica.won} ganados
-                  </p>
+              <SectionLabel>La paliza del año (pica-pica)</SectionLabel>
+              <div className="rounded-2xl border p-4" style={CARD_STYLE}>
+                <div className="flex items-center gap-2 mb-2">
+                  <ClashIcon />
+                  <span className="font-bold text-sm" style={{ color: 'var(--color-paper-50)' }}>
+                    {data.biggestPicaPicaBlowout.winnerName} le sacó {data.biggestPicaPicaBlowout.margin} de diferencia a{' '}
+                    {data.biggestPicaPicaBlowout.loserName}
+                  </span>
                 </div>
-                <span className="font-num font-bold text-base" style={{ color: 'var(--color-ember-500)' }}>
-                  {data.bestPicaPica.netElo >= 0 ? '+' : ''}
-                  {data.bestPicaPica.netElo}
-                </span>
+                <p className="text-xs opacity-60 mb-2.5">
+                  {formatDate(data.biggestPicaPicaBlowout.playedAt)} · {data.biggestPicaPicaBlowout.scoreWinner} -{' '}
+                  {data.biggestPicaPicaBlowout.scoreLoser}
+                </p>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-num font-bold text-base" style={{ color: 'var(--color-ember-500)' }}>
+                    {data.biggestPicaPicaBlowout.margin}
+                  </span>
+                  <span className="text-[11px] opacity-50">de diferencia en un solo pica-pica</span>
+                </div>
               </div>
             </div>
           )}

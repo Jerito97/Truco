@@ -115,29 +115,37 @@ describe('computeSeasonSummary', () => {
     })
   })
 
-  it('el mejor pica-pica es quien más Elo neto sumó en duelos, no quien más ganó', () => {
+  it('la paliza del año es el duelo con mayor diferencia de puntos, no quien más Elo sumó', () => {
     const rounds = (aId: string, bId: string, scoreA: number, scoreB: number) => [
       { duels: [{ aId, bId, aName: 'x', bName: 'y', scoreA, scoreB }] },
     ]
     const matches: SeasonMatchRow[] = [
-      match({ id: 'm1', playedAt: '2026-01-01', picaPicaRounds: rounds('a', 'b', 20, 2) }),
+      // a le gana a b por 2 (margen chico), pero con mucho Elo en juego.
+      match({ id: 'm1', playedAt: '2026-01-01', picaPicaRounds: rounds('a', 'b', 12, 10) }),
+      // c le gana a d por 18 (la paliza real), con poco Elo en juego.
       match({ id: 'm2', playedAt: '2026-01-02', picaPicaRounds: rounds('c', 'd', 20, 2) }),
-      match({ id: 'm3', playedAt: '2026-01-03', picaPicaRounds: rounds('c', 'd', 20, 19) }),
     ]
     const eloRows: SeasonEloRow[] = [
       { matchId: 'm1', userId: 'a', eloBefore: 1000, eloTeamDelta: 0, eloPicaDelta: 40, eloAfter: 1040 },
       { matchId: 'm1', userId: 'b', eloBefore: 1000, eloTeamDelta: 0, eloPicaDelta: -40, eloAfter: 960 },
       { matchId: 'm2', userId: 'c', eloBefore: 1000, eloTeamDelta: 0, eloPicaDelta: 15, eloAfter: 1015 },
       { matchId: 'm2', userId: 'd', eloBefore: 1000, eloTeamDelta: 0, eloPicaDelta: -15, eloAfter: 985 },
-      { matchId: 'm3', userId: 'c', eloBefore: 1015, eloTeamDelta: 0, eloPicaDelta: 1, eloAfter: 1016 },
-      { matchId: 'm3', userId: 'd', eloBefore: 985, eloTeamDelta: 0, eloPicaDelta: -1, eloAfter: 984 },
     ]
     const summary = computeSeasonSummary(matches, eloRows, USERS)
-    // c ganó más duelos (2 contra 1 de a), pero a sumó más Elo neto (40 contra 16).
-    expect(summary.bestPicaPica).toEqual({ userId: 'a', name: 'Ana', duels: 1, won: 1, netElo: 40 })
+    expect(summary.biggestPicaPicaBlowout).toEqual({
+      matchId: 'm2',
+      playedAt: '2026-01-02',
+      winnerId: 'c',
+      winnerName: 'Cata',
+      loserId: 'd',
+      loserName: 'Dani',
+      scoreWinner: 20,
+      scoreLoser: 2,
+      margin: 18,
+    })
   })
 
-  it('ignora duelos 0 a 0 (no se llegaron a jugar) para el conteo de duelos', () => {
+  it('ignora duelos 0 a 0 (no se llegaron a jugar) para la paliza del año', () => {
     const rounds = [{ duels: [{ aId: 'a', bId: 'b', aName: 'x', bName: 'y', scoreA: 0, scoreB: 0 }] }]
     const matches: SeasonMatchRow[] = [match({ id: 'm1', playedAt: '2026-01-01', picaPicaRounds: rounds })]
     const eloRows: SeasonEloRow[] = [
@@ -145,7 +153,7 @@ describe('computeSeasonSummary', () => {
       { matchId: 'm1', userId: 'b', eloBefore: 1000, eloTeamDelta: -15, eloPicaDelta: 0, eloAfter: 985 },
     ]
     const summary = computeSeasonSummary(matches, eloRows, USERS)
-    expect(summary.bestPicaPica).toBeNull()
+    expect(summary.biggestPicaPicaBlowout).toBeNull()
   })
 
   it('mi evolución son solo mis propias filas de Elo, en orden', () => {
@@ -173,7 +181,7 @@ describe('computeSeasonSummary', () => {
     expect(summary.peakElo).toBeNull()
     expect(summary.bestStreak).toBeNull()
     expect(summary.biggestUpset).toBeNull()
-    expect(summary.bestPicaPica).toBeNull()
+    expect(summary.biggestPicaPicaBlowout).toBeNull()
     expect(summary.myEvolution).toEqual([])
   })
 })
