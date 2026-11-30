@@ -97,7 +97,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       const matchesResult = await client.query(
-        `select id, team_a_player_ids, team_a_player_names, team_b_player_ids, team_b_player_names, pica_pica_rounds
+        `select id, team_a_player_ids, team_a_player_names, team_b_player_ids, team_b_player_names, pica_pica_rounds, played_at
          from matches
          where $1 = any(team_a_player_ids) or $1 = any(team_b_player_ids)`,
         [fromUserId],
@@ -166,14 +166,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         )
       }
 
+      // Años que tiene que recalcular esta fusión: cualquier temporada
+      // (cerrada o no) donde fromUserId jugó. No alcanza con recalcular la
+      // actual: fusionar junta el historial de dos cuentas en una sola
+      // (antes eran dos jugadores con su propio Elo por separado), así que
+      // el Elo de CADA partido de esos años cambia, no solo a quién
+      // pertenece — un simple update de user_id en match_elo dejaría los
+      // números viejos, ya calculados como si siguieran siendo dos personas
+      // distintas.
+      const affectedYears = [
+        ...new Set(matchesResult.rows.map((m: { played_at: string }) => new Date(m.played_at).getUTCFullYear())),
+      ]
+
       await client.query('delete from users where id = $1', [fromUserId])
       await client.query('COMMIT')
 
-      // Fusionar cambia de quién eran los partidos retroactivamente, así
-      // que el Elo de todo el historial hay que recalcularlo de nuevo (ver
-      // api/_lib/eloRecompute.ts).
       try {
-        await recomputeElo(pool)
+        for (const year of affectedYears) {
+          await recomputeElo(pool, year)
+        }
       } catch (err) {
         console.error('No se pudo recalcular el Elo después de fusionar usuarios', err)
       }

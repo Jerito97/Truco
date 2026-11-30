@@ -252,8 +252,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
     }
 
-    // El Elo de todo el historial se recalcula de nuevo (no hay forma de
-    // actualizarlo de forma incremental: ver api/_lib/eloRecompute.ts). Si
+    // El Elo de toda la temporada actual se recalcula de nuevo (no hay forma
+    // de actualizarlo de forma incremental: ver api/_lib/eloRecompute.ts). Si
     // esto falla no hacemos fallar el guardado del partido en sí, que ya
     // quedó persistido: el próximo partido (o un recálculo manual) lo va a
     // corregir solo.
