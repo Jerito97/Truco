@@ -8,7 +8,8 @@ create table if not exists users (
   name text not null,
   name_lower text generated always as (lower(name)) stored,
   created_at timestamptz not null default now(),
-  is_admin boolean not null default false
+  is_admin boolean not null default false,
+  elo_rating int not null default 1000
 );
 
 create unique index if not exists users_name_lower_idx on users (name_lower);
@@ -63,9 +64,23 @@ create table if not exists tournaments (
 
 create index if not exists tournaments_status_idx on tournaments (status);
 
+-- Historial de Elo por jugador y por partido (se borra y se vuelve a llenar
+-- entero cada vez que se recalcula, nunca se actualiza fila por fila: ver
+-- api/_lib/elo.ts).
+create table if not exists match_elo (
+  match_id uuid not null references matches(id) on delete cascade,
+  user_id uuid not null references users(id) on delete cascade,
+  elo_before int not null,
+  elo_team_delta int not null,
+  elo_pica_delta int not null,
+  elo_after int not null,
+  primary key (match_id, user_id)
+);
+
 -- La app se conecta por Postgres directo (no usa la API REST de Supabase),
 -- pero activamos RLS para que las tablas no queden expuestas por esa vía.
 alter table users enable row level security;
 alter table matches enable row level security;
 alter table live_matches enable row level security;
 alter table tournaments enable row level security;
+alter table match_elo enable row level security;

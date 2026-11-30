@@ -1,10 +1,11 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getPool } from '../_lib/db.js'
 import { ensureSchema } from '../_lib/ensureSchema.js'
+import { recomputeElo } from '../_lib/eloRecompute.js'
 import { isAdmin } from '../_lib/requireAdmin.js'
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  if (req.method !== 'GET') {
+  if (req.method !== 'GET' && req.method !== 'POST') {
     res.status(405).json({ error: 'Method not allowed' })
     return
   }
@@ -12,9 +13,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   await ensureSchema()
   const pool = getPool()
 
-  const requesterId = typeof req.query.requesterId === 'string' ? req.query.requesterId : ''
+  const requesterId =
+    req.method === 'GET'
+      ? typeof req.query.requesterId === 'string'
+        ? req.query.requesterId
+        : ''
+      : typeof req.body?.requesterId === 'string'
+        ? req.body.requesterId
+        : ''
   if (!(await isAdmin(pool, requesterId))) {
     res.status(403).json({ error: 'No autorizado' })
+    return
+  }
+
+  if (req.method === 'POST') {
+    if (req.body?.action !== 'recompute-elo') {
+      res.status(400).json({ error: 'Acción no reconocida' })
+      return
+    }
+    const summary = await recomputeElo(pool)
+    res.status(200).json(summary)
     return
   }
 

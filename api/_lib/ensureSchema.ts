@@ -22,6 +22,7 @@ async function createSchema(): Promise<void> {
   `)
   await pool.query('create unique index if not exists users_name_lower_idx on users (name_lower)')
   await pool.query('alter table users add column if not exists is_admin boolean not null default false')
+  await pool.query('alter table users add column if not exists elo_rating int not null default 1000')
 
   await pool.query(`
     create table if not exists matches (
@@ -99,6 +100,21 @@ async function createSchema(): Promise<void> {
   `)
   await pool.query('create index if not exists tournaments_status_idx on tournaments (status)')
 
+  // Historial de Elo por jugador y por partido (se borra y se vuelve a
+  // llenar entero cada vez que se recalcula, nunca se actualiza fila por
+  // fila: ver api/_lib/elo.ts).
+  await pool.query(`
+    create table if not exists match_elo (
+      match_id uuid not null references matches(id) on delete cascade,
+      user_id uuid not null references users(id) on delete cascade,
+      elo_before int not null,
+      elo_team_delta int not null,
+      elo_pica_delta int not null,
+      elo_after int not null,
+      primary key (match_id, user_id)
+    )
+  `)
+
   // La app nunca usa la API REST de Supabase (solo se conecta por Postgres
   // directo con DATABASE_URL), pero activamos RLS igual para que las tablas
   // no queden expuestas por esa vía. Al no definir policies, esa API no
@@ -108,6 +124,7 @@ async function createSchema(): Promise<void> {
   await pool.query('alter table matches enable row level security')
   await pool.query('alter table live_matches enable row level security')
   await pool.query('alter table tournaments enable row level security')
+  await pool.query('alter table match_elo enable row level security')
 }
 
 export function ensureSchema(): Promise<void> {
