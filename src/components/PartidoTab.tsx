@@ -16,6 +16,8 @@ export function PartidoTab({
   onStart,
   onAdd,
   onSub,
+  onConfirmFinish,
+  onBackToScoreboard,
   onEnterPicaPica,
   onPicaPicaAdd,
   onPicaPicaSub,
@@ -43,6 +45,8 @@ export function PartidoTab({
   }) => void
   onAdd: (team: 'A' | 'B') => void
   onSub: (team: 'A' | 'B') => void
+  onConfirmFinish: () => void
+  onBackToScoreboard: () => void
   onEnterPicaPica: () => void
   onPicaPicaAdd: (duelIndex: number, team: 'A' | 'B') => void
   onPicaPicaSub: (duelIndex: number, team: 'A' | 'B') => void
@@ -55,7 +59,9 @@ export function PartidoTab({
   onOpenTournaments?: () => void
   onOpenKak?: () => void
 }) {
-  const [view, setView] = useState<View>(activeMatch && activeMatch.status === 'playing' ? 'anotador' : 'dashboard')
+  const [view, setView] = useState<View>(
+    activeMatch && (activeMatch.status === 'playing' || activeMatch.status === 'confirming') ? 'anotador' : 'dashboard',
+  )
 
   if (!activeMatch) {
     if (view === 'setup') {
@@ -122,6 +128,8 @@ export function PartidoTab({
       match={activeMatch}
       onAdd={onAdd}
       onSub={onSub}
+      onConfirmFinish={onConfirmFinish}
+      onBackToScoreboard={onBackToScoreboard}
       onEnterPicaPica={onEnterPicaPica}
       onEditLastPicaPica={onEditLastPicaPica}
       onBack={() => setView('dashboard')}

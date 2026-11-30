@@ -322,6 +322,54 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
             </div>
           )}
 
+          {data.myStats && (
+            <div>
+              <SectionLabel>Tu temporada</SectionLabel>
+              <div className="rounded-2xl border p-4" style={CARD_STYLE}>
+                <div className="grid grid-cols-3 gap-2 text-center mb-3">
+                  <div>
+                    <p className="font-num font-bold text-xl" style={{ color: 'var(--color-paper-50)' }}>
+                      {data.myStats.played}
+                    </p>
+                    <p className="text-[10px] opacity-55 mt-0.5">Partidos</p>
+                  </div>
+                  <div>
+                    <p className="font-num font-bold text-xl" style={{ color: 'var(--color-ember-500)' }}>
+                      {data.myStats.won}
+                    </p>
+                    <p className="text-[10px] opacity-55 mt-0.5">Ganados</p>
+                  </div>
+                  <div>
+                    <p className="font-num font-bold text-xl" style={{ color: 'var(--color-paper-50)', opacity: 0.6 }}>
+                      {data.myStats.lost}
+                    </p>
+                    <p className="text-[10px] opacity-55 mt-0.5">Perdidos</p>
+                  </div>
+                </div>
+                <div className="divide-y" style={{ borderColor: 'rgba(203, 170, 106, 0.15)' }}>
+                  <div className="flex items-center justify-between py-2">
+                    <span className="text-xs opacity-60">Efectividad</span>
+                    <span className="font-num font-bold text-sm" style={{ color: 'var(--color-ember-500)' }}>
+                      {Math.round(data.myStats.winRate * 100)}%
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between py-2">
+                    <span className="text-xs opacity-60">Compañeros distintos</span>
+                    <span className="font-num font-bold text-sm" style={{ color: 'var(--color-paper-50)' }}>
+                      {data.myStats.teammatesCount}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between py-2">
+                    <span className="text-xs opacity-60">Rivales distintos</span>
+                    <span className="font-num font-bold text-sm" style={{ color: 'var(--color-paper-50)' }}>
+                      {data.myStats.rivalsCount}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {data.myEvolution.length >= 2 && <EloEvolutionChart points={data.myEvolution} />}
         </div>
       )}

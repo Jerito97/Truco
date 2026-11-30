@@ -64,15 +64,15 @@ function loadState(): AppState {
   }
 }
 
-function finishIfNeeded(match: ActiveMatch): ActiveMatch {
-  const shouldFinish = match.status === 'playing' && (match.scoreA >= TARGET_SCORE || match.scoreB >= TARGET_SCORE)
-  if (!shouldFinish) return match
-  return {
-    ...match,
-    status: 'finished',
-    finishedAt: new Date().toISOString(),
-    inPicaPica: false,
-  }
+// Al llegar a TARGET_SCORE no se termina solo: pasa a "confirming" para que
+// MatchLive muestre el cartel de "¿partido terminado?" y haga falta
+// confirmFinish() (o, si se tocaron mal los botones, backToScoreboard())
+// antes de cerrarlo de verdad. finishedAt se pone recién en confirmFinish,
+// no acá: la duración del partido cuenta hasta que se confirma de verdad.
+function confirmIfNeeded(match: ActiveMatch): ActiveMatch {
+  const shouldConfirm = match.status === 'playing' && (match.scoreA >= TARGET_SCORE || match.scoreB >= TARGET_SCORE)
+  if (!shouldConfirm) return match
+  return { ...match, status: 'confirming' }
 }
 
 export function useAppState() {
@@ -194,7 +194,7 @@ export function useAppState() {
         scoreB: team === 'B' ? m.scoreB + 1 : m.scoreB,
         scoreEvents: [...m.scoreEvents, { team, atSeconds: elapsedSeconds(m.startedAt), delta: 1 }],
       }
-      return { ...s, activeMatch: finishIfNeeded(updated) }
+      return { ...s, activeMatch: confirmIfNeeded(updated) }
     })
   }, [])
 
@@ -300,7 +300,25 @@ export function useAppState() {
         picaPicaRoundsHistory: [...m.picaPicaRoundsHistory, roundResult],
         scoreEvents,
       }
-      return { ...s, activeMatch: finishIfNeeded(updated) }
+      return { ...s, activeMatch: confirmIfNeeded(updated) }
+    })
+  }, [])
+
+  // El cartel de "¿partido terminado?" (MatchLive) llama a esto para cerrar
+  // de verdad el partido, o a backToScoreboard para seguir jugando.
+  const confirmFinish = useCallback(() => {
+    setState((s) => {
+      const m = s.activeMatch
+      if (!m || m.status !== 'confirming') return s
+      return { ...s, activeMatch: { ...m, status: 'finished', finishedAt: new Date().toISOString(), inPicaPica: false } }
+    })
+  }, [])
+
+  const backToScoreboard = useCallback(() => {
+    setState((s) => {
+      const m = s.activeMatch
+      if (!m || m.status !== 'confirming') return s
+      return { ...s, activeMatch: { ...m, status: 'playing' } }
     })
   }, [])
 
@@ -357,6 +375,8 @@ export function useAppState() {
     rematch,
     addPoint,
     subtractPoint,
+    confirmFinish,
+    backToScoreboard,
     enterPicaPica,
     cancelPicaPica,
     addPicaPicaPoint,

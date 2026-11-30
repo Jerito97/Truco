@@ -1,7 +1,9 @@
 import type { ActiveMatch } from '../types'
+import { TARGET_SCORE } from '../types'
 import { Scoreboard } from './Scoreboard'
 import { ManoBadge } from './ManoBadge'
 import { ChatIcon } from './icons'
+import { ConfirmDialog } from './Dialog'
 import { useElapsedSeconds } from '../state/useElapsedSeconds'
 import { formatDuration } from '../lib/formatDuration'
 import { ScreenHeader } from './ScreenHeader'
@@ -10,6 +12,8 @@ export function MatchLive({
   match,
   onAdd,
   onSub,
+  onConfirmFinish,
+  onBackToScoreboard,
   onEnterPicaPica,
   onEditLastPicaPica,
   onBack,
@@ -18,6 +22,8 @@ export function MatchLive({
   match: ActiveMatch
   onAdd: (team: 'A' | 'B') => void
   onSub: (team: 'A' | 'B') => void
+  onConfirmFinish: () => void
+  onBackToScoreboard: () => void
   onEnterPicaPica: () => void
   onEditLastPicaPica: () => void
   onBack: () => void
@@ -90,6 +96,16 @@ export function MatchLive({
           Corregir último pica-pica
         </button>
       )}
+
+      <ConfirmDialog
+        open={match.status === 'confirming'}
+        title="¿Partido terminado?"
+        message={`${match.scoreA >= TARGET_SCORE ? match.teamAName : match.teamBName} llegó a ${TARGET_SCORE} puntos. Resultado final: ${match.scoreA} - ${match.scoreB}.`}
+        confirmLabel="Confirmar resultado"
+        cancelLabel="Volver al marcador"
+        onConfirm={onConfirmFinish}
+        onCancel={onBackToScoreboard}
+      />
     </div>
   )
 }
