@@ -77,7 +77,7 @@ function finishIfNeeded(match: ActiveMatch): ActiveMatch {
 
 export function useAppState() {
   const [state, setState] = useState<AppState>(() => loadState())
-  const { enqueue, pendingIds } = useSyncQueue()
+  const { enqueue, pendingIds, eloByLocalId } = useSyncQueue()
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
@@ -128,6 +128,8 @@ export function useAppState() {
   const isSyncPending = Boolean(
     state.activeMatch && state.activeMatch.status === 'finished' && pendingIds.includes(state.activeMatch.id),
   )
+
+  const eloForActiveMatch = state.activeMatch ? eloByLocalId[state.activeMatch.id] ?? null : null
 
   const startMatch = useCallback(
     (setup: {
@@ -349,6 +351,7 @@ export function useAppState() {
   return {
     activeMatch: state.activeMatch,
     isSyncPending,
+    eloForActiveMatch,
     startMatch,
     clearMatch,
     rematch,

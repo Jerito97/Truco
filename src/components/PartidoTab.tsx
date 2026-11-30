@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { ActiveMatch, Pairing, User } from '../types'
+import type { ActiveMatch, MatchEloRow, Pairing, User } from '../types'
 import { HomeDashboard } from './HomeDashboard'
 import { MatchSetup } from './MatchSetup'
 import { MatchLive } from './MatchLive'
@@ -12,6 +12,7 @@ export function PartidoTab({
   currentUser,
   activeMatch,
   isSyncPending,
+  eloForActiveMatch,
   onStart,
   onAdd,
   onSub,
@@ -30,6 +31,7 @@ export function PartidoTab({
   currentUser: User
   activeMatch: ActiveMatch | null
   isSyncPending: boolean
+  eloForActiveMatch: MatchEloRow[] | null
   onStart: (setup: {
     teamAName: string
     teamBName: string
@@ -86,6 +88,7 @@ export function PartidoTab({
       <MatchSummary
         match={activeMatch}
         isSyncPending={isSyncPending}
+        elo={eloForActiveMatch}
         onRematch={() => {
           onRematch()
           setView('anotador')

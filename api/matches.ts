@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getPool } from './_lib/db.js'
 import { ensureSchema } from './_lib/ensureSchema.js'
+import { recomputeElo } from './_lib/eloRecompute.js'
 import { UUID_RE } from './_lib/validation.js'
 import {
   applyEliminationResult,
@@ -251,11 +252,30 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
     }
 
+    // El Elo de todo el historial se recalcula de nuevo (no hay forma de
+    // actualizarlo de forma incremental: ver api/_lib/eloRecompute.ts). Si
+    // esto falla no hacemos fallar el guardado del partido en sí, que ya
+    // quedó persistido: el próximo partido (o un recálculo manual) lo va a
+    // corregir solo.
+    let elo: unknown[] = []
+    try {
+      await recomputeElo(pool)
+      const eloResult = await pool.query(
+        `select user_id, elo_before, elo_team_delta, elo_pica_delta, elo_after
+         from match_elo where match_id = $1`,
+        [result.rows[0].id],
+      )
+      elo = eloResult.rows
+    } catch (err) {
+      console.error('No se pudo recalcular el Elo después de guardar el partido', err)
+    }
+
     // Reintento de un partido que ya se había guardado (conflicto por
     // client_id): el "do update" no cambia nada de verdad, pero nos deja
     // devolver la fila existente en la misma consulta en vez de una
-    // segunda ida a la base.
-    res.status(201).json(result.rows[0])
+    // segunda ida a la base. El Elo va aparte (para que la UI lo pueda
+    // mostrar apenas termina el partido, sin esperar al historial).
+    res.status(201).json({ ...result.rows[0], elo })
     return
   }
 
@@ -370,7 +390,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     } else {
       result = await pool.query('select * from matches order by played_at desc limit 50')
     }
-    res.status(200).json(result.rows)
+
+    // El Elo de cada partido va aparte (una sola consulta para todos, no
+    // una por partido) para que el detalle de cada uno lo tenga sin un viaje
+    // extra al servidor.
+    const matchIds = result.rows.map((m) => m.id)
+    const eloByMatch = new Map<string, unknown[]>()
+    if (matchIds.length > 0) {
+      const eloResult = await pool.query(
+        `select match_id, user_id, elo_before, elo_team_delta, elo_pica_delta, elo_after
+         from match_elo where match_id = any($1::uuid[])`,
+        [matchIds],
+      )
+      for (const row of eloResult.rows) {
+        const list = eloByMatch.get(row.match_id)
+        if (list) list.push(row)
+        else eloByMatch.set(row.match_id, [row])
+      }
+    }
+    res.status(200).json(result.rows.map((m) => ({ ...m, elo: eloByMatch.get(m.id) ?? [] })))
     return
   }
 

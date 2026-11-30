@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type { User } from '../types'
 import { useMatches } from '../state/useMatches'
 import { useStreaks } from '../state/useStreaks'
+import { buildEloEvolution } from '../lib/eloEvolution'
 import { PencilIcon, PersonIcon } from './icons'
 import { computePicaPicaMatchRecord, computeRivalStats, listPicaPicaDuels, PlayerStatBlocks, TierTag } from './PlayerStats'
 import { ScreenHeader } from './ScreenHeader'
@@ -22,6 +23,7 @@ export function ProfileTab({
   const rivalStats = useMemo(() => (matches ? computeRivalStats(matches, user.id) : null), [matches, user.id])
   const picaPicaMatchRecord = useMemo(() => (matches ? computePicaPicaMatchRecord(matches, user.id) : null), [matches, user.id])
   const picaPicaDuels = useMemo(() => (matches ? listPicaPicaDuels(matches, user.id) : null), [matches, user.id])
+  const eloEvolution = useMemo(() => (matches ? buildEloEvolution(matches, user.id) : null), [matches, user.id])
   const played = matches?.length ?? 0
   const won =
     matches?.filter(
@@ -107,6 +109,7 @@ export function ProfileTab({
         picaPicaMatchRecord={picaPicaMatchRecord}
         picaPicaDuels={picaPicaDuels}
         rivalStats={rivalStats}
+        eloEvolution={eloEvolution}
         pronoun="self"
       />
       </div>

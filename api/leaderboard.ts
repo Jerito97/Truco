@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getPool } from './_lib/db.js'
+import { eloTierFromRating } from './_lib/elo.js'
 import { ensureSchema } from './_lib/ensureSchema.js'
 import { computeStreaks } from './streaks.js'
 
@@ -51,7 +52,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // jugaron al menos un partido (join, no left join).
   const result = await pool.query(
     `
-    select u.id, u.name, x.played, x.won
+    select u.id, u.name, u.elo_rating, x.played, x.won
     from users u
     join (
       select player_id, count(*)::int as played, sum(won)::int as won
@@ -85,5 +86,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     result.rows.map((r) => r.id),
   )
 
-  res.status(200).json(result.rows.map((r) => ({ ...r, streak: streaks.get(r.id) ?? 0 })))
+  res.status(200).json(
+    result.rows.map((r) => ({
+      ...r,
+      streak: streaks.get(r.id) ?? 0,
+      eloTier: eloTierFromRating(r.elo_rating),
+      // "En calibración" se basa en los partidos generales jugados (todos
+      // los formatos cuentan igual acá), no en si tuvieron pica-pica: es el
+      // mismo conteo que usa el motor de Elo para elegir el K del jugador.
+      calibrating: r.played < 10,
+    })),
+  )
 }

@@ -38,6 +38,7 @@ function match(overrides: Partial<FinishedMatch>): FinishedMatch {
     pica_pica_rounds: [],
     duration_seconds: null,
     score_events: [],
+    elo: [],
     ...overrides,
   }
 }

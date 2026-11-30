@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { MatchEloRow } from '../types'
 
 const STORAGE_KEY = 'la-mesa-pending-syncs-v1'
 
@@ -26,6 +27,12 @@ export function useSyncQueue() {
   const queueRef = useRef(queue)
   queueRef.current = queue
   const flushingRef = useRef(false)
+  // El Elo que devuelve el servidor al guardar cada partido, para mostrarlo
+  // ya en MatchSummary sin esperar a que se entre al historial. No se
+  // persiste (si se recarga la página antes de que el partido sincronice,
+  // se pierde esta vista previa, pero el Elo en sí ya quedó guardado del
+  // otro lado y se va a ver en el historial).
+  const [eloByLocalId, setEloByLocalId] = useState<Record<string, MatchEloRow[]>>({})
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(queue))
@@ -49,6 +56,10 @@ export function useSyncQueue() {
             body: JSON.stringify(payload),
           })
           if (res.ok) {
+            const data = await res.json().catch(() => null)
+            if (Array.isArray(data?.elo)) {
+              setEloByLocalId((m) => ({ ...m, [item.localId]: data.elo }))
+            }
             setQueue((q) => q.filter((x) => x.localId !== item.localId))
           }
         } catch {
@@ -79,5 +90,5 @@ export function useSyncQueue() {
     [flush],
   )
 
-  return { pendingIds: queue.map((q) => q.localId), enqueue }
+  return { pendingIds: queue.map((q) => q.localId), enqueue, eloByLocalId }
 }

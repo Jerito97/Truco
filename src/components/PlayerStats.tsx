@@ -2,6 +2,8 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import type { FinishedMatch } from '../types'
 import type { Tier } from '../../api/_lib/tier'
+import { EloEvolutionChart } from './EloEvolutionChart'
+import { currentElo, peakElo, type EloEvolutionPoint } from '../lib/eloEvolution'
 import { ChevronRightIcon, FlameIcon } from './icons'
 
 function isMyDuel(
@@ -312,6 +314,7 @@ export function PlayerStatBlocks({
   picaPicaMatchRecord,
   picaPicaDuels,
   rivalStats,
+  eloEvolution,
   pronoun,
 }: {
   played: number
@@ -320,12 +323,18 @@ export function PlayerStatBlocks({
   picaPicaMatchRecord: { played: number; won: number; drawn: number; lost: number } | null
   picaPicaDuels: PicaPicaDuelEntry[] | null
   rivalStats: { best: { name: string; wins: number } | null; worst: { name: string; losses: number } | null } | null
+  // null mientras no cargó el historial; lista vacía si no jugó ningún
+  // partido con Elo todavía (no hay diferencia visual entre los dos: en
+  // ambos casos no se muestra nada).
+  eloEvolution: EloEvolutionPoint[] | null
   pronoun: 'self' | 'other'
 }) {
   const [picaPicaExpanded, setPicaPicaExpanded] = useState(false)
   const pct = played > 0 ? Math.round((won / played) * 100) : 0
   const bestLabel = pronoun === 'self' ? 'Rival al que más le ganaste' : 'Rival al que más le ganó'
   const worstLabel = pronoun === 'self' ? 'Rival contra el que más perdiste' : 'Rival contra el que más perdió'
+  const myElo = eloEvolution ? currentElo(eloEvolution) : null
+  const myPeakElo = eloEvolution ? peakElo(eloEvolution) : null
 
   return (
     <div className="space-y-4">
@@ -364,6 +373,16 @@ export function PlayerStatBlocks({
           </div>
         </div>
       )}
+
+      {myElo != null && myPeakElo != null && (
+        <div className="flex rounded-xl border py-3" style={blockStyle}>
+          <StatBlock value={String(myElo)} label="Elo actual" valueColor="var(--color-ember-500)" />
+          <div className="w-px" style={dividerStyle} />
+          <StatBlock value={String(myPeakElo)} label="Pico de Elo" />
+        </div>
+      )}
+
+      {eloEvolution && <EloEvolutionChart points={eloEvolution} />}
 
       {picaPicaMatchRecord && picaPicaMatchRecord.played > 0 && (
         <button

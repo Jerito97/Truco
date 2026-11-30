@@ -31,6 +31,19 @@ describe('useSyncQueue', () => {
     expect(body).toMatchObject({ clientId: 'match-1', teamAName: 'Nosotros' })
   })
 
+  it('guarda el Elo que devuelve el servidor, para mostrarlo en el resumen sin esperar al historial', async () => {
+    const elo = [{ user_id: 'a', elo_before: 1000, elo_team_delta: 16, elo_pica_delta: 0, elo_after: 1016 }]
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: 'm1', elo }), { status: 201 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const { result } = renderHook(() => useSyncQueue())
+    act(() => {
+      result.current.enqueue('match-elo', { teamAName: 'Nosotros' })
+    })
+
+    await waitFor(() => expect(result.current.eloByLocalId['match-elo']).toEqual(elo))
+  })
+
   it('si el POST falla (sin señal), el partido se queda pendiente para reintentar', async () => {
     const fetchMock = vi.fn().mockRejectedValue(new Error('offline'))
     vi.stubGlobal('fetch', fetchMock)

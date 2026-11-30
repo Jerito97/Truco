@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getPool } from '../../_lib/db.js'
 import { ensureSchema } from '../../_lib/ensureSchema.js'
+import { recomputeElo } from '../../_lib/eloRecompute.js'
 import { isAdmin } from '../../_lib/requireAdmin.js'
 import { UUID_RE } from '../../_lib/validation.js'
 
@@ -167,6 +168,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       await client.query('delete from users where id = $1', [fromUserId])
       await client.query('COMMIT')
+
+      // Fusionar cambia de quién eran los partidos retroactivamente, así
+      // que el Elo de todo el historial hay que recalcularlo de nuevo (ver
+      // api/_lib/eloRecompute.ts).
+      try {
+        await recomputeElo(pool)
+      } catch (err) {
+        console.error('No se pudo recalcular el Elo después de fusionar usuarios', err)
+      }
+
       res.status(200).json({ mergedMatches: matchesResult.rowCount, into: intoUser.name })
     } catch (err) {
       await client.query('ROLLBACK').catch(() => {})

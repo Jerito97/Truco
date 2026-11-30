@@ -1,23 +1,33 @@
-import type { ActiveMatch } from '../types'
+import type { ActiveMatch, MatchEloRow } from '../types'
+import { EloDeltaCard } from './EloDeltaCard'
 import { RefreshIcon } from './icons'
 import { MatchResultCard } from './MatchResultCard'
 import { ShareResultButton } from './ShareResultButton'
 import type { ShareableMatch } from '../lib/shareImage'
 import { aggregatePicaPicaRounds } from '../lib/picaPica'
+import { averageEloBefore, buildEloPlayerDeltas } from '../lib/eloDisplay'
 
 export function MatchSummary({
   match,
   isSyncPending,
+  elo,
   onRematch,
   onNewMatch,
   onBackToTournament,
 }: {
   match: ActiveMatch
   isSyncPending: boolean
+  // null mientras el partido todavía no terminó de sincronizar con el
+  // servidor (o si no se pudo calcular): en ese caso no mostramos la
+  // tarjeta de Elo en vez de inventar números.
+  elo: MatchEloRow[] | null
   onRematch: () => void
   onNewMatch: () => void
   onBackToTournament?: (tournamentId: string) => void
 }) {
+  const eloDeltas = elo
+    ? buildEloPlayerDeltas(match.teamAPlayerIds, match.teamAPlayerNames, match.teamBPlayerIds, match.teamBPlayerNames, elo)
+    : []
   const tournamentId = match.tournamentContext?.tournamentId
   const aWins = match.scoreA >= match.scoreB
   const winnerName = aWins ? match.teamAName : match.teamBName
@@ -58,6 +68,14 @@ export function MatchSummary({
       <p className="text-center text-xs opacity-60 -mt-2">
         {isSyncPending ? 'Se va a guardar en cuanto haya señal' : 'Guardado ✓'}
       </p>
+
+      <EloDeltaCard
+        deltas={eloDeltas}
+        teamAName={match.teamAName}
+        teamBName={match.teamBName}
+        avgBeforeA={averageEloBefore(eloDeltas, 'A')}
+        avgBeforeB={averageEloBefore(eloDeltas, 'B')}
+      />
 
       <div className="grid grid-cols-1 gap-3">
         {!tournamentId && (

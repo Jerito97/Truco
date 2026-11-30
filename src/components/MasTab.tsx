@@ -9,6 +9,7 @@ import {
   ChevronRightIcon,
   CrownIcon,
   FlameIcon,
+  InfoIcon,
   LogoutIcon,
   PeopleIcon,
   ShieldIcon,
@@ -21,6 +22,7 @@ import { RankingScreen, sortRows, type LeaderboardEntry } from './RankingScreen'
 import { PlayersScreen } from './PlayersScreen'
 import { MyMatchesScreen } from './MyMatchesScreen'
 import { SeasonsScreen } from './SeasonsScreen'
+import { EloHelpScreen } from './EloHelpScreen'
 import { ConfirmDialog } from './Dialog'
 import { ScreenHeader } from './ScreenHeader'
 
@@ -154,7 +156,7 @@ export function MasTab({
   onOpenKak?: () => void
 }) {
   const [view, setView] = useState<
-    'menu' | 'unlock' | 'admin' | 'stats' | 'picaPica' | 'ranking' | 'players' | 'matches' | 'seasons'
+    'menu' | 'unlock' | 'admin' | 'stats' | 'picaPica' | 'ranking' | 'players' | 'matches' | 'seasons' | 'eloHelp'
   >('menu')
   const [confirmingLogout, setConfirmingLogout] = useState(false)
   const { matches } = useMatches(user.id, 0)
@@ -225,6 +227,10 @@ export function MasTab({
     return <SeasonsScreen onBack={() => setView('menu')} />
   }
 
+  if (view === 'eloHelp') {
+    return <EloHelpScreen onBack={() => setView('menu')} />
+  }
+
   if (view === 'players') {
     return <PlayersScreen currentUser={user} onBack={() => setView('menu')} />
   }
@@ -281,6 +287,12 @@ export function MasTab({
             )
           }
           onClick={() => setView('ranking')}
+        />
+        <MenuCard
+          icon={<InfoIcon className="w-5 h-5" style={{ color: 'var(--color-ember-500)' }} />}
+          label="¿Cómo funciona el Elo?"
+          subtitle="Una explicación simple, sin fórmulas"
+          onClick={() => setView('eloHelp')}
         />
         {/* Todavía no hay nada real que mostrar (depende del sistema de Elo,
             que no está construido): solo visible para admin mientras se arma,
