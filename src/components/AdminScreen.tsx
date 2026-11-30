@@ -4,7 +4,7 @@ import { formatDate } from '../lib/formatDate'
 import { ConfirmDialog, DialogButtons, Overlay } from './Dialog'
 import { useScrollToTop } from '../state/useScrollToTop'
 import { ScreenHeader } from './ScreenHeader'
-import { ChatIcon } from './icons'
+import { ChatIcon, RefreshIcon } from './icons'
 
 interface AdminUser {
   id: string
@@ -579,6 +579,58 @@ function MatchesPanel({ currentUser }: { currentUser: User }) {
   )
 }
 
+// El recálculo normalmente se dispara solo (al crear/editar/borrar un
+// partido, o al fusionar usuarios): este botón es para forzarlo a mano,
+// por ejemplo la primera vez que se activa el Elo, para que todo el
+// historial ya existente tenga su Elo sin esperar al próximo partido.
+function RecomputeEloButton({ currentUser }: { currentUser: User }) {
+  const [status, setStatus] = useState<'idle' | 'loading' | 'done' | 'error'>('idle')
+  const [summary, setSummary] = useState<{ matchesProcessed: number; playersUpdated: number } | null>(null)
+
+  const trigger = async () => {
+    if (status === 'loading') return
+    setStatus('loading')
+    try {
+      const res = await fetch('/api/admin/matches', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ requesterId: currentUser.id, action: 'recompute-elo' }),
+      })
+      if (!res.ok) throw new Error()
+      const data = await res.json()
+      setSummary({ matchesProcessed: data.matchesProcessed, playersUpdated: data.playersUpdated })
+      setStatus('done')
+    } catch {
+      setStatus('error')
+    }
+  }
+
+  return (
+    <div className="rounded-xl border p-3" style={{ borderColor: 'rgba(203, 170, 106, 0.25)' }}>
+      <button
+        type="button"
+        onClick={trigger}
+        disabled={status === 'loading'}
+        className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border font-bold text-sm disabled:opacity-50"
+        style={{ borderColor: 'var(--color-ember-600)', color: 'var(--color-ember-500)' }}
+      >
+        <RefreshIcon className="w-4 h-4" />
+        {status === 'loading' ? 'Recalculando...' : 'Recalcular Elo ahora'}
+      </button>
+      {status === 'done' && summary && (
+        <p className="text-xs opacity-60 text-center mt-2">
+          Listo: {summary.matchesProcessed} partidos, {summary.playersUpdated} jugadores actualizados.
+        </p>
+      )}
+      {status === 'error' && (
+        <p className="text-xs text-center mt-2" style={{ color: '#d9695f' }}>
+          No se pudo recalcular. Probá de nuevo.
+        </p>
+      )}
+    </div>
+  )
+}
+
 export function AdminScreen({
   currentUser,
   onBack,
@@ -606,6 +658,8 @@ export function AdminScreen({
           Probar Kak
         </button>
       )}
+
+      <RecomputeEloButton currentUser={currentUser} />
 
       <div className="grid grid-cols-2 gap-2">
         <button
