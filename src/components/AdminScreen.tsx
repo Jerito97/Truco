@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import type { User } from '../types'
 import { formatDate } from '../lib/formatDate'
 import { ConfirmDialog, DialogButtons, Overlay } from './Dialog'
+import { SeasonRecapScreen } from './SeasonRecapScreen'
 import { useScrollToTop } from '../state/useScrollToTop'
 import { ScreenHeader } from './ScreenHeader'
-import { ChatIcon, RefreshIcon } from './icons'
+import { CalendarIcon, ChatIcon, RefreshIcon } from './icons'
 
 interface AdminUser {
   id: string
@@ -642,6 +643,19 @@ export function AdminScreen({
 }) {
   useScrollToTop()
   const [section, setSection] = useState<'users' | 'matches'>('users')
+  const [previewSeason, setPreviewSeason] = useState(false)
+
+  // Vista previa de la temporada en curso, solo para admin: el mismo
+  // resumen real (con los datos de ahora mismo), para poder chequear que
+  // todo esté bien ANTES de que cierre de verdad el 1° de enero. A todos
+  // los demás, /api/leaderboard?seasons=1 les sigue ocultando el año en
+  // curso (ver api/leaderboard.ts): esto no cambia esa regla, solo le da
+  // al admin una ventana para mirarlo de antemano.
+  if (previewSeason) {
+    return (
+      <SeasonRecapScreen year={new Date().getFullYear()} currentUser={currentUser} onBack={() => setPreviewSeason(false)} />
+    )
+  }
 
   return (
     <div className="screen-fill flex flex-col gap-4">
@@ -660,6 +674,16 @@ export function AdminScreen({
       )}
 
       <RecomputeEloButton currentUser={currentUser} />
+
+      <button
+        type="button"
+        onClick={() => setPreviewSeason(true)}
+        className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border font-bold text-sm"
+        style={{ borderColor: 'var(--color-ember-600)', color: 'var(--color-ember-500)' }}
+      >
+        <CalendarIcon className="w-4 h-4" />
+        Vista previa: Temporada {new Date().getFullYear()} (en curso)
+      </button>
 
       <div className="grid grid-cols-2 gap-2">
         <button
