@@ -44,7 +44,7 @@ export function MatchLive({
               style={{ color: 'var(--color-ember-500)' }}
             >
               <ChatIcon className="w-4 h-4" />
-              <span className="text-xs font-bold whitespace-nowrap">Kak</span>
+              <span className="text-xs font-bold whitespace-nowrap">Llamar a Kak</span>
             </button>
           )
         }
