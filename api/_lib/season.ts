@@ -73,6 +73,18 @@ export interface SeasonPicaPicaBlowout {
   margin: number
 }
 
+// Los números personales de quien pide el resumen (no de todo el grupo):
+// partidos jugados/ganados/perdidos, efectividad, y con cuántos compañeros
+// y rivales distintos jugó en la temporada.
+export interface SeasonPersonalStats {
+  played: number
+  won: number
+  lost: number
+  winRate: number
+  teammatesCount: number
+  rivalsCount: number
+}
+
 export interface SeasonSummary {
   standings: SeasonStanding[]
   champion: SeasonStanding | null
@@ -81,6 +93,7 @@ export interface SeasonSummary {
   biggestUpset: SeasonUpset | null
   biggestPicaPicaBlowout: SeasonPicaPicaBlowout | null
   myEvolution: { playedAt: string; eloAfter: number }[]
+  myStats: SeasonPersonalStats | null
 }
 
 // El llamador garantiza que matches venga ordenado cronológicamente
@@ -222,5 +235,36 @@ export function computeSeasonSummary(
         .sort((a, b) => a.playedAt.localeCompare(b.playedAt))
     : []
 
-  return { standings, champion, peakElo, bestStreak, biggestUpset, biggestPicaPicaBlowout, myEvolution }
+  // --- Tus números de la temporada: null si no jugó ningún partido (en vez
+  // de mostrar un 0% de efectividad que no significaría nada).
+  let myStats: SeasonPersonalStats | null = null
+  if (requestingUserId) {
+    const myMatches = matches.filter(
+      (m) => m.teamAPlayerIds.includes(requestingUserId) || m.teamBPlayerIds.includes(requestingUserId),
+    )
+    if (myMatches.length > 0) {
+      const teammateIds = new Set<string>()
+      const rivalIds = new Set<string>()
+      let won = 0
+      for (const m of myMatches) {
+        const onA = m.teamAPlayerIds.includes(requestingUserId)
+        const myTeam = onA ? m.teamAPlayerIds : m.teamBPlayerIds
+        const rivalTeam = onA ? m.teamBPlayerIds : m.teamAPlayerIds
+        for (const id of myTeam) if (id !== requestingUserId) teammateIds.add(id)
+        for (const id of rivalTeam) rivalIds.add(id)
+        if ((onA && m.winner === 'A') || (!onA && m.winner === 'B')) won++
+      }
+      const played = myMatches.length
+      myStats = {
+        played,
+        won,
+        lost: played - won,
+        winRate: won / played,
+        teammatesCount: teammateIds.size,
+        rivalsCount: rivalIds.size,
+      }
+    }
+  }
+
+  return { standings, champion, peakElo, bestStreak, biggestUpset, biggestPicaPicaBlowout, myEvolution, myStats }
 }

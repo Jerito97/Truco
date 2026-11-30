@@ -58,13 +58,46 @@ describe('useAppState', () => {
     expect(result.current.activeMatch).toMatchObject({ scoreA: 2, scoreB: 1, status: 'playing' })
   })
 
-  it('el partido termina apenas un equipo llega a TARGET_SCORE', () => {
+  it('al llegar a TARGET_SCORE no termina solo: pasa a "confirming" primero', () => {
     const { result } = renderHook(() => useAppState())
     act(() => result.current.startMatch(setup))
     for (let i = 0; i < TARGET_SCORE; i++) act(() => result.current.addPoint('A'))
 
+    expect(result.current.activeMatch).toMatchObject({ scoreA: TARGET_SCORE, status: 'confirming' })
+    expect(result.current.activeMatch?.finishedAt).toBeUndefined()
+  })
+
+  it('confirmFinish cierra el partido de verdad (recién ahí queda "finished")', () => {
+    const { result } = renderHook(() => useAppState())
+    act(() => result.current.startMatch(setup))
+    for (let i = 0; i < TARGET_SCORE; i++) act(() => result.current.addPoint('A'))
+    act(() => result.current.confirmFinish())
+
     expect(result.current.activeMatch).toMatchObject({ scoreA: TARGET_SCORE, status: 'finished' })
     expect(result.current.activeMatch?.finishedAt).toBeTruthy()
+  })
+
+  it('backToScoreboard vuelve a "playing" sin tocar el marcador, y se puede seguir jugando', () => {
+    const { result } = renderHook(() => useAppState())
+    act(() => result.current.startMatch(setup))
+    for (let i = 0; i < TARGET_SCORE; i++) act(() => result.current.addPoint('A'))
+    act(() => result.current.backToScoreboard())
+
+    expect(result.current.activeMatch).toMatchObject({ scoreA: TARGET_SCORE, status: 'playing' })
+
+    // Si se corrige el marcador y baja de TARGET_SCORE, no vuelve a aparecer
+    // la confirmación sola (solo addPoint la puede volver a disparar).
+    act(() => result.current.subtractPoint('A'))
+    expect(result.current.activeMatch).toMatchObject({ scoreA: TARGET_SCORE - 1, status: 'playing' })
+  })
+
+  it('confirmFinish y backToScoreboard no hacen nada si el partido no está en "confirming"', () => {
+    const { result } = renderHook(() => useAppState())
+    act(() => result.current.startMatch(setup))
+    act(() => result.current.confirmFinish())
+    expect(result.current.activeMatch?.status).toBe('playing')
+    act(() => result.current.backToScoreboard())
+    expect(result.current.activeMatch?.status).toBe('playing')
   })
 
   it('subtractPoint no baja de 0 y no hace nada si el partido no está en juego', () => {
@@ -74,7 +107,11 @@ describe('useAppState', () => {
     expect(result.current.activeMatch?.scoreA).toBe(0)
 
     for (let i = 0; i < TARGET_SCORE; i++) act(() => result.current.addPoint('A'))
-    expect(result.current.activeMatch?.status).toBe('finished')
+    expect(result.current.activeMatch?.status).toBe('confirming')
+    act(() => result.current.subtractPoint('A'))
+    expect(result.current.activeMatch?.scoreA).toBe(TARGET_SCORE) // no cambia: está esperando confirmación
+
+    act(() => result.current.confirmFinish())
     act(() => result.current.subtractPoint('A'))
     expect(result.current.activeMatch?.scoreA).toBe(TARGET_SCORE) // no cambia: ya terminó
   })
@@ -195,7 +232,7 @@ describe('useAppState', () => {
       })
     })
 
-    it('si la diferencia del pica-pica llega a TARGET_SCORE, el partido termina', () => {
+    it('si la diferencia del pica-pica llega a TARGET_SCORE, pasa a "confirming" (no termina solo)', () => {
       const { result } = renderHook(() => useAppState())
       act(() => result.current.startMatch(setup))
       for (let i = 0; i < TARGET_SCORE - 1; i++) act(() => result.current.addPoint('A'))
@@ -203,7 +240,7 @@ describe('useAppState', () => {
       act(() => result.current.addPicaPicaPoint(0, 'A'))
       act(() => result.current.closePicaPica())
 
-      expect(result.current.activeMatch).toMatchObject({ scoreA: TARGET_SCORE, status: 'finished' })
+      expect(result.current.activeMatch).toMatchObject({ scoreA: TARGET_SCORE, status: 'confirming' })
     })
 
     it('subtractPicaPicaPoint no baja de 0', () => {
@@ -226,10 +263,20 @@ describe('useAppState', () => {
   })
 
   describe('isSyncPending', () => {
-    it('es true apenas termina el partido (sin parpadeo) y pasa a false cuando el servidor confirma', async () => {
+    it('todavía no sincroniza mientras espera confirmación', () => {
       const { result } = renderHook(() => useAppState())
       act(() => result.current.startMatch(setup))
       for (let i = 0; i < TARGET_SCORE; i++) act(() => result.current.addPoint('A'))
+
+      expect(result.current.activeMatch?.status).toBe('confirming')
+      expect(result.current.isSyncPending).toBe(false)
+    })
+
+    it('es true apenas se confirma el cierre (sin parpadeo) y pasa a false cuando el servidor confirma', async () => {
+      const { result } = renderHook(() => useAppState())
+      act(() => result.current.startMatch(setup))
+      for (let i = 0; i < TARGET_SCORE; i++) act(() => result.current.addPoint('A'))
+      act(() => result.current.confirmFinish())
 
       // El fix es justamente que esto ya sea true en el mismo render en el
       // que el partido pasa a "finished", sin esperar un ciclo extra.
@@ -243,6 +290,7 @@ describe('useAppState', () => {
       const { result } = renderHook(() => useAppState())
       act(() => result.current.startMatch(setup))
       for (let i = 0; i < TARGET_SCORE; i++) act(() => result.current.addPoint('A'))
+      act(() => result.current.confirmFinish())
 
       await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled())
       expect(result.current.isSyncPending).toBe(true)
@@ -261,6 +309,7 @@ describe('useAppState', () => {
         }),
       )
       for (let i = 0; i < TARGET_SCORE; i++) act(() => result.current.addPoint('B')) // gana el equipo B (teamBIndex: 5)
+      act(() => result.current.confirmFinish())
 
       await waitFor(() => expect(fetchMock).toHaveBeenCalled())
       const call = fetchMock.mock.calls.find((c) => String(c[0]).includes('/api/matches'))
@@ -280,6 +329,7 @@ describe('useAppState', () => {
       const { result } = renderHook(() => useAppState())
       act(() => result.current.startMatch(setup))
       for (let i = 0; i < TARGET_SCORE; i++) act(() => result.current.addPoint('A'))
+      act(() => result.current.confirmFinish())
 
       await waitFor(() => expect(fetchMock).toHaveBeenCalled())
       const call = fetchMock.mock.calls.find((c) => String(c[0]).includes('/api/matches'))

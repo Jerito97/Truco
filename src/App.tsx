@@ -149,6 +149,8 @@ function App() {
                 onStart={state.startMatch}
                 onAdd={state.addPoint}
                 onSub={state.subtractPoint}
+                onConfirmFinish={state.confirmFinish}
+                onBackToScoreboard={state.backToScoreboard}
                 onEnterPicaPica={state.enterPicaPica}
                 onPicaPicaAdd={state.addPicaPicaPoint}
                 onPicaPicaSub={state.subtractPicaPicaPoint}

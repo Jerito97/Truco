@@ -183,5 +183,33 @@ describe('computeSeasonSummary', () => {
     expect(summary.biggestUpset).toBeNull()
     expect(summary.biggestPicaPicaBlowout).toBeNull()
     expect(summary.myEvolution).toEqual([])
+    expect(summary.myStats).toBeNull()
+  })
+
+  describe('myStats (tus números de la temporada)', () => {
+    it('cuenta partidos jugados/ganados/perdidos y compañeros/rivales distintos', () => {
+      const matches: SeasonMatchRow[] = [
+        // a y b vs c: ganan a y b.
+        match({ id: 'm1', playedAt: '2026-01-01', teamAPlayerIds: ['a', 'b'], teamBPlayerIds: ['c'], winner: 'A' }),
+        // a y d vs c: gana c (pierde a).
+        match({ id: 'm2', playedAt: '2026-01-02', teamAPlayerIds: ['a', 'd'], teamBPlayerIds: ['c'], winner: 'B' }),
+      ]
+      const eloRows: SeasonEloRow[] = []
+      const summary = computeSeasonSummary(matches, eloRows, USERS, 'a')
+      expect(summary.myStats).toEqual({
+        played: 2,
+        won: 1,
+        lost: 1,
+        winRate: 0.5,
+        teammatesCount: 2, // b y d, sin repetir ni contarse a sí mismo
+        rivalsCount: 1, // c, una sola vez aunque jugó los dos partidos
+      })
+    })
+
+    it('es null si el usuario no jugó ningún partido esta temporada', () => {
+      const matches: SeasonMatchRow[] = [match({ id: 'm1', playedAt: '2026-01-01', teamAPlayerIds: ['b'], teamBPlayerIds: ['c'] })]
+      const summary = computeSeasonSummary(matches, [], USERS, 'a')
+      expect(summary.myStats).toBeNull()
+    })
   })
 })

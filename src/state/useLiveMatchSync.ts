@@ -15,7 +15,10 @@ export function useLiveMatchSync(activeMatch: ActiveMatch | null): void {
   const lastLiveId = useRef<string | null>(null)
 
   useEffect(() => {
-    const isLive = activeMatch?.status === 'playing'
+    // 'confirming' (llegó a TARGET_SCORE pero todavía no se confirmó el
+    // cierre) sigue contando como "en vivo": si no, la fila desaparecería y
+    // podría reaparecer de nuevo apenas alguien toca "Volver al marcador".
+    const isLive = activeMatch?.status === 'playing' || activeMatch?.status === 'confirming'
 
     if (!isLive) {
       const staleId = lastLiveId.current

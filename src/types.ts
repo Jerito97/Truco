@@ -42,7 +42,11 @@ export interface PicaPicaRoundResult {
   duels: PicaPicaDuelResult[]
 }
 
-export type MatchStatus = 'playing' | 'finished'
+// 'confirming': alguno de los dos equipos llegó a TARGET_SCORE pero todavía
+// no se confirmó el cierre (ver confirmFinish/backToScoreboard en
+// useAppState.ts) — a propósito distinto de 'finished', que es el único
+// momento en que el partido se manda a sincronizar.
+export type MatchStatus = 'playing' | 'confirming' | 'finished'
 
 export interface ScoreEvent {
   team: 'A' | 'B'
