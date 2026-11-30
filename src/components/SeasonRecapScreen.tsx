@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { User } from '../types'
 import type { SeasonSummary } from '../../api/_lib/season'
 import { formatDate } from '../lib/formatDate'
+import { joinNames } from '../lib/joinNames'
 import { CrownIcon } from './icons'
 import { EloEvolutionChart } from './EloEvolutionChart'
 import { TierTag } from './PlayerStats'
@@ -218,13 +219,15 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
                 <div className="flex items-center gap-2 mb-2">
                   <BoltIcon />
                   <span className="font-bold text-sm" style={{ color: 'var(--color-paper-50)' }}>
-                    {data.biggestUpset.winnerNames.join(' y ')} (Tier {data.biggestUpset.winnerTier}) le ganó a{' '}
-                    {data.biggestUpset.loserNames.join(' y ')} (Tier {data.biggestUpset.loserTier})
+                    {joinNames(data.biggestUpset.winnerNames)} (Tier {data.biggestUpset.winnerTier}){' '}
+                    {data.biggestUpset.winnerNames.length > 1 ? 'le ganaron' : 'le ganó'} a{' '}
+                    {joinNames(data.biggestUpset.loserNames)} (Tier {data.biggestUpset.loserTier})
                   </span>
                 </div>
                 <p className="text-xs opacity-60 mb-2.5 leading-relaxed">
                   {formatDate(data.biggestUpset.playedAt)} · {data.biggestUpset.scoreWinner} - {data.biggestUpset.scoreLoser}. El
-                  resultado le valió a {data.biggestUpset.winnerNames.join(' y ')} el mayor salto de Elo de la temporada.
+                  resultado le{data.biggestUpset.winnerNames.length > 1 ? 's' : ''} valió a{' '}
+                  {joinNames(data.biggestUpset.winnerNames)} el mayor salto de Elo de la temporada.
                 </p>
                 <div className="flex items-center gap-1.5">
                   <span className="font-num font-bold text-base" style={{ color: 'var(--color-ember-500)' }}>
@@ -251,11 +254,13 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
                   {formatDate(data.biggestPicaPicaBlowout.playedAt)} · {data.biggestPicaPicaBlowout.scoreWinner} -{' '}
                   {data.biggestPicaPicaBlowout.scoreLoser}
                 </p>
-                <div className="flex items-center gap-1.5">
-                  <span className="font-num font-bold text-base" style={{ color: 'var(--color-ember-500)' }}>
-                    {data.biggestPicaPicaBlowout.margin}
+                <div
+                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5"
+                  style={{ backgroundColor: 'rgba(203, 170, 106, 0.1)' }}
+                >
+                  <span className="font-num font-bold text-sm" style={{ color: 'var(--color-ember-500)' }}>
+                    Paliza de {data.biggestPicaPicaBlowout.margin}
                   </span>
-                  <span className="text-[11px] opacity-50">de diferencia en un solo pica-pica</span>
                 </div>
               </div>
             </div>

@@ -1,4 +1,5 @@
 import type { FinishedMatch } from '../types'
+import { joinNames } from './joinNames'
 
 export interface EloEvolutionPoint {
   playedAt: string
@@ -28,7 +29,7 @@ export function buildEloEvolution(matchesDesc: FinishedMatch[], userId: string):
     points.push({
       playedAt: m.played_at,
       eloAfter: row.elo_after,
-      rivalName: (onA ? m.team_b_player_names : m.team_a_player_names).join(' y '),
+      rivalName: joinNames(onA ? m.team_b_player_names : m.team_a_player_names),
       scoreSelf: onA ? m.score_a : m.score_b,
       scoreRival: onA ? m.score_b : m.score_a,
       won: (onA && m.winner === 'A') || (!onA && m.winner === 'B'),
