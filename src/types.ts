@@ -80,6 +80,17 @@ export interface ActiveMatch {
   tournamentContext?: TournamentContext
 }
 
+// El antes/después de Elo de un jugador en un partido puntual (ver
+// api/_lib/elo.ts). user_id en vez de userId porque viaja tal cual sale de
+// match_elo, sin remapear a camelCase en el servidor.
+export interface MatchEloRow {
+  user_id: string
+  elo_before: number
+  elo_team_delta: number
+  elo_pica_delta: number
+  elo_after: number
+}
+
 export interface FinishedMatch {
   id: string
   played_at: string
@@ -101,6 +112,9 @@ export interface FinishedMatch {
   // Lista vacía en los partidos guardados antes de este campo (no hay forma
   // de reconstruirla después del hecho).
   score_events: ScoreEvent[]
+  // Lista vacía en los partidos guardados antes de que existiera el Elo (no
+  // se completa retroactivamente sola: hace falta un recálculo).
+  elo: MatchEloRow[]
 }
 
 // A qué cruce de qué torneo pertenece un partido (si pertenece a alguno):

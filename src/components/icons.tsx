@@ -241,3 +241,13 @@ export function CrownIcon(props: SVGProps<SVGSVGElement>) {
     </Icon>
   )
 }
+
+export function InfoIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <circle cx={12} cy={12} r={9} />
+      <line x1={12} y1={11} x2={12} y2={16} />
+      <circle cx={12} cy={7.5} r={0.25} fill="currentColor" />
+    </Icon>
+  )
+}

@@ -21,6 +21,7 @@ function match(playedAt: string): FinishedMatch {
     pica_pica_rounds: [],
     duration_seconds: null,
     score_events: [],
+    elo: [],
   }
 }
 

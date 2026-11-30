@@ -1,9 +1,11 @@
 import type { FinishedMatch } from '../types'
 import { formatDate } from '../lib/formatDate'
+import { EloDeltaCard } from './EloDeltaCard'
 import { MatchResultCard } from './MatchResultCard'
 import { ShareResultButton } from './ShareResultButton'
 import type { ShareableMatch } from '../lib/shareImage'
 import { aggregatePicaPicaRounds } from '../lib/picaPica'
+import { averageEloBefore, buildEloPlayerDeltas } from '../lib/eloDisplay'
 import { useScrollToTop } from '../state/useScrollToTop'
 import { ScreenHeader } from './ScreenHeader'
 
@@ -13,6 +15,14 @@ export function MatchDetailScreen({ match, onBack }: { match: FinishedMatch; onB
   // pantalla es la verdad que el usuario está mirando.
   const aWins = match.score_a >= match.score_b
   const winnerName = aWins ? match.team_a_name : match.team_b_name
+
+  const eloDeltas = buildEloPlayerDeltas(
+    match.team_a_player_ids,
+    match.team_a_player_names,
+    match.team_b_player_ids,
+    match.team_b_player_names,
+    match.elo,
+  )
 
   const shareableMatch: ShareableMatch = {
     teamAName: match.team_a_name,
@@ -45,6 +55,14 @@ export function MatchDetailScreen({ match, onBack }: { match: FinishedMatch; onB
           picaPicaRounds={match.pica_pica_rounds}
           durationSeconds={match.duration_seconds}
           scoreEvents={match.score_events}
+        />
+
+        <EloDeltaCard
+          deltas={eloDeltas}
+          teamAName={match.team_a_name}
+          teamBName={match.team_b_name}
+          avgBeforeA={averageEloBefore(eloDeltas, 'A')}
+          avgBeforeB={averageEloBefore(eloDeltas, 'B')}
         />
 
         <ShareResultButton

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
+import type { Tier } from '../../api/_lib/tier'
 import type { User } from '../types'
 import { FlameIcon } from './icons'
+import { TierTag } from './PlayerStats'
 import { useScrollToTop } from '../state/useScrollToTop'
 import { ScreenHeader } from './ScreenHeader'
 
@@ -10,13 +12,21 @@ export interface LeaderboardEntry {
   played: number
   won: number
   streak: number
+  elo_rating: number
+  // Mismos números 1-5 que el tier viejo (por % de victorias), pero
+  // calculados a partir del Elo: ver api/_lib/elo.ts.
+  eloTier: Tier
+  // Menos de 10 partidos generales jugados: todavía no asienta un nivel
+  // real, así que no tiene sentido mirarlo como una posición fija.
+  calibrating: boolean
 }
 
 const MEDALS = ['🥇', '🥈', '🥉']
 
-type SortMode = 'performance' | 'wins' | 'active' | 'streak'
+type SortMode = 'elo' | 'performance' | 'wins' | 'active' | 'streak'
 
 const SORT_LABEL: Record<SortMode, string> = {
+  elo: 'Elo',
   performance: 'Rendimiento',
   wins: 'Más victorias',
   active: 'Más activo',
@@ -28,7 +38,15 @@ const SORT_LABEL: Record<SortMode, string> = {
 export function sortRows(rows: LeaderboardEntry[], mode: SortMode): LeaderboardEntry[] {
   const byTiebreak = (a: LeaderboardEntry, b: LeaderboardEntry) => b.played - a.played || a.name.localeCompare(b.name)
   const sorted = [...rows]
-  if (mode === 'wins') {
+  if (mode === 'elo') {
+    // Elo primero; a igual Elo, rendimiento (%), después actividad, después
+    // nombre: el mismo criterio que ya usaba "Rendimiento", pero recién
+    // como desempate en vez de ser lo principal.
+    sorted.sort(
+      (a, b) =>
+        b.elo_rating - a.elo_rating || b.won / b.played - a.won / a.played || byTiebreak(a, b),
+    )
+  } else if (mode === 'wins') {
     sorted.sort((a, b) => b.won - a.won || byTiebreak(a, b))
   } else if (mode === 'active') {
     sorted.sort((a, b) => b.played - a.played || b.won - a.won || a.name.localeCompare(b.name))
@@ -42,7 +60,7 @@ export function sortRows(rows: LeaderboardEntry[], mode: SortMode): LeaderboardE
 
 export function RankingScreen({ currentUser, onBack }: { currentUser: User; onBack: () => void }) {
   useScrollToTop()
-  const [sortMode, setSortMode] = useState<SortMode>('performance')
+  const [sortMode, setSortMode] = useState<SortMode>('elo')
   const [rows, setRows] = useState<LeaderboardEntry[] | null>(null)
   const [error, setError] = useState(false)
 
@@ -108,7 +126,9 @@ export function RankingScreen({ currentUser, onBack }: { currentUser: User; onBa
               Tu posición: #{myIndex + 1}
             </span>
             <span className="font-num text-sm font-bold" style={{ color: 'var(--color-ember-500)' }}>
-              {Math.round((sortedRows[myIndex].won / sortedRows[myIndex].played) * 100)}%
+              {sortMode === 'elo'
+                ? sortedRows[myIndex].elo_rating
+                : `${Math.round((sortedRows[myIndex].won / sortedRows[myIndex].played) * 100)}%`}
             </span>
           </button>
         )}
@@ -119,20 +139,22 @@ export function RankingScreen({ currentUser, onBack }: { currentUser: User; onBa
             const pct = Math.round((r.won / r.played) * 100)
             const isMe = r.id === currentUser.id
             const highlight =
-              sortMode === 'wins'
-                ? String(r.won)
-                : sortMode === 'active'
-                  ? String(r.played)
-                  : sortMode === 'streak'
-                    ? r.streak > 0
-                      ? (
-                          <span className="inline-flex items-center gap-1 justify-end">
-                            {r.streak}
-                            <FlameIcon className="w-4 h-4" />
-                          </span>
-                        )
-                      : '0'
-                    : `${pct}%`
+              sortMode === 'elo'
+                ? String(r.elo_rating)
+                : sortMode === 'wins'
+                  ? String(r.won)
+                  : sortMode === 'active'
+                    ? String(r.played)
+                    : sortMode === 'streak'
+                      ? r.streak > 0
+                        ? (
+                            <span className="inline-flex items-center gap-1 justify-end">
+                              {r.streak}
+                              <FlameIcon className="w-4 h-4" />
+                            </span>
+                          )
+                        : '0'
+                      : `${pct}%`
             return (
               <div key={r.id} id={`rank-row-${r.id}`} className="flex items-center gap-3 py-3">
                 <span className="text-sm w-6 text-center shrink-0 opacity-70">{MEDALS[i] ?? i + 1}</span>
@@ -143,9 +165,17 @@ export function RankingScreen({ currentUser, onBack }: { currentUser: User; onBa
                   {r.name}
                   {isMe && ' (vos)'}
                 </span>
-                <span className="font-num text-xs opacity-60 shrink-0">
-                  {r.won}V - {r.played - r.won}D
-                </span>
+                {sortMode === 'elo' ? (
+                  r.calibrating ? (
+                    <span className="text-xs opacity-60 shrink-0">En calibración</span>
+                  ) : (
+                    <TierTag tier={r.eloTier} />
+                  )
+                ) : (
+                  <span className="font-num text-xs opacity-60 shrink-0">
+                    {r.won}V - {r.played - r.won}D
+                  </span>
+                )}
                 <span
                   className="font-num text-sm font-bold w-14 text-right shrink-0"
                   style={{ color: 'var(--color-ember-500)' }}

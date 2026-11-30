@@ -145,6 +145,7 @@ function App() {
                 currentUser={user}
                 activeMatch={state.activeMatch}
                 isSyncPending={state.isSyncPending}
+                eloForActiveMatch={state.eloForActiveMatch}
                 onStart={state.startMatch}
                 onAdd={state.addPoint}
                 onSub={state.subtractPoint}
