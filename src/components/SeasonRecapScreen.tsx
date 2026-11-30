@@ -1,0 +1,241 @@
+import { useEffect, useState } from 'react'
+import type { User } from '../types'
+import type { SeasonSummary } from '../../api/_lib/season'
+import { formatDate } from '../lib/formatDate'
+import { CrownIcon } from './icons'
+import { EloEvolutionChart } from './EloEvolutionChart'
+import { TierTag } from './PlayerStats'
+import { ScreenHeader } from './ScreenHeader'
+
+interface SeasonResponse extends SeasonSummary {
+  year: number
+  closed: boolean
+}
+
+const CARD_STYLE = { borderColor: 'rgba(203, 170, 106, 0.25)', backgroundColor: 'rgba(203, 170, 106, 0.04)' }
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return '?'
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return (parts[0][0] + parts[1][0]).toUpperCase()
+}
+
+function Avatar({ name, highlight }: { name: string; highlight?: boolean }) {
+  return (
+    <div
+      className="w-9 h-9 rounded-full border flex items-center justify-center font-bold text-xs shrink-0"
+      style={{ borderColor: highlight ? 'var(--color-ember-500)' : 'var(--color-ember-600)', color: 'var(--color-ember-500)' }}
+    >
+      {initials(name)}
+    </div>
+  )
+}
+
+function SectionLabel({ children }: { children: string }) {
+  return <p className="text-xs font-bold uppercase tracking-wide opacity-50 pl-1 mb-2.5">{children}</p>
+}
+
+function BoltIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" fill="var(--color-ember-500)" />
+    </svg>
+  )
+}
+
+export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number; currentUser: User; onBack: () => void }) {
+  const [data, setData] = useState<SeasonResponse | null>(null)
+  const [error, setError] = useState(false)
+
+  useEffect(() => {
+    setData(null)
+    setError(false)
+    fetch(`/api/leaderboard?season=${year}&userId=${currentUser.id}`)
+      .then((r) => {
+        if (!r.ok) throw new Error()
+        return r.json() as Promise<SeasonResponse>
+      })
+      .then(setData)
+      .catch(() => setError(true))
+  }, [year, currentUser.id])
+
+  const myIndex = data?.standings.findIndex((s) => s.userId === currentUser.id) ?? -1
+  const myStanding = myIndex >= 5 ? data?.standings[myIndex] : undefined
+
+  return (
+    <div className="screen-fill flex flex-col gap-4">
+      <ScreenHeader
+        title={`Temporada ${year}`}
+        subtitle={data ? `1 ene — 31 dic · ${data.closed ? 'Temporada cerrada' : 'En curso'}` : undefined}
+        onBack={onBack}
+      />
+
+      {error && (
+        <p className="text-sm text-center py-4" style={{ color: '#d9695f' }}>
+          No se pudo cargar la temporada.
+        </p>
+      )}
+      {!error && data === null && <p className="text-center opacity-60 py-6">Cargando...</p>}
+      {!error && data && data.standings.length === 0 && (
+        <p className="text-sm opacity-60 text-center py-4">Todavía no se jugó ningún partido esta temporada.</p>
+      )}
+
+      {!error && data && data.champion && (
+        <div className="flex flex-col gap-5 pb-4">
+          <div
+            className="rounded-2xl border px-5 py-7 text-center"
+            style={{
+              borderColor: 'var(--color-ember-600)',
+              background: 'linear-gradient(180deg, rgba(203, 170, 106, 0.12), rgba(203, 170, 106, 0.03))',
+            }}
+          >
+            <CrownIcon className="w-7 h-7 mx-auto mb-2" style={{ color: 'var(--color-ember-500)' }} />
+            <p
+              className="text-xs font-bold uppercase mb-1.5"
+              style={{ color: 'var(--color-ember-500)', letterSpacing: '0.14em' }}
+            >
+              Campeón de la temporada
+            </p>
+            <h2 className="font-poster text-3xl mb-3" style={{ color: 'var(--color-paper-50)' }}>
+              {data.champion.name}
+            </h2>
+            <div className="flex items-center justify-center gap-2.5">
+              <span className="font-num font-bold text-xl" style={{ color: 'var(--color-ember-500)' }}>
+                {data.champion.elo}
+              </span>
+              <TierTag tier={data.champion.tier} />
+            </div>
+          </div>
+
+          <div>
+            <SectionLabel>Posición final</SectionLabel>
+            <div className="rounded-2xl border px-4" style={CARD_STYLE}>
+              <div className="divide-y" style={{ borderColor: 'rgba(203, 170, 106, 0.12)' }}>
+                {data.standings.slice(0, 5).map((s, i) => (
+                  <div key={s.userId} className="flex items-center gap-3 py-2.5">
+                    <span
+                      className="font-num text-sm font-bold w-4 text-center shrink-0"
+                      style={{ color: i === 0 ? 'var(--color-ember-500)' : 'var(--color-paper-100)', opacity: i === 0 ? 1 : 0.6 }}
+                    >
+                      {i + 1}
+                    </span>
+                    <Avatar name={s.name} />
+                    <span
+                      className="flex-1 font-bold truncate"
+                      style={{ color: s.userId === currentUser.id ? 'var(--color-ember-500)' : 'var(--color-paper-50)' }}
+                    >
+                      {s.name}
+                      {s.userId === currentUser.id && ' (vos)'}
+                    </span>
+                    <TierTag tier={s.tier} />
+                    <span className="font-num font-bold text-sm w-12 text-right shrink-0" style={{ color: 'var(--color-paper-50)' }}>
+                      {s.elo}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {myStanding && (
+              <div
+                className="rounded-2xl border px-4 py-2.5 mt-2 flex items-center gap-3"
+                style={{ borderColor: 'var(--color-ember-600)', backgroundColor: 'rgba(203, 170, 106, 0.08)' }}
+              >
+                <span className="font-num text-sm font-bold w-4 text-center shrink-0" style={{ color: 'var(--color-ember-500)' }}>
+                  {myIndex + 1}
+                </span>
+                <Avatar name={myStanding.name} highlight />
+                <span className="flex-1 font-bold truncate" style={{ color: 'var(--color-ember-500)' }}>
+                  Vos
+                </span>
+                <TierTag tier={myStanding.tier} />
+                <span className="font-num font-bold text-sm w-12 text-right shrink-0" style={{ color: 'var(--color-ember-500)' }}>
+                  {myStanding.elo}
+                </span>
+              </div>
+            )}
+          </div>
+
+          {(data.peakElo || data.bestStreak) && (
+            <div>
+              <SectionLabel>Destacados de la temporada</SectionLabel>
+              <div className="grid grid-cols-2 gap-2.5">
+                {data.peakElo && (
+                  <div className="rounded-2xl border text-center px-2 py-4" style={CARD_STYLE}>
+                    <p className="text-[10px] uppercase tracking-wide opacity-55 mb-2">Pico de Elo</p>
+                    <p className="font-bold mb-0.5 truncate" style={{ color: 'var(--color-paper-50)' }}>
+                      {data.peakElo.name}
+                    </p>
+                    <p className="font-num font-bold text-xl" style={{ color: 'var(--color-ember-500)' }}>
+                      {data.peakElo.value}
+                    </p>
+                  </div>
+                )}
+                {data.bestStreak && (
+                  <div className="rounded-2xl border text-center px-2 py-4" style={CARD_STYLE}>
+                    <p className="text-[10px] uppercase tracking-wide opacity-55 mb-2">Mejor racha</p>
+                    <p className="font-bold mb-0.5 truncate" style={{ color: 'var(--color-paper-50)' }}>
+                      {data.bestStreak.name}
+                    </p>
+                    <p className="font-num font-bold text-xl" style={{ color: 'var(--color-ember-500)' }}>
+                      {data.bestStreak.value} seguidas
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {data.biggestUpset && (
+            <div>
+              <SectionLabel>El batacazo del año</SectionLabel>
+              <div className="rounded-2xl border p-4" style={CARD_STYLE}>
+                <div className="flex items-center gap-2 mb-2">
+                  <BoltIcon />
+                  <span className="font-bold text-sm" style={{ color: 'var(--color-paper-50)' }}>
+                    {data.biggestUpset.winnerNames.join(' y ')} (Tier {data.biggestUpset.winnerTier}) le ganó a{' '}
+                    {data.biggestUpset.loserNames.join(' y ')} (Tier {data.biggestUpset.loserTier})
+                  </span>
+                </div>
+                <p className="text-xs opacity-60 mb-2.5 leading-relaxed">
+                  {formatDate(data.biggestUpset.playedAt)} · {data.biggestUpset.scoreWinner} - {data.biggestUpset.scoreLoser}. El
+                  resultado le valió a {data.biggestUpset.winnerNames.join(' y ')} el mayor salto de Elo de la temporada.
+                </p>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-num font-bold text-base" style={{ color: 'var(--color-ember-500)' }}>
+                    +{data.biggestUpset.eloSwing}
+                  </span>
+                  <span className="text-[11px] opacity-50">de Elo en un solo partido</span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {data.bestPicaPica && (
+            <div>
+              <SectionLabel>Mejor pica-pica de la temporada</SectionLabel>
+              <div className="rounded-2xl border p-4 flex items-center gap-3" style={CARD_STYLE}>
+                <Avatar name={data.bestPicaPica.name} />
+                <div className="flex-1">
+                  <p className="font-bold mb-0.5" style={{ color: 'var(--color-paper-50)' }}>
+                    {data.bestPicaPica.name}
+                  </p>
+                  <p className="text-xs opacity-60">
+                    {data.bestPicaPica.duels} duelos · {data.bestPicaPica.won} ganados
+                  </p>
+                </div>
+                <span className="font-num font-bold text-base" style={{ color: 'var(--color-ember-500)' }}>
+                  {data.bestPicaPica.netElo >= 0 ? '+' : ''}
+                  {data.bestPicaPica.netElo}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {data.myEvolution.length >= 2 && <EloEvolutionChart points={data.myEvolution} />}
+        </div>
+      )}
+    </div>
+  )
+}

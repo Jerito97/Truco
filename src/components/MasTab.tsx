@@ -224,7 +224,7 @@ export function MasTab({
   }
 
   if (view === 'seasons') {
-    return <SeasonsScreen onBack={() => setView('menu')} />
+    return <SeasonsScreen currentUser={user} onBack={() => setView('menu')} />
   }
 
   if (view === 'eloHelp') {
@@ -294,22 +294,12 @@ export function MasTab({
           subtitle="Una explicación simple, sin fórmulas"
           onClick={() => setView('eloHelp')}
         />
-        {/* Todavía no hay nada real que mostrar (depende del sistema de Elo,
-            que no está construido): solo visible para admin mientras se arma,
-            para no generarle expectativa al resto del grupo. */}
-        {user.is_admin && (
-          <MenuCard
-            icon={<CalendarIcon className="w-5 h-5" style={{ color: 'var(--color-ember-500)' }} />}
-            label="Temporadas"
-            subtitle="Cómo te fue cada año"
-            badge={
-              <span className="text-xs font-bold shrink-0" style={{ color: 'var(--color-ember-500)' }}>
-                Próximamente
-              </span>
-            }
-            onClick={() => setView('seasons')}
-          />
-        )}
+        <MenuCard
+          icon={<CalendarIcon className="w-5 h-5" style={{ color: 'var(--color-ember-500)' }} />}
+          label="Temporadas"
+          subtitle="Cómo te fue cada año"
+          onClick={() => setView('seasons')}
+        />
         {onOpenTournaments && (
           <MenuCard
             icon={<TrophyIcon className="w-5 h-5" style={{ color: 'var(--color-ember-500)' }} />}

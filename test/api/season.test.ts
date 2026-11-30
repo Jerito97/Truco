@@ -1,0 +1,159 @@
+import { describe, expect, it } from 'vitest'
+import { computeSeasonSummary, type SeasonEloRow, type SeasonMatchRow } from '../../api/_lib/season.js'
+
+const USERS = [
+  { id: 'a', name: 'Ana' },
+  { id: 'b', name: 'Beto' },
+  { id: 'c', name: 'Cata' },
+  { id: 'd', name: 'Dani' },
+]
+
+function match(partial: Partial<SeasonMatchRow> & { id: string; playedAt: string }): SeasonMatchRow {
+  return {
+    teamAPlayerIds: ['a'],
+    teamBPlayerIds: ['b'],
+    winner: 'A',
+    scoreA: 15,
+    scoreB: 5,
+    picaPicaRounds: [],
+    ...partial,
+  }
+}
+
+describe('computeSeasonSummary', () => {
+  it('arma standings por el último Elo visto de cada uno, ordenado desc', () => {
+    const matches: SeasonMatchRow[] = [
+      match({ id: 'm1', playedAt: '2026-01-01' }),
+      match({ id: 'm2', playedAt: '2026-02-01', teamAPlayerIds: ['c'], teamBPlayerIds: ['d'] }),
+    ]
+    const eloRows: SeasonEloRow[] = [
+      { matchId: 'm1', userId: 'a', eloBefore: 1000, eloTeamDelta: 20, eloPicaDelta: 0, eloAfter: 1020 },
+      { matchId: 'm1', userId: 'b', eloBefore: 1000, eloTeamDelta: -20, eloPicaDelta: 0, eloAfter: 980 },
+      { matchId: 'm2', userId: 'c', eloBefore: 1000, eloTeamDelta: 50, eloPicaDelta: 0, eloAfter: 1050 },
+      { matchId: 'm2', userId: 'd', eloBefore: 1000, eloTeamDelta: -50, eloPicaDelta: 0, eloAfter: 950 },
+    ]
+    const summary = computeSeasonSummary(matches, eloRows, USERS)
+    expect(summary.standings.map((s) => s.userId)).toEqual(['c', 'a', 'b', 'd'])
+    expect(summary.champion?.userId).toBe('c')
+  })
+
+  it('el pico de Elo puede no ser el final (toma el máximo visto en el camino)', () => {
+    const matches: SeasonMatchRow[] = [
+      match({ id: 'm1', playedAt: '2026-01-01' }),
+      match({ id: 'm2', playedAt: '2026-02-01', teamAPlayerIds: ['b'], teamBPlayerIds: ['a'] }),
+    ]
+    const eloRows: SeasonEloRow[] = [
+      { matchId: 'm1', userId: 'a', eloBefore: 1000, eloTeamDelta: 100, eloPicaDelta: 0, eloAfter: 1100 },
+      { matchId: 'm1', userId: 'b', eloBefore: 1000, eloTeamDelta: -100, eloPicaDelta: 0, eloAfter: 900 },
+      { matchId: 'm2', userId: 'b', eloBefore: 900, eloTeamDelta: 30, eloPicaDelta: 0, eloAfter: 930 },
+      { matchId: 'm2', userId: 'a', eloBefore: 1100, eloTeamDelta: -30, eloPicaDelta: 0, eloAfter: 1070 },
+    ]
+    const summary = computeSeasonSummary(matches, eloRows, USERS)
+    expect(summary.peakElo).toEqual({ userId: 'a', name: 'Ana', value: 1100 })
+  })
+
+  it('la mejor racha se calcula solo con los partidos de la temporada', () => {
+    const matches: SeasonMatchRow[] = [
+      match({ id: 'm1', playedAt: '2026-01-01' }),
+      match({ id: 'm2', playedAt: '2026-01-02' }),
+      match({ id: 'm3', playedAt: '2026-01-03' }),
+    ]
+    const eloRows: SeasonEloRow[] = matches.map((m) => ({
+      matchId: m.id,
+      userId: 'a',
+      eloBefore: 1000,
+      eloTeamDelta: 10,
+      eloPicaDelta: 0,
+      eloAfter: 1010,
+    }))
+    const summary = computeSeasonSummary(matches, eloRows, USERS)
+    expect(summary.bestStreak).toEqual({ userId: 'a', name: 'Ana', value: 3 })
+  })
+
+  it('el batacazo es el mayor salto de Elo en un solo partido ganado', () => {
+    const matches: SeasonMatchRow[] = [
+      match({ id: 'm1', playedAt: '2026-01-01', teamAPlayerIds: ['a'], teamBPlayerIds: ['b'], winner: 'A' }),
+      match({ id: 'm2', playedAt: '2026-01-02', teamAPlayerIds: ['c'], teamBPlayerIds: ['d'], winner: 'B', scoreA: 5, scoreB: 15 }),
+    ]
+    const eloRows: SeasonEloRow[] = [
+      { matchId: 'm1', userId: 'a', eloBefore: 1000, eloTeamDelta: 15, eloPicaDelta: 0, eloAfter: 1015 },
+      { matchId: 'm1', userId: 'b', eloBefore: 1000, eloTeamDelta: -15, eloPicaDelta: 0, eloAfter: 985 },
+      { matchId: 'm2', userId: 'c', eloBefore: 800, eloTeamDelta: -41, eloPicaDelta: 0, eloAfter: 759 },
+      { matchId: 'm2', userId: 'd', eloBefore: 1300, eloTeamDelta: 41, eloPicaDelta: 0, eloAfter: 1341 },
+    ]
+    const summary = computeSeasonSummary(matches, eloRows, USERS)
+    expect(summary.biggestUpset).toEqual({
+      matchId: 'm2',
+      playedAt: '2026-01-02',
+      winnerNames: ['Dani'],
+      winnerTier: 1,
+      loserNames: ['Cata'],
+      loserTier: 5,
+      scoreWinner: 15,
+      scoreLoser: 5,
+      eloSwing: 41,
+    })
+  })
+
+  it('el mejor pica-pica es quien más Elo neto sumó en duelos, no quien más ganó', () => {
+    const rounds = (aId: string, bId: string, scoreA: number, scoreB: number) => [
+      { duels: [{ aId, bId, aName: 'x', bName: 'y', scoreA, scoreB }] },
+    ]
+    const matches: SeasonMatchRow[] = [
+      match({ id: 'm1', playedAt: '2026-01-01', picaPicaRounds: rounds('a', 'b', 20, 2) }),
+      match({ id: 'm2', playedAt: '2026-01-02', picaPicaRounds: rounds('c', 'd', 20, 2) }),
+      match({ id: 'm3', playedAt: '2026-01-03', picaPicaRounds: rounds('c', 'd', 20, 19) }),
+    ]
+    const eloRows: SeasonEloRow[] = [
+      { matchId: 'm1', userId: 'a', eloBefore: 1000, eloTeamDelta: 0, eloPicaDelta: 40, eloAfter: 1040 },
+      { matchId: 'm1', userId: 'b', eloBefore: 1000, eloTeamDelta: 0, eloPicaDelta: -40, eloAfter: 960 },
+      { matchId: 'm2', userId: 'c', eloBefore: 1000, eloTeamDelta: 0, eloPicaDelta: 15, eloAfter: 1015 },
+      { matchId: 'm2', userId: 'd', eloBefore: 1000, eloTeamDelta: 0, eloPicaDelta: -15, eloAfter: 985 },
+      { matchId: 'm3', userId: 'c', eloBefore: 1015, eloTeamDelta: 0, eloPicaDelta: 1, eloAfter: 1016 },
+      { matchId: 'm3', userId: 'd', eloBefore: 985, eloTeamDelta: 0, eloPicaDelta: -1, eloAfter: 984 },
+    ]
+    const summary = computeSeasonSummary(matches, eloRows, USERS)
+    // c ganó más duelos (2 contra 1 de a), pero a sumó más Elo neto (40 contra 16).
+    expect(summary.bestPicaPica).toEqual({ userId: 'a', name: 'Ana', duels: 1, won: 1, netElo: 40 })
+  })
+
+  it('ignora duelos 0 a 0 (no se llegaron a jugar) para el conteo de duelos', () => {
+    const rounds = [{ duels: [{ aId: 'a', bId: 'b', aName: 'x', bName: 'y', scoreA: 0, scoreB: 0 }] }]
+    const matches: SeasonMatchRow[] = [match({ id: 'm1', playedAt: '2026-01-01', picaPicaRounds: rounds })]
+    const eloRows: SeasonEloRow[] = [
+      { matchId: 'm1', userId: 'a', eloBefore: 1000, eloTeamDelta: 15, eloPicaDelta: 0, eloAfter: 1015 },
+      { matchId: 'm1', userId: 'b', eloBefore: 1000, eloTeamDelta: -15, eloPicaDelta: 0, eloAfter: 985 },
+    ]
+    const summary = computeSeasonSummary(matches, eloRows, USERS)
+    expect(summary.bestPicaPica).toBeNull()
+  })
+
+  it('mi evolución son solo mis propias filas de Elo, en orden', () => {
+    const matches: SeasonMatchRow[] = [
+      match({ id: 'm1', playedAt: '2026-01-01' }),
+      match({ id: 'm2', playedAt: '2026-02-01' }),
+    ]
+    const eloRows: SeasonEloRow[] = [
+      { matchId: 'm1', userId: 'a', eloBefore: 1000, eloTeamDelta: 10, eloPicaDelta: 0, eloAfter: 1010 },
+      { matchId: 'm1', userId: 'b', eloBefore: 1000, eloTeamDelta: -10, eloPicaDelta: 0, eloAfter: 990 },
+      { matchId: 'm2', userId: 'a', eloBefore: 1010, eloTeamDelta: 10, eloPicaDelta: 0, eloAfter: 1020 },
+      { matchId: 'm2', userId: 'b', eloBefore: 990, eloTeamDelta: -10, eloPicaDelta: 0, eloAfter: 980 },
+    ]
+    const summary = computeSeasonSummary(matches, eloRows, USERS, 'a')
+    expect(summary.myEvolution).toEqual([
+      { playedAt: '2026-01-01', eloAfter: 1010 },
+      { playedAt: '2026-02-01', eloAfter: 1020 },
+    ])
+  })
+
+  it('sin partidos, todo queda vacío/null sin explotar', () => {
+    const summary = computeSeasonSummary([], [], USERS, 'a')
+    expect(summary.standings).toEqual([])
+    expect(summary.champion).toBeNull()
+    expect(summary.peakElo).toBeNull()
+    expect(summary.bestStreak).toBeNull()
+    expect(summary.biggestUpset).toBeNull()
+    expect(summary.bestPicaPica).toBeNull()
+    expect(summary.myEvolution).toEqual([])
+  })
+})
