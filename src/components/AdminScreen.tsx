@@ -661,29 +661,36 @@ export function AdminScreen({
     <div className="screen-fill flex flex-col gap-4">
       <ScreenHeader title="Administrar" onBack={onBack} />
 
-      {onOpenKak && (
-        <button
-          type="button"
-          onClick={onOpenKak}
-          className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border font-bold text-sm"
-          style={{ borderColor: 'var(--color-ember-600)', color: 'var(--color-ember-500)' }}
-        >
-          <ChatIcon className="w-4 h-4" />
-          Probar Kak
-        </button>
-      )}
+      <div>
+        <p className="text-xs font-bold uppercase tracking-wide opacity-50 pl-1 mb-2.5">Herramientas</p>
+        <div className="flex flex-col gap-2">
+          <RecomputeEloButton currentUser={currentUser} />
 
-      <RecomputeEloButton currentUser={currentUser} />
+          <button
+            type="button"
+            onClick={() => setPreviewSeason(true)}
+            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border font-bold text-sm"
+            style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+          >
+            <CalendarIcon className="w-4 h-4" />
+            Vista previa: Temporada {new Date().getFullYear()} (en curso)
+          </button>
 
-      <button
-        type="button"
-        onClick={() => setPreviewSeason(true)}
-        className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border font-bold text-sm"
-        style={{ borderColor: 'var(--color-ember-600)', color: 'var(--color-ember-500)' }}
-      >
-        <CalendarIcon className="w-4 h-4" />
-        Vista previa: Temporada {new Date().getFullYear()} (en curso)
-      </button>
+          {onOpenKak && (
+            <button
+              type="button"
+              onClick={onOpenKak}
+              className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border font-bold text-sm"
+              style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+            >
+              <ChatIcon className="w-4 h-4" />
+              Probar Kak
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="border-t" style={{ borderColor: 'rgba(203, 170, 106, 0.15)' }} />
 
       <div className="grid grid-cols-2 gap-2">
         <button
