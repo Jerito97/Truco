@@ -3,7 +3,7 @@
 // Separado de elo.ts porque esto no toca el cálculo de Elo en sí: solo
 // agrega lo que ya quedó calculado y guardado por recomputeElo.
 
-import { aggregateMatchPicaPica, eloTierFromRating, type EloRound, type EloTier } from './elo.js'
+import { aggregateMatchPicaPica, CALIBRATION_GAMES, eloTierFromRating, type EloRound, type EloTier } from './elo.js'
 import { computeStreaks } from '../streaks.js'
 
 export interface SeasonMatchRow {
@@ -31,6 +31,12 @@ export interface SeasonStanding {
   name: string
   elo: number
   tier: EloTier
+  // Mismo criterio que en Ranking/Jugadores/Perfil (CALIBRATION_GAMES en
+  // api/_lib/elo.ts), pero contando solo los partidos DE ESTA temporada:
+  // es ese conteo el que de verdad usó el motor para elegir el K-factor al
+  // recalcular este año (arranca de cero cada 1° de enero), así que el
+  // "confiable o no" tiene que medirse con la misma vara.
+  calibrating: boolean
 }
 
 export interface SeasonPeak {
@@ -88,6 +94,18 @@ export function computeSeasonSummary(
     else eloRowsByMatch.set(row.matchId, [row])
   }
 
+  // Partidos de cada jugador dentro de la temporada: hace falta tanto para
+  // la mejor racha como para saber si todavía está calibrando (ver
+  // SeasonStanding.calibrating más abajo).
+  const matchesByPlayer = new Map<string, SeasonMatchRow[]>()
+  for (const m of matches) {
+    for (const pid of [...m.teamAPlayerIds, ...m.teamBPlayerIds]) {
+      const list = matchesByPlayer.get(pid)
+      if (list) list.push(m)
+      else matchesByPlayer.set(pid, [m])
+    }
+  }
+
   // --- Standings: el Elo de cada uno después de su último partido de la
   // temporada (recorriendo los partidos en orden, "lo último que se vio" va
   // quedando pisado por lo más reciente).
@@ -98,7 +116,13 @@ export function computeSeasonSummary(
     }
   }
   const standings: SeasonStanding[] = [...latestEloByUser.entries()]
-    .map(([userId, elo]) => ({ userId, name: nameOf.get(userId) ?? '???', elo, tier: eloTierFromRating(elo) }))
+    .map(([userId, elo]) => ({
+      userId,
+      name: nameOf.get(userId) ?? '???',
+      elo,
+      tier: eloTierFromRating(elo),
+      calibrating: (matchesByPlayer.get(userId)?.length ?? 0) < CALIBRATION_GAMES,
+    }))
     .sort((a, b) => b.elo - a.elo || a.name.localeCompare(b.name))
   const champion = standings[0] ?? null
 
@@ -117,14 +141,6 @@ export function computeSeasonSummary(
   // --- Mejor racha: la racha ganadora más larga de cada uno dentro de la
   // temporada (misma lógica que ya usa el ranking general, pero acotada a
   // los partidos de este año).
-  const matchesByPlayer = new Map<string, SeasonMatchRow[]>()
-  for (const m of matches) {
-    for (const pid of [...m.teamAPlayerIds, ...m.teamBPlayerIds]) {
-      const list = matchesByPlayer.get(pid)
-      if (list) list.push(m)
-      else matchesByPlayer.set(pid, [m])
-    }
-  }
   let bestStreak: SeasonPeak | null = null
   for (const [userId, rows] of matchesByPlayer) {
     const { best } = computeStreaks(

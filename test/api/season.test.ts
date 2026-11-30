@@ -37,6 +37,26 @@ describe('computeSeasonSummary', () => {
     expect(summary.champion?.userId).toBe('c')
   })
 
+  it('calibrating en standings se basa en partidos de ESTA temporada, no en el total', () => {
+    const matches: SeasonMatchRow[] = [
+      match({ id: 'm1', playedAt: '2026-01-01' }),
+      match({ id: 'm2', playedAt: '2026-01-02' }),
+      match({ id: 'm3', playedAt: '2026-01-03' }),
+      match({ id: 'm4', playedAt: '2026-01-04' }),
+      match({ id: 'm5', playedAt: '2026-01-05' }),
+    ]
+    const eloRows: SeasonEloRow[] = matches.flatMap((m) => [
+      { matchId: m.id, userId: 'a', eloBefore: 1000, eloTeamDelta: 10, eloPicaDelta: 0, eloAfter: 1010 },
+      { matchId: m.id, userId: 'b', eloBefore: 1000, eloTeamDelta: -10, eloPicaDelta: 0, eloAfter: 990 },
+    ])
+    // "a" y "b" jugaron los mismos 5 partidos (= CALIBRATION_GAMES): ya no
+    // están calibrando. Si hubiera sido el cuarto, todavía sí.
+    const summary = computeSeasonSummary(matches, eloRows, USERS)
+    expect(summary.standings.find((s) => s.userId === 'a')?.calibrating).toBe(false)
+    const summaryConCuatro = computeSeasonSummary(matches.slice(0, 4), eloRows, USERS)
+    expect(summaryConCuatro.standings.find((s) => s.userId === 'a')?.calibrating).toBe(true)
+  })
+
   it('el pico de Elo puede no ser el final (toma el máximo visto en el camino)', () => {
     const matches: SeasonMatchRow[] = [
       match({ id: 'm1', playedAt: '2026-01-01' }),

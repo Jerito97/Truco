@@ -104,7 +104,11 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
               <span className="font-num font-bold text-xl" style={{ color: 'var(--color-ember-500)' }}>
                 {data.champion.elo}
               </span>
-              <TierTag tier={data.champion.tier} />
+              {data.champion.calibrating ? (
+                <span className="text-xs opacity-60 shrink-0">En calibración</span>
+              ) : (
+                <TierTag tier={data.champion.tier} />
+              )}
             </div>
           </div>
 
@@ -128,7 +132,11 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
                       {s.name}
                       {s.userId === currentUser.id && ' (vos)'}
                     </span>
-                    <TierTag tier={s.tier} />
+                    {s.calibrating ? (
+                      <span className="text-xs opacity-60 shrink-0">En calibración</span>
+                    ) : (
+                      <TierTag tier={s.tier} />
+                    )}
                     <span className="font-num font-bold text-sm w-12 text-right shrink-0" style={{ color: 'var(--color-paper-50)' }}>
                       {s.elo}
                     </span>
@@ -149,7 +157,11 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
                 <span className="flex-1 font-bold truncate" style={{ color: 'var(--color-ember-500)' }}>
                   Vos
                 </span>
-                <TierTag tier={myStanding.tier} />
+                {myStanding.calibrating ? (
+                  <span className="text-xs opacity-60 shrink-0">En calibración</span>
+                ) : (
+                  <TierTag tier={myStanding.tier} />
+                )}
                 <span className="font-num font-bold text-sm w-12 text-right shrink-0" style={{ color: 'var(--color-ember-500)' }}>
                   {myStanding.elo}
                 </span>
