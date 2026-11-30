@@ -34,7 +34,8 @@ export function EloHelpScreen({ onBack }: { onBack: () => void }) {
         <Section title="El pica-pica también cuenta, aparte">
           Tu duelo contra tu rival directo de pica-pica mueve tu Elo un poco más, además de lo que ya movió el
           resultado del partido en equipo. Si no jugaron pica-pica, el resultado en equipo pesa un poquito más para
-          compensar.
+          compensar. Y no es lo mismo ganarlo justito que por goleada: cuanta más diferencia de puntos le sacaste a
+          tu rival, más sube (o, si perdiste por mucho, más baja).
         </Section>
 
         <Section title="Los primeros partidos pesan más">
@@ -44,8 +45,9 @@ export function EloHelpScreen({ onBack }: { onBack: () => void }) {
 
         <Section title="Un ejemplo">
           Arrancás en 1000. Jugás contra un equipo con más Elo que el tuyo y ganás: subís bastante, por ejemplo
-          +18. Si en ese mismo partido tu pica-pica contra tu rival directo también salió a tu favor, subís un
-          poco más por eso aparte, por ejemplo +8. Ese partido terminaste en 1026.
+          +18. Si en ese mismo partido también le ganaste cómodo a tu rival de pica-pica (por varios puntos de
+          diferencia, no apenas), subís bastante más por eso aparte, por ejemplo +12 en vez de +8. Ese partido
+          terminaste en 1030.
         </Section>
 
         <Section title="Los tiers">

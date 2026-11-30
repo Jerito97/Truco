@@ -4,6 +4,7 @@ import {
   eloTierFromRating,
   expectedScore,
   picaKFactor,
+  picaMarginMultiplier,
   recomputeEloHistory,
   teamKFactor,
   type EloMatchInput,
@@ -54,6 +55,24 @@ describe('picaKFactor', () => {
     expect(picaKFactor(0)).toBe(16)
     expect(picaKFactor(9)).toBe(16)
     expect(picaKFactor(10)).toBe(12)
+  })
+})
+
+describe('picaMarginMultiplier', () => {
+  it('un empate (margen 0) no escala nada', () => {
+    expect(picaMarginMultiplier(0)).toBe(1)
+  })
+
+  it('escala 5% por punto de diferencia, para cualquiera de los dos lados', () => {
+    expect(picaMarginMultiplier(3)).toBeCloseTo(1.15)
+    expect(picaMarginMultiplier(-3)).toBeCloseTo(1.15)
+    expect(picaMarginMultiplier(8)).toBeCloseTo(1.4)
+  })
+
+  it('tiene un tope de 2x a partir de 20 puntos de diferencia', () => {
+    expect(picaMarginMultiplier(20)).toBe(2)
+    expect(picaMarginMultiplier(35)).toBe(2)
+    expect(picaMarginMultiplier(-35)).toBe(2)
   })
 })
 
@@ -114,6 +133,30 @@ describe('recomputeEloHistory', () => {
     const picaRowA = rows.find((r) => r.userId === 'a')!
     expect(picaRowA.eloPicaDelta).toBe(0)
     expect(picaCruces.get('a')).toBeUndefined()
+  })
+
+  it('un pica-pica ganado por mucha diferencia mueve más el Elo que uno apretado (v2)', () => {
+    const apretado = match({
+      id: 'm1',
+      picaPicaRounds: [{ duels: [{ aId: 'a', bId: 'b', aName: 'A', bName: 'B', scoreA: 4, scoreB: 3 }] }],
+    })
+    const blowout = match({
+      id: 'm1',
+      picaPicaRounds: [{ duels: [{ aId: 'a', bId: 'b', aName: 'A', bName: 'B', scoreA: 10, scoreB: 1 }] }],
+    })
+    const apretadoDelta = recomputeEloHistory([apretado]).rows.find((r) => r.userId === 'a')!.eloPicaDelta
+    const blowoutDelta = recomputeEloHistory([blowout]).rows.find((r) => r.userId === 'a')!.eloPicaDelta
+    expect(blowoutDelta).toBeGreaterThan(apretadoDelta)
+  })
+
+  it('un empate en el pica-pica no cambia por el margen (margen siempre 0)', () => {
+    const m = match({
+      id: 'm1',
+      picaPicaRounds: [{ duels: [{ aId: 'a', bId: 'b', aName: 'A', bName: 'B', scoreA: 5, scoreB: 5 }] }],
+    })
+    const { rows } = recomputeEloHistory([m])
+    expect(rows.find((r) => r.userId === 'a')!.eloPicaDelta).toBe(0)
+    expect(rows.find((r) => r.userId === 'b')!.eloPicaDelta).toBe(0)
   })
 
   it('un duelo sin id de alguno de los dos lados se salta (partido viejo sin id guardado)', () => {

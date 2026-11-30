@@ -40,6 +40,19 @@ export function picaKFactor(crucesPlayedBefore: number): number {
   return crucesPlayedBefore < 10 ? 16 : 12
 }
 
+const PICA_MARGIN_FACTOR = 0.05
+const PICA_MARGIN_MULTIPLIER_MAX = 2
+
+// v2: un pica-pica ganado (o perdido) por mucha diferencia de puntos mueve
+// más el Elo que uno apretado, no solo el resultado (ganó/perdió/empató). Un
+// margen de 0 (empate) da 1 — ningún cambio respecto al cálculo anterior —,
+// y cada punto de diferencia suma un 5% más, hasta un tope de 2x (a partir de
+// 20 puntos de diferencia) para que un resultado extremo puntual no dispare
+// el Elo de nadie de forma desproporcionada.
+export function picaMarginMultiplier(margin: number): number {
+  return Math.min(PICA_MARGIN_MULTIPLIER_MAX, 1 + PICA_MARGIN_FACTOR * Math.abs(margin))
+}
+
 // Mismo shape que PicaPicaDuelResult/PicaPicaRoundResult de src/types.ts,
 // repetido acá porque api/_lib no importa de src/ (ver el mismo patrón ya
 // usado en api/admin/users/[id].ts para fusionar usuarios).
@@ -156,9 +169,10 @@ export function recomputeEloHistory(matches: EloMatchInput[]): EloRecomputeResul
         const ratingB = ratingOf(d.bId)
         const ePica = expectedScore(ratingA, ratingB)
         const sPica = d.scoreA > d.scoreB ? 1 : d.scoreA < d.scoreB ? 0 : 0.5
+        const margin = picaMarginMultiplier(d.scoreA - d.scoreB)
 
-        picaDelta.set(d.aId, Math.round(picaKFactor(crucesOf(d.aId)) * (sPica - ePica)))
-        picaDelta.set(d.bId, Math.round(picaKFactor(crucesOf(d.bId)) * (1 - sPica - (1 - ePica))))
+        picaDelta.set(d.aId, Math.round(picaKFactor(crucesOf(d.aId)) * (sPica - ePica) * margin))
+        picaDelta.set(d.bId, Math.round(picaKFactor(crucesOf(d.bId)) * (1 - sPica - (1 - ePica)) * margin))
 
         picaCruces.set(d.aId, crucesOf(d.aId) + 1)
         picaCruces.set(d.bId, crucesOf(d.bId) + 1)
