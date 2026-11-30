@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getPool } from './_lib/db.js'
 import { ensureSchema } from './_lib/ensureSchema.js'
+import { recomputeElo } from './_lib/eloRecompute.js'
 import { UUID_RE } from './_lib/validation.js'
 import {
   applyEliminationResult,
@@ -249,6 +250,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           [JSON.stringify(board), complete ? 'finalizado' : 'en_curso', champion, complete ? new Date().toISOString() : null, tournamentId],
         )
       }
+    }
+
+    // El Elo de todo el historial se recalcula de nuevo (no hay forma de
+    // actualizarlo de forma incremental: ver api/_lib/eloRecompute.ts). Si
+    // esto falla no hacemos fallar el guardado del partido en sí, que ya
+    // quedó persistido: el próximo partido (o un recálculo manual) lo va a
+    // corregir solo.
+    try {
+      await recomputeElo(pool)
+    } catch (err) {
+      console.error('No se pudo recalcular el Elo después de guardar el partido', err)
     }
 
     // Reintento de un partido que ya se había guardado (conflicto por

@@ -102,11 +102,15 @@ async function createSchema(): Promise<void> {
 
   // Historial de Elo por jugador y por partido (se borra y se vuelve a
   // llenar entero cada vez que se recalcula, nunca se actualiza fila por
-  // fila: ver api/_lib/elo.ts).
+  // fila: ver api/_lib/elo.ts). user_id no tiene foreign key a propósito,
+  // igual que team_a_player_ids/team_b_player_ids en matches: si se borra
+  // un usuario que ya jugó partidos, su id sigue apareciendo en el
+  // historial, y un FK acá rompería el recálculo entero (todo o nada) para
+  // siempre en ese caso.
   await pool.query(`
     create table if not exists match_elo (
       match_id uuid not null references matches(id) on delete cascade,
-      user_id uuid not null references users(id) on delete cascade,
+      user_id uuid not null,
       elo_before int not null,
       elo_team_delta int not null,
       elo_pica_delta int not null,

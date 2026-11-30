@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getPool } from '../../_lib/db.js'
 import { ensureSchema } from '../../_lib/ensureSchema.js'
+import { recomputeElo } from '../../_lib/eloRecompute.js'
 import { isAdmin } from '../../_lib/requireAdmin.js'
 import { UUID_RE } from '../../_lib/validation.js'
 
@@ -58,6 +59,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       res.status(404).json({ error: 'Partido no encontrado' })
       return
     }
+
+    // Cambiar el resultado de un partido corre el Elo de todos los
+    // partidos posteriores, así que hay que recalcular todo de nuevo (ver
+    // api/_lib/eloRecompute.ts), no solo este partido.
+    try {
+      await recomputeElo(pool)
+    } catch (err) {
+      console.error('No se pudo recalcular el Elo después de editar el partido', err)
+    }
+
     res.status(200).json(updated.rows[0])
     return
   }
@@ -69,6 +80,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return
     }
     await pool.query('delete from matches where id = $1', [id])
+
+    // match_elo ya perdió sus filas de este partido por el "on delete
+    // cascade", pero el Elo de los partidos posteriores sigue roto hasta
+    // que se recalcula todo de nuevo.
+    try {
+      await recomputeElo(pool)
+    } catch (err) {
+      console.error('No se pudo recalcular el Elo después de borrar el partido', err)
+    }
+
     res.status(204).end()
     return
   }
