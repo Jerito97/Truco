@@ -87,21 +87,36 @@ export function RankingScreen({ currentUser, onBack }: { currentUser: User; onBa
     <div className="screen-fill flex flex-col gap-4">
       <ScreenHeader title="Ranking general" onBack={onBack} />
 
-      <div className="grid grid-cols-2 gap-2">
-        {(Object.keys(SORT_LABEL) as SortMode[]).map((m) => (
-          <button
-            key={m}
-            type="button"
-            onClick={() => setSortMode(m)}
-            className="py-2 rounded-lg font-bold text-sm border"
-            style={{
-              borderColor: sortMode === m ? 'var(--color-ember-600)' : 'var(--color-wood-600)',
-              color: sortMode === m ? 'var(--color-ember-500)' : 'var(--color-paper-100)',
-            }}
-          >
-            {SORT_LABEL[m]}
-          </button>
-        ))}
+      <div className="flex flex-col gap-2">
+        <button
+          type="button"
+          onClick={() => setSortMode('elo')}
+          className="py-2 rounded-lg font-bold text-sm border"
+          style={{
+            borderColor: sortMode === 'elo' ? 'var(--color-ember-600)' : 'var(--color-wood-600)',
+            color: sortMode === 'elo' ? 'var(--color-ember-500)' : 'var(--color-paper-100)',
+          }}
+        >
+          {SORT_LABEL.elo}
+        </button>
+        <div className="grid grid-cols-2 gap-2">
+          {(Object.keys(SORT_LABEL) as SortMode[])
+            .filter((m) => m !== 'elo')
+            .map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setSortMode(m)}
+                className="py-2 rounded-lg font-bold text-sm border"
+                style={{
+                  borderColor: sortMode === m ? 'var(--color-ember-600)' : 'var(--color-wood-600)',
+                  color: sortMode === m ? 'var(--color-ember-500)' : 'var(--color-paper-100)',
+                }}
+              >
+                {SORT_LABEL[m]}
+              </button>
+            ))}
+        </div>
       </div>
 
       <div className="flex-1 flex flex-col gap-4 min-h-0" style={{ justifyContent: 'safe center' }}>
