@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { Tier } from '../../api/_lib/tier'
+import type { EloTier as Tier } from '../../api/_lib/elo'
 import type { User } from '../types'
 import { FlameIcon } from './icons'
 import { TierTag } from './PlayerStats'

@@ -141,7 +141,12 @@ export function PlayerProfileScreen({
           <h3 className="font-poster text-xl truncate flex-1 min-w-0" style={{ color: 'var(--color-paper-50)' }}>
             {player.name}
           </h3>
-          {streaks?.tier != null && <TierTag tier={streaks.tier} />}
+          {streaks &&
+            (streaks.calibrating ? (
+              <span className="text-xs opacity-60 shrink-0">En calibración</span>
+            ) : (
+              <TierTag tier={streaks.tier} />
+            ))}
         </div>
 
         {currentUser.id !== player.id && <HeadToHeadCard currentUser={currentUser} player={player} />}

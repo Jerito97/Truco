@@ -99,7 +99,12 @@ export function ProfileTab({
           )}
           {since && <p className="text-xs opacity-60 truncate">Jugando desde {since}</p>}
         </div>
-        {streaks?.tier != null && <TierTag tier={streaks.tier} />}
+        {streaks &&
+          (streaks.calibrating ? (
+            <span className="text-xs opacity-60 shrink-0">En calibración</span>
+          ) : (
+            <TierTag tier={streaks.tier} />
+          ))}
       </div>
 
       <PlayerStatBlocks

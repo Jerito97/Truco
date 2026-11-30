@@ -37,24 +37,24 @@ describe('expectedScore', () => {
 describe('teamKFactor', () => {
   it('escalones por partidos jugados, con pica-pica (sin el bonus)', () => {
     expect(teamKFactor(0, true)).toBe(32)
-    expect(teamKFactor(9, true)).toBe(32)
-    expect(teamKFactor(10, true)).toBe(24)
+    expect(teamKFactor(4, true)).toBe(32)
+    expect(teamKFactor(5, true)).toBe(24)
     expect(teamKFactor(29, true)).toBe(24)
     expect(teamKFactor(30, true)).toBe(16)
   })
 
   it('+4 cuando el partido NO tuvo pica-pica', () => {
     expect(teamKFactor(0, false)).toBe(36)
-    expect(teamKFactor(10, false)).toBe(28)
+    expect(teamKFactor(5, false)).toBe(28)
     expect(teamKFactor(30, false)).toBe(20)
   })
 })
 
 describe('picaKFactor', () => {
-  it('un solo escalón en 10 cruces', () => {
+  it('un solo escalón en CALIBRATION_GAMES cruces', () => {
     expect(picaKFactor(0)).toBe(16)
-    expect(picaKFactor(9)).toBe(16)
-    expect(picaKFactor(10)).toBe(12)
+    expect(picaKFactor(4)).toBe(16)
+    expect(picaKFactor(5)).toBe(12)
   })
 })
 
@@ -181,7 +181,8 @@ describe('recomputeEloHistory', () => {
   })
 
   it('el K de equipo usa los partidos previos de CADA jugador, no un contador compartido', () => {
-    // "a" ya jugó 10 partidos generales (K baja a 24/28), "b" es nuevo (K=32/36)
+    // "a" ya jugó varios partidos generales, más que CALIBRATION_GAMES (K
+    // baja a 24/28), "b" es nuevo (K=32/36)
     const previos = Array.from({ length: 10 }, (_, i) =>
       match({ id: `prev-${i}`, teamAPlayerIds: ['a'], teamBPlayerIds: ['z'], winner: 'A' }),
     )
