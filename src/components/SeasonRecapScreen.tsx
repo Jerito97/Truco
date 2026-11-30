@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import type { User } from '../types'
+import type { FinishedMatch, User } from '../types'
 import type { SeasonSummary } from '../../api/_lib/season'
 import { formatDate } from '../lib/formatDate'
 import { joinNames } from '../lib/joinNames'
 import { CrownIcon } from './icons'
 import { EloEvolutionChart } from './EloEvolutionChart'
+import { MatchDetailScreen } from './MatchDetailScreen'
 import { TierTag } from './PlayerStats'
 import { ScreenHeader } from './ScreenHeader'
 
@@ -75,6 +76,51 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
 
   const myIndex = data?.standings.findIndex((s) => s.userId === currentUser.id) ?? -1
   const myStanding = myIndex >= 5 ? data?.standings[myIndex] : undefined
+
+  // Al tocar "el batacazo del año" o "la paliza del año" solo tenemos el
+  // matchId (el resumen de temporada no manda el partido entero): se busca
+  // acá, igual que MatchDetailScreen lo pide en cualquier otro lado de la app.
+  const [matchIdToLoad, setMatchIdToLoad] = useState<string | null>(null)
+  const [loadedMatch, setLoadedMatch] = useState<FinishedMatch | null>(null)
+  const [matchLoadError, setMatchLoadError] = useState(false)
+
+  useEffect(() => {
+    if (!matchIdToLoad) return
+    setLoadedMatch(null)
+    setMatchLoadError(false)
+    fetch(`/api/matches?id=${matchIdToLoad}`)
+      .then((r) => {
+        if (!r.ok) throw new Error()
+        return r.json() as Promise<FinishedMatch>
+      })
+      .then(setLoadedMatch)
+      .catch(() => setMatchLoadError(true))
+  }, [matchIdToLoad])
+
+  function closeMatch() {
+    setMatchIdToLoad(null)
+    setLoadedMatch(null)
+    setMatchLoadError(false)
+  }
+
+  if (loadedMatch) {
+    return <MatchDetailScreen match={loadedMatch} onBack={closeMatch} />
+  }
+
+  if (matchIdToLoad) {
+    return (
+      <div className="screen-fill flex flex-col">
+        <ScreenHeader title="Partido" onBack={closeMatch} />
+        {matchLoadError ? (
+          <p className="text-sm text-center py-4" style={{ color: '#d9695f' }}>
+            No se pudo cargar el partido.
+          </p>
+        ) : (
+          <p className="text-center opacity-60 py-6">Cargando...</p>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="screen-fill flex flex-col gap-4">
@@ -215,7 +261,12 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
           {data.biggestUpset && (
             <div>
               <SectionLabel>El batacazo del año</SectionLabel>
-              <div className="rounded-2xl border p-4" style={CARD_STYLE}>
+              <button
+                type="button"
+                onClick={() => setMatchIdToLoad(data.biggestUpset!.matchId)}
+                className="w-full text-left rounded-2xl border p-4"
+                style={CARD_STYLE}
+              >
                 <div className="flex items-center gap-2 mb-2">
                   <BoltIcon />
                   <span className="font-bold text-sm" style={{ color: 'var(--color-paper-50)' }}>
@@ -235,14 +286,19 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
                   </span>
                   <span className="text-[11px] opacity-50">de Elo en un solo partido</span>
                 </div>
-              </div>
+              </button>
             </div>
           )}
 
           {data.biggestPicaPicaBlowout && (
             <div>
               <SectionLabel>La paliza del año (pica-pica)</SectionLabel>
-              <div className="rounded-2xl border p-4" style={CARD_STYLE}>
+              <button
+                type="button"
+                onClick={() => setMatchIdToLoad(data.biggestPicaPicaBlowout!.matchId)}
+                className="w-full text-left rounded-2xl border p-4"
+                style={CARD_STYLE}
+              >
                 <div className="flex items-center gap-2 mb-2">
                   <ClashIcon />
                   <span className="font-bold text-sm" style={{ color: 'var(--color-paper-50)' }}>
@@ -262,7 +318,7 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
                     Paliza de {data.biggestPicaPicaBlowout.margin}
                   </span>
                 </div>
-              </div>
+              </button>
             </div>
           )}
 

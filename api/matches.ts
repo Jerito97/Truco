@@ -349,6 +349,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return
     }
 
+    // Detalle de un partido puntual por id (ej. desde las tarjetas de
+    // "batacazo"/"paliza" del resumen de temporada, que solo tienen el id):
+    // no depende de userId porque no es un listado filtrado por jugador.
+    const singleId = typeof req.query.id === 'string' ? req.query.id : ''
+    if (singleId) {
+      if (!UUID_RE.test(singleId)) {
+        res.status(400).json({ error: 'Id inválido' })
+        return
+      }
+      const matchResult = await pool.query('select * from matches where id = $1', [singleId])
+      if (matchResult.rows.length === 0) {
+        res.status(404).json({ error: 'No encontrado' })
+        return
+      }
+      const eloResult = await pool.query(
+        `select user_id, elo_before, elo_team_delta, elo_pica_delta, elo_after
+         from match_elo where match_id = $1`,
+        [singleId],
+      )
+      res.status(200).json({ ...matchResult.rows[0], elo: eloResult.rows })
+      return
+    }
+
     const userId = typeof req.query.userId === 'string' ? req.query.userId : ''
     if (!userId || !UUID_RE.test(userId)) {
       res.status(400).json({ error: 'Falta userId' })
