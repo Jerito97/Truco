@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { User } from '../types'
 import { useMatches } from '../state/useMatches'
 import {
+  CalendarIcon,
   CardsIcon,
   ChartIcon,
   ChevronRightIcon,
@@ -19,6 +20,7 @@ import { PicaPicaStatsScreen } from './PicaPicaStatsScreen'
 import { RankingScreen, sortRows, type LeaderboardEntry } from './RankingScreen'
 import { PlayersScreen } from './PlayersScreen'
 import { MyMatchesScreen } from './MyMatchesScreen'
+import { SeasonsScreen } from './SeasonsScreen'
 import { ConfirmDialog } from './Dialog'
 import { ScreenHeader } from './ScreenHeader'
 
@@ -152,7 +154,7 @@ export function MasTab({
   onOpenKak?: () => void
 }) {
   const [view, setView] = useState<
-    'menu' | 'unlock' | 'admin' | 'stats' | 'picaPica' | 'ranking' | 'players' | 'matches'
+    'menu' | 'unlock' | 'admin' | 'stats' | 'picaPica' | 'ranking' | 'players' | 'matches' | 'seasons'
   >('menu')
   const [confirmingLogout, setConfirmingLogout] = useState(false)
   const { matches } = useMatches(user.id, 0)
@@ -219,6 +221,10 @@ export function MasTab({
     return <RankingScreen currentUser={user} onBack={() => setView('menu')} />
   }
 
+  if (view === 'seasons') {
+    return <SeasonsScreen onBack={() => setView('menu')} />
+  }
+
   if (view === 'players') {
     return <PlayersScreen currentUser={user} onBack={() => setView('menu')} />
   }
@@ -276,6 +282,22 @@ export function MasTab({
           }
           onClick={() => setView('ranking')}
         />
+        {/* Todavía no hay nada real que mostrar (depende del sistema de Elo,
+            que no está construido): solo visible para admin mientras se arma,
+            para no generarle expectativa al resto del grupo. */}
+        {user.is_admin && (
+          <MenuCard
+            icon={<CalendarIcon className="w-5 h-5" style={{ color: 'var(--color-ember-500)' }} />}
+            label="Temporadas"
+            subtitle="Cómo te fue cada año"
+            badge={
+              <span className="text-xs font-bold shrink-0" style={{ color: 'var(--color-ember-500)' }}>
+                Próximamente
+              </span>
+            }
+            onClick={() => setView('seasons')}
+          />
+        )}
         {onOpenTournaments && (
           <MenuCard
             icon={<TrophyIcon className="w-5 h-5" style={{ color: 'var(--color-ember-500)' }} />}
