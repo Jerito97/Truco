@@ -3,6 +3,7 @@ import {
   computePicaPicaMatchRecord,
   computePicaPicaMatchRecordFromDuels,
   computePicaPicaPointDiff,
+  computePicaPicaRivalMatchStats,
   computePicaPicaRivalStats,
   computeRivalStats,
   filterPicaPicaDuelsAgainst,
@@ -177,6 +178,42 @@ describe('computePicaPicaRivalStats', () => {
     ]
     const stats = computePicaPicaRivalStats(duels)
     // El primero en la lista es el más reciente, así que su nombre es el que queda.
+    expect(stats).toEqual([{ name: 'Nombre Nuevo', played: 2, won: 1, drawn: 0, lost: 1, pointDiff: 0 }])
+  })
+})
+
+describe('computePicaPicaRivalMatchStats', () => {
+  it('sin duelos, lista vacía', () => {
+    expect(computePicaPicaRivalMatchStats([])).toEqual([])
+  })
+
+  it('varios duelos contra el mismo rival en el mismo partido cuentan como UN solo resultado', () => {
+    const duels = [
+      duel({ matchId: 'm1', rivalId: 'r1', rivalName: 'Patroclo', myScore: 3, rivalScore: 0 }),
+      duel({ matchId: 'm1', rivalId: 'r1', rivalName: 'Patroclo', myScore: 0, rivalScore: 1 }),
+      duel({ matchId: 'm2', rivalId: 'r1', rivalName: 'Patroclo', myScore: 2, rivalScore: 2 }),
+    ]
+    // m1: neto 3 a 1 a favor (gana ESE partido); m2: empate → 2 partidos, no 3 duelos
+    // diferencial: (3-0) + (0-1) + (2-2) = 3 - 1 + 0 = 2
+    expect(computePicaPicaRivalMatchStats(duels)).toEqual([
+      { name: 'Patroclo', played: 2, won: 1, drawn: 1, lost: 0, pointDiff: 2 },
+    ])
+  })
+
+  it('el diferencial de puntos es el mismo que agrupando por duelo', () => {
+    const duels = [
+      duel({ matchId: 'm1', rivalId: 'r1', rivalName: 'Mulo', myScore: 5, rivalScore: 2 }),
+      duel({ matchId: 'm1', rivalId: 'r1', rivalName: 'Mulo', myScore: 1, rivalScore: 4 }),
+    ]
+    expect(computePicaPicaRivalMatchStats(duels)[0].pointDiff).toBe(computePicaPicaRivalStats(duels)[0].pointDiff)
+  })
+
+  it('agrupa por rivalId, no por nombre (sobrevive a un renombre)', () => {
+    const duels = [
+      duel({ matchId: 'm1', rivalId: 'r1', rivalName: 'Nombre Nuevo', myScore: 5, rivalScore: 2 }),
+      duel({ matchId: 'm2', rivalId: 'r1', rivalName: 'Nombre Viejo', myScore: 1, rivalScore: 4 }),
+    ]
+    const stats = computePicaPicaRivalMatchStats(duels)
     expect(stats).toEqual([{ name: 'Nombre Nuevo', played: 2, won: 1, drawn: 0, lost: 1, pointDiff: 0 }])
   })
 })

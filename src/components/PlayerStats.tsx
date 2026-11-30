@@ -191,6 +191,27 @@ export function computePicaPicaRivalStats(duels: PicaPicaDuelEntry[]): PicaPicaR
   return Array.from(map.values())
 }
 
+// Mismo agrupado por rival que computePicaPicaRivalStats, pero a nivel
+// PARTIDO en vez de por duelo: si jugaste pica-pica varias veces en un mismo
+// partido contra la misma persona, cuenta como un solo resultado (el neto de
+// esas rondas decide), no como varios duelos sueltos. El diferencial de
+// puntos no cambia entre una vista y la otra (es la misma suma total, solo
+// cambia cómo se cuenta ganados/empatados/perdidos).
+export function computePicaPicaRivalMatchStats(duels: PicaPicaDuelEntry[]): PicaPicaRivalStat[] {
+  const byRival = new Map<string, PicaPicaDuelEntry[]>()
+  for (const d of duels) {
+    const key = d.rivalId ?? d.rivalName
+    const list = byRival.get(key)
+    if (list) list.push(d)
+    else byRival.set(key, [d])
+  }
+  return Array.from(byRival.values()).map((rivalDuels) => {
+    const { played, won, drawn, lost } = computePicaPicaMatchRecordFromDuels(rivalDuels)
+    // El primero en aparecer es el más reciente (ver computePicaPicaRivalStats).
+    return { name: rivalDuels[0].rivalName, played, won, drawn, lost, pointDiff: computePicaPicaPointDiff(rivalDuels) }
+  })
+}
+
 // Separada del componente para poder testearla sin armar un match real: para
 // cada rival (identificado por id, no por nombre, para no separar a alguien
 // que se renombró en dos entradas distintas) suma cuántas veces jugó en el
