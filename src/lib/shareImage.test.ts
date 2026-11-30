@@ -2,19 +2,19 @@ import { describe, expect, it } from 'vitest'
 import { availableShareVariants } from './shareImage'
 
 describe('availableShareVariants', () => {
-  it('ofrece las 3 cuando hay eventos y duración', () => {
+  it('ofrece las 2 cuando hay eventos y duración', () => {
     expect(
       availableShareVariants({ scoreEvents: [{ team: 'A', atSeconds: 5, delta: 1 }], durationSeconds: 120 }),
-    ).toEqual(['directo', 'linea-tiempo', 'afiche'])
+    ).toEqual(['directo', 'linea-tiempo'])
   })
 
   it('sin eventos (partido viejo) no ofrece la de línea de tiempo', () => {
-    expect(availableShareVariants({ scoreEvents: [], durationSeconds: null })).toEqual(['directo', 'afiche'])
+    expect(availableShareVariants({ scoreEvents: [], durationSeconds: null })).toEqual(['directo'])
   })
 
   it('con eventos pero sin duración tampoco la ofrece', () => {
     expect(
       availableShareVariants({ scoreEvents: [{ team: 'A', atSeconds: 5, delta: 1 }], durationSeconds: null }),
-    ).toEqual(['directo', 'afiche'])
+    ).toEqual(['directo'])
   })
 })

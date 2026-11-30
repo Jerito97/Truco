@@ -3,6 +3,7 @@ import { formatDate } from '../lib/formatDate'
 import { MatchResultCard } from './MatchResultCard'
 import { ShareResultButton } from './ShareResultButton'
 import type { ShareableMatch } from '../lib/shareImage'
+import { aggregatePicaPicaRounds } from '../lib/picaPica'
 import { useScrollToTop } from '../state/useScrollToTop'
 import { ScreenHeader } from './ScreenHeader'
 
@@ -23,6 +24,7 @@ export function MatchDetailScreen({ match, onBack }: { match: FinishedMatch; onB
     playedAt: match.played_at,
     scoreEvents: match.score_events,
     durationSeconds: match.duration_seconds,
+    picaPicaDuels: aggregatePicaPicaRounds(match.pica_pica_rounds),
   }
 
   return (
