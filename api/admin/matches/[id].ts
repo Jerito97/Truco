@@ -60,11 +60,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return
     }
 
-    // Cambiar el resultado de un partido corre el Elo de todos los
-    // partidos posteriores, así que hay que recalcular todo de nuevo (ver
-    // api/_lib/eloRecompute.ts), no solo este partido.
+    // Cambiar el resultado de un partido corre el Elo de todos los partidos
+    // posteriores DE ESA MISMA TEMPORADA, así que hay que recalcularla
+    // entera de nuevo (ver api/_lib/eloRecompute.ts), no solo este partido.
+    // Puede ser una temporada ya cerrada (se corrige su archivo, sin tocar
+    // el Elo en vivo de nadie) si el partido editado es viejo.
     try {
-      await recomputeElo(pool)
+      await recomputeElo(pool, new Date(updated.rows[0].played_at).getUTCFullYear())
     } catch (err) {
       console.error('No se pudo recalcular el Elo después de editar el partido', err)
     }
@@ -79,15 +81,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       res.status(403).json({ error: 'No autorizado' })
       return
     }
-    await pool.query('delete from matches where id = $1', [id])
+    const deleted = await pool.query('delete from matches where id = $1 returning played_at', [id])
 
     // match_elo ya perdió sus filas de este partido por el "on delete
-    // cascade", pero el Elo de los partidos posteriores sigue roto hasta
-    // que se recalcula todo de nuevo.
-    try {
-      await recomputeElo(pool)
-    } catch (err) {
-      console.error('No se pudo recalcular el Elo después de borrar el partido', err)
+    // cascade", pero el Elo de los partidos posteriores de esa misma
+    // temporada sigue roto hasta que se recalcula entera de nuevo (puede
+    // ser una ya cerrada, si el partido borrado era viejo).
+    if (deleted.rows.length > 0) {
+      try {
+        await recomputeElo(pool, new Date(deleted.rows[0].played_at).getUTCFullYear())
+      } catch (err) {
+        console.error('No se pudo recalcular el Elo después de borrar el partido', err)
+      }
     }
 
     res.status(204).end()
