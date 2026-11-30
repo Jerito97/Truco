@@ -57,12 +57,20 @@ export interface SeasonUpset {
   eloSwing: number
 }
 
-export interface SeasonPicaPicaLeader {
-  userId: string
-  name: string
-  duels: number
-  won: number
-  netElo: number
+// "La paliza del año" del pica-pica: a diferencia del batacazo (que mide
+// sorpresa — un desfavorecido que ganó), esto mide paliza — la mayor
+// diferencia de puntos en un solo duelo, sin importar quién era favorito.
+// Son dos cosas distintas a propósito, no una duplicada de la otra.
+export interface SeasonPicaPicaBlowout {
+  matchId: string
+  playedAt: string
+  winnerId: string
+  winnerName: string
+  loserId: string
+  loserName: string
+  scoreWinner: number
+  scoreLoser: number
+  margin: number
 }
 
 export interface SeasonSummary {
@@ -71,7 +79,7 @@ export interface SeasonSummary {
   peakElo: SeasonPeak | null
   bestStreak: SeasonPeak | null
   biggestUpset: SeasonUpset | null
-  bestPicaPica: SeasonPicaPicaLeader | null
+  biggestPicaPicaBlowout: SeasonPicaPicaBlowout | null
   myEvolution: { playedAt: string; eloAfter: number }[]
 }
 
@@ -178,33 +186,30 @@ export function computeSeasonSummary(
     }
   }
 
-  // --- Mejor pica-pica: quien más Elo neto sumó en duelos de pica-pica
-  // durante la temporada.
-  const picaEloByMatchAndUser = new Map<string, number>()
-  for (const row of eloRows) {
-    picaEloByMatchAndUser.set(`${row.matchId}|${row.userId}`, row.eloPicaDelta)
-  }
-  const picaStats = new Map<string, { duels: number; won: number; netElo: number }>()
-  const bumpPica = (userId: string, won: boolean, netElo: number) => {
-    const current = picaStats.get(userId) ?? { duels: 0, won: 0, netElo: 0 }
-    current.duels += 1
-    if (won) current.won += 1
-    current.netElo += netElo
-    picaStats.set(userId, current)
-  }
+  // --- La paliza del año (pica-pica): el duelo con la mayor diferencia de
+  // puntos de toda la temporada. Un empate exacto (que no sea 0-0, un
+  // duelo que ni se llegó a jugar) nunca puede ganar esta comparación —
+  // tiene margen 0 — así que no hace falta desempatarlo con cuidado.
+  let biggestPicaPicaBlowout: SeasonPicaPicaBlowout | null = null
   for (const m of matches) {
     if (m.picaPicaRounds.length === 0) continue
     for (const d of aggregateMatchPicaPica(m.picaPicaRounds)) {
       if (!d.aId || !d.bId) continue
       if (d.scoreA === 0 && d.scoreB === 0) continue
-      bumpPica(d.aId, d.scoreA > d.scoreB, picaEloByMatchAndUser.get(`${m.id}|${d.aId}`) ?? 0)
-      bumpPica(d.bId, d.scoreB > d.scoreA, picaEloByMatchAndUser.get(`${m.id}|${d.bId}`) ?? 0)
-    }
-  }
-  let bestPicaPica: SeasonPicaPicaLeader | null = null
-  for (const [userId, stats] of picaStats) {
-    if (!bestPicaPica || stats.netElo > bestPicaPica.netElo) {
-      bestPicaPica = { userId, name: nameOf.get(userId) ?? '???', duels: stats.duels, won: stats.won, netElo: stats.netElo }
+      const margin = Math.abs(d.scoreA - d.scoreB)
+      if (biggestPicaPicaBlowout && margin <= biggestPicaPicaBlowout.margin) continue
+      const aWon = d.scoreA >= d.scoreB
+      biggestPicaPicaBlowout = {
+        matchId: m.id,
+        playedAt: m.playedAt,
+        winnerId: aWon ? d.aId : d.bId,
+        winnerName: nameOf.get(aWon ? d.aId : d.bId) ?? '???',
+        loserId: aWon ? d.bId : d.aId,
+        loserName: nameOf.get(aWon ? d.bId : d.aId) ?? '???',
+        scoreWinner: aWon ? d.scoreA : d.scoreB,
+        scoreLoser: aWon ? d.scoreB : d.scoreA,
+        margin,
+      }
     }
   }
 
@@ -217,5 +222,5 @@ export function computeSeasonSummary(
         .sort((a, b) => a.playedAt.localeCompare(b.playedAt))
     : []
 
-  return { standings, champion, peakElo, bestStreak, biggestUpset, bestPicaPica, myEvolution }
+  return { standings, champion, peakElo, bestStreak, biggestUpset, biggestPicaPicaBlowout, myEvolution }
 }
