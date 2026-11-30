@@ -338,7 +338,11 @@ export function TeamPicker({
                           {u.name}
                         </p>
                       </div>
-                      {u.tier != null && <TierTag tier={u.tier} />}
+                      {u.calibrating ? (
+                        <span className="text-xs opacity-60 shrink-0">En calibración</span>
+                      ) : (
+                        u.tier != null && <TierTag tier={u.tier} />
+                      )}
                       <span
                         className="w-6 h-6 rounded-full border flex items-center justify-center text-sm font-bold shrink-0"
                         style={{

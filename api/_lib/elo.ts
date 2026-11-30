@@ -5,6 +5,13 @@
 
 export const INITIAL_ELO = 1000
 
+// Un solo número para "todavía se está calibrando" en todo el sistema:
+// el K más alto del partido en equipo, el K más alto del pica-pica, y la
+// etiqueta "En calibración" que se ve en Ranking/Jugadores/Perfil usan
+// exactamente este umbral, para no tener dos nociones de "recién empieza"
+// que puedan desalinearse entre sí.
+export const CALIBRATION_GAMES = 5
+
 export type EloTier = 1 | 2 | 3 | 4 | 5
 
 // Tiers centrados en 1000 (a diferencia del viejo sistema por % de
@@ -29,7 +36,7 @@ export function expectedScore(ratingSelf: number, ratingOpponent: number): numbe
 // tuvo pica-pica, para compensar que ahí no hay otro duelo individual que
 // también mueva su Elo.
 export function teamKFactor(gamesPlayedBefore: number, hasPicaPica: boolean): number {
-  const base = gamesPlayedBefore < 10 ? 32 : gamesPlayedBefore < 30 ? 24 : 16
+  const base = gamesPlayedBefore < CALIBRATION_GAMES ? 32 : gamesPlayedBefore < 30 ? 24 : 16
   return hasPicaPica ? base : base + 4
 }
 
@@ -37,7 +44,7 @@ export function teamKFactor(gamesPlayedBefore: number, hasPicaPica: boolean): nu
 // (no en rondas/duelos sueltos, para ser consistente con que el pica-pica
 // se calcula una vez por partido, no una vez por ronda).
 export function picaKFactor(crucesPlayedBefore: number): number {
-  return crucesPlayedBefore < 10 ? 16 : 12
+  return crucesPlayedBefore < CALIBRATION_GAMES ? 16 : 12
 }
 
 const PICA_MARGIN_FACTOR = 0.05

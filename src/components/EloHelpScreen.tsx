@@ -39,7 +39,7 @@ export function EloHelpScreen({ onBack }: { onBack: () => void }) {
         </Section>
 
         <Section title="Los primeros partidos pesan más">
-          Mientras estás "en calibración" (menos de 10 partidos jugados), tu Elo se mueve más fuerte en cada
+          Mientras estás "en calibración" (menos de 5 partidos jugados), tu Elo se mueve más fuerte en cada
           partido, para encontrar tu nivel rápido. Después se mueve más despacio.
         </Section>
 

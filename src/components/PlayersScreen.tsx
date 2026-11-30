@@ -13,17 +13,17 @@ function initials(name: string): string {
   return (parts[0][0] + parts[1][0]).toUpperCase()
 }
 
-type TierFilter = 'todos' | 'con' | 'sin'
+type TierFilter = 'todos' | 'con' | 'calibrando'
 
 const TIER_FILTER_LABEL: Record<TierFilter, string> = {
   todos: 'Todos',
-  con: 'Con tier',
-  sin: 'Sin tier',
+  con: 'Con nivel',
+  calibrando: 'En calibración',
 }
 
 function matchesTierFilter(p: User, filter: TierFilter): boolean {
-  if (filter === 'con') return p.tier != null
-  if (filter === 'sin') return p.tier == null
+  if (filter === 'con') return !p.calibrating
+  if (filter === 'calibrando') return !!p.calibrating
   return true
 }
 
@@ -96,7 +96,7 @@ export function PlayersScreen({ currentUser, onBack }: { currentUser: User; onBa
       )}
 
       <div className="flex rounded-full border p-1 gap-1" style={{ borderColor: 'var(--color-ember-600)' }}>
-        {(['todos', 'con', 'sin'] as const).map((f) => {
+        {(['todos', 'con', 'calibrando'] as const).map((f) => {
           const isActive = tierFilter === f
           const count = players?.filter((p) => matchesTierFilter(p, f)).length
           return (
@@ -133,9 +133,9 @@ export function PlayersScreen({ currentUser, onBack }: { currentUser: User; onBa
             {normalizedQuery
               ? 'Nadie coincide con esa búsqueda.'
               : tierFilter === 'con'
-                ? 'Todavía nadie tiene un tier asignado.'
-                : tierFilter === 'sin'
-                  ? 'Todos los jugadores ya tienen un tier asignado.'
+                ? 'Todavía nadie tiene un nivel asentado.'
+                : tierFilter === 'calibrando'
+                  ? 'Nadie está en calibración.'
                   : 'Todavía no hay nadie registrado.'}
           </p>
         )}
@@ -161,7 +161,11 @@ export function PlayersScreen({ currentUser, onBack }: { currentUser: User; onBa
                   {p.name}
                   {p.id === currentUser.id && <span className="ml-2 text-xs opacity-50">(vos)</span>}
                 </span>
-                {p.tier != null && <TierTag tier={p.tier} />}
+                {p.calibrating ? (
+                  <span className="text-xs opacity-60 shrink-0">En calibración</span>
+                ) : (
+                  p.tier != null && <TierTag tier={p.tier} />
+                )}
                 <ChevronRightIcon className="w-4 h-4 opacity-40 shrink-0" style={{ color: 'var(--color-paper-100)' }} />
               </button>
             ))}

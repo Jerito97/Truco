@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import type { Tier } from '../../api/_lib/tier'
+import type { EloTier } from '../../api/_lib/elo'
 
 interface Streaks {
   current: number
   best: number
-  tier: Tier | null
+  tier: EloTier
+  calibrating: boolean
 }
 
 export function useStreaks(userId: string, refreshKey: number) {

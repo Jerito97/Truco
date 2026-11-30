@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getPool } from './_lib/db.js'
-import { eloTierFromRating } from './_lib/elo.js'
+import { CALIBRATION_GAMES, eloTierFromRating } from './_lib/elo.js'
 import { ensureSchema } from './_lib/ensureSchema.js'
 import { computeStreaks } from './streaks.js'
 
@@ -94,7 +94,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // "En calibración" se basa en los partidos generales jugados (todos
       // los formatos cuentan igual acá), no en si tuvieron pica-pica: es el
       // mismo conteo que usa el motor de Elo para elegir el K del jugador.
-      calibrating: r.played < 10,
+      calibrating: r.played < CALIBRATION_GAMES,
     })),
   )
 }

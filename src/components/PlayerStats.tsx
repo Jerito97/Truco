@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import type { FinishedMatch } from '../types'
-import type { Tier } from '../../api/_lib/tier'
+import type { EloTier as Tier } from '../../api/_lib/elo'
 import { EloEvolutionChart } from './EloEvolutionChart'
 import { currentElo, peakElo, type EloEvolutionPoint } from '../lib/eloEvolution'
 import { ChevronRightIcon, FlameIcon } from './icons'
@@ -319,7 +319,7 @@ export function PlayerStatBlocks({
 }: {
   played: number
   won: number
-  streaks: { current: number; best: number; tier: Tier | null } | null
+  streaks: { current: number; best: number; tier: Tier; calibrating: boolean } | null
   picaPicaMatchRecord: { played: number; won: number; drawn: number; lost: number } | null
   picaPicaDuels: PicaPicaDuelEntry[] | null
   rivalStats: { best: { name: string; wins: number } | null; worst: { name: string; losses: number } | null } | null

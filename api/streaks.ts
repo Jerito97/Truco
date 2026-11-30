@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getPool } from './_lib/db.js'
 import { ensureSchema } from './_lib/ensureSchema.js'
 import { UUID_RE } from './_lib/validation.js'
-import { computeTier } from './_lib/tier.js'
+import { CALIBRATION_GAMES, eloTierFromRating } from './_lib/elo.js'
 import { buildGroqRequestBody, extractGroqReplyText, isValidChatMessages, type ChatMessage } from './_lib/kak.js'
 
 // El de arriba es el que se usa primero; si está saturado o rate-limiteado
@@ -136,6 +136,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   )
 
   const { current, best } = computeStreaks(result.rows, userId)
-  const tier = computeTier(result.rows, userId)
-  res.status(200).json({ current, best, tier })
+
+  const userResult = await pool.query<{ elo_rating: number }>('select elo_rating from users where id = $1', [userId])
+  const eloRating = userResult.rows[0]?.elo_rating ?? 1000
+  const tier = eloTierFromRating(eloRating)
+  // Mismo conteo que el resto de la app: TODOS los partidos generales
+  // jugados (ya los tenemos acá arriba, para la racha), sin importar el
+  // formato ni si tuvieron pica-pica.
+  const calibrating = result.rows.length < CALIBRATION_GAMES
+
+  res.status(200).json({ current, best, tier, calibrating })
 }
