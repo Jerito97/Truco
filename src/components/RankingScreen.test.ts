@@ -9,6 +9,7 @@ function entry(overrides: Partial<LeaderboardEntry> & { id: string }): Leaderboa
     streak: 0,
     elo_rating: 1000,
     eloTier: 3,
+    previousTier: null,
     calibrating: false,
     ...overrides,
   }

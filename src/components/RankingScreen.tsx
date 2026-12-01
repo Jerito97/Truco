@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { EloTier as Tier } from '../../api/_lib/elo'
+import type { Tier } from '../../api/_lib/tier'
 import type { User } from '../types'
 import { FlameIcon } from './icons'
 import { PlayerProfileScreen } from './PlayerProfileScreen'
@@ -14,11 +14,13 @@ export interface LeaderboardEntry {
   won: number
   streak: number
   elo_rating: number
-  // Mismos números 1-5 que el tier viejo (por % de victorias), pero
-  // calculados a partir del Elo: ver api/_lib/elo.ts.
-  eloTier: Tier
-  // Menos de 10 partidos generales jugados: todavía no asienta un nivel
-  // real, así que no tiene sentido mirarlo como una posición fija.
+  // Tier relativo a todo el grupo (ver api/_lib/tier.ts), ya calculado y
+  // guardado en el servidor; null si está "En calibración".
+  eloTier: Tier | null
+  previousTier: Tier | null
+  // Menos de CALIBRATION_GAMES partidos generales jugados: todavía no
+  // asienta un nivel real, así que no tiene sentido mirarlo como una
+  // posición fija.
   calibrating: boolean
 }
 
@@ -193,10 +195,10 @@ export function RankingScreen({ currentUser, onBack }: { currentUser: User; onBa
                   {isMe && ' (vos)'}
                 </span>
                 {sortMode === 'elo' ? (
-                  r.calibrating ? (
+                  r.eloTier == null ? (
                     <span className="text-xs opacity-60 shrink-0">En calibración</span>
                   ) : (
-                    <TierTag tier={r.eloTier} />
+                    <TierTag tier={r.eloTier} previousTier={r.previousTier} />
                   )
                 ) : (
                   <span className="font-num text-xs opacity-60 shrink-0">

@@ -1,5 +1,6 @@
 import type { Pool } from 'pg'
-import { recomputeEloHistory, type EloMatchInput, type EloRound } from './elo.js'
+import { recomputeEloHistory, type EloMatchInput, type EloMatchPlayerRow, type EloRound } from './elo.js'
+import { computeTiers, type TierPlayerInput } from './tier.js'
 
 interface MatchRow {
   id: string
@@ -8,6 +9,40 @@ interface MatchRow {
   winner: 'A' | 'B'
   pica_pica_rounds: EloRound[]
   played_at: string
+}
+
+// Cuántos partidos ganó cada jugador en el período recalculado (hace falta
+// para el tier: ver api/_lib/tier.ts).
+function countMatchesWon(matches: MatchRow[]): Map<string, number> {
+  const won = new Map<string, number>()
+  for (const m of matches) {
+    const winners = m.winner === 'A' ? m.team_a_player_ids : m.team_b_player_ids
+    for (const id of winners) won.set(id, (won.get(id) ?? 0) + 1)
+  }
+  return won
+}
+
+// Pico de Elo (el valor más alto que tocó en el período) y la fecha en que
+// llegó a su Elo ACTUAL: como rows viene en orden cronológico, la última
+// fila de cada jugador es, por construcción, la que dejó su rating final —
+// no hace falta comparar valores para encontrarla.
+function computePeakAndReachedAt(
+  rows: EloMatchPlayerRow[],
+  matchesById: Map<string, MatchRow>,
+): { peak: Map<string, number>; reachedAt: Map<string, string> } {
+  const peak = new Map<string, number>()
+  const lastRow = new Map<string, EloMatchPlayerRow>()
+  for (const row of rows) {
+    const currentPeak = peak.get(row.userId) ?? -Infinity
+    if (row.eloAfter > currentPeak) peak.set(row.userId, row.eloAfter)
+    lastRow.set(row.userId, row)
+  }
+  const reachedAt = new Map<string, string>()
+  for (const [userId, row] of lastRow) {
+    const match = matchesById.get(row.matchId)
+    if (match) reachedAt.set(userId, new Date(match.played_at).toISOString())
+  }
+  return { peak, reachedAt }
 }
 
 export interface EloRecomputeSummary {
@@ -54,7 +89,7 @@ export async function recomputeElo(pool: Pool, year?: number): Promise<EloRecomp
     picaPicaRounds: m.pica_pica_rounds,
   }))
 
-  const { ratings, rows } = recomputeEloHistory(inputs)
+  const { ratings, gamesPlayed, rows } = recomputeEloHistory(inputs)
 
   const client = await pool.connect()
   try {
@@ -67,6 +102,45 @@ export async function recomputeElo(pool: Pool, year?: number): Promise<EloRecomp
       await client.query('update users set elo_rating = 1000')
       for (const [userId, rating] of ratings) {
         await client.query('update users set elo_rating = $1 where id = $2', [rating, userId])
+      }
+
+      // --- Tier (ver api/_lib/tier.ts): relativo a TODO el grupo, así que
+      // hace falta recalcularlo con los datos de todos, no solo de quienes
+      // jugaron en este recálculo puntual.
+      const matchesById = new Map(matchesResult.rows.map((m) => [m.id, m]))
+      const wonByPlayer = countMatchesWon(matchesResult.rows)
+      const { peak, reachedAt } = computePeakAndReachedAt(rows, matchesById)
+
+      const allUsers = await client.query<{ id: string; tier: number | null }>('select id, tier from users')
+      const previousTierByUser = new Map(allUsers.rows.map((u) => [u.id, u.tier]))
+
+      const tierInputs: TierPlayerInput[] = allUsers.rows.map((u) => ({
+        userId: u.id,
+        elo: ratings.get(u.id) ?? 1000,
+        peakElo: peak.get(u.id) ?? 1000,
+        matchesWon: wonByPlayer.get(u.id) ?? 0,
+        matchesPlayed: gamesPlayed.get(u.id) ?? 0,
+        eloReachedAt: reachedAt.get(u.id) ?? '',
+      }))
+      const tierResults = computeTiers(tierInputs)
+
+      for (const input of tierInputs) {
+        const result = tierResults.find((r) => r.userId === input.userId)
+        await client.query(
+          `update users
+           set peak_elo = $1, matches_won = $2, matches_played = $3, elo_reached_at = $4,
+               previous_tier = $5, tier = $6
+           where id = $7`,
+          [
+            input.peakElo,
+            input.matchesWon,
+            input.matchesPlayed,
+            input.eloReachedAt || null,
+            previousTierByUser.get(input.userId) ?? null,
+            result?.tier ?? null,
+            input.userId,
+          ],
+        )
       }
     }
 

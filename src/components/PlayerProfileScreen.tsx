@@ -47,16 +47,10 @@ function HeadToHeadCard({ currentUser, player }: { currentUser: User; player: Us
   }
 
   const record = headToHeadRecord(matches, currentUser.id)
-  // Dos niveles distintos del mismo pica-pica: a nivel PARTIDO (si jugaron
-  // pica-pica más de una vez en el mismo partido, el neto de esos duelos
-  // decide un solo resultado — lo esperable, "jugamos pica-pica en 3
-  // partidos") y a nivel DUELO (cada ronda cuenta aparte, siempre un número
-  // más alto). Se muestra primero el de partido, por ser el dato principal,
-  // y el de duelo como detalle debajo.
+  // El récord de pica-pica se muestra a nivel PARTIDO (si jugaron pica-pica
+  // más de una vez en el mismo partido, el neto de esos duelos decide un
+  // solo resultado — "jugamos pica-pica en 3 partidos"), no duelo por duelo.
   const picaPicaMatchRecord = picaPicaDuels ? computePicaPicaMatchRecordFromDuels(picaPicaDuels) : null
-  const picaPicaWon = picaPicaDuels?.filter((d) => d.myScore > d.rivalScore).length ?? 0
-  const picaPicaDrawn = picaPicaDuels?.filter((d) => d.myScore === d.rivalScore).length ?? 0
-  const picaPicaLost = picaPicaDuels?.filter((d) => d.myScore < d.rivalScore).length ?? 0
   const picaPicaDiff = picaPicaDuels ? computePicaPicaPointDiff(picaPicaDuels) : 0
 
   return (
@@ -80,10 +74,6 @@ function HeadToHeadCard({ currentUser, player }: { currentUser: User; player: Us
           <p className="text-xs opacity-70">
             {picaPicaMatchRecord.played} partido{picaPicaMatchRecord.played === 1 ? '' : 's'}: {picaPicaMatchRecord.won}G -{' '}
             {picaPicaMatchRecord.drawn}E - {picaPicaMatchRecord.lost}P
-          </p>
-          <p className="text-xs opacity-50">
-            {picaPicaDuels.length} duelo{picaPicaDuels.length === 1 ? '' : 's'}: {picaPicaWon}G - {picaPicaDrawn}E -{' '}
-            {picaPicaLost}P
           </p>
           <p
             className="font-num text-xs opacity-60"
@@ -114,7 +104,6 @@ export function PlayerProfileScreen({
     () => (matches ? computePicaPicaMatchRecord(matches, player.id) : null),
     [matches, player.id],
   )
-  const picaPicaDuels = useMemo(() => (matches ? listPicaPicaDuels(matches, player.id) : null), [matches, player.id])
   const eloEvolution = useMemo(() => (matches ? buildEloEvolution(matches, player.id) : null), [matches, player.id])
   const played = matches?.length ?? 0
   const won =
@@ -142,10 +131,10 @@ export function PlayerProfileScreen({
             {player.name}
           </h3>
           {streaks &&
-            (streaks.calibrating ? (
+            (streaks.tier == null ? (
               <span className="text-xs opacity-60 shrink-0">En calibración</span>
             ) : (
-              <TierTag tier={streaks.tier} />
+              <TierTag tier={streaks.tier} previousTier={streaks.previousTier} />
             ))}
         </div>
 
@@ -161,7 +150,6 @@ export function PlayerProfileScreen({
             won={won}
             streaks={streaks}
             picaPicaMatchRecord={picaPicaMatchRecord}
-            picaPicaDuels={picaPicaDuels}
             rivalStats={rivalStats}
             eloEvolution={eloEvolution}
             pronoun="other"

@@ -4,7 +4,6 @@ import {
   computePicaPicaMatchRecord,
   computePicaPicaPointDiff,
   computePicaPicaRivalMatchStats,
-  computePicaPicaRivalStats,
   listPicaPicaDuels,
   StatBlock,
   type PicaPicaRivalStat,
@@ -116,21 +115,14 @@ export function PicaPicaStatsScreen({
   useScrollToTop()
   const [selected, setSelected] = useState<User | null>(null)
   const [sortMode, setSortMode] = useState<PicaPicaSortMode>('jugados')
-  // "Por partido" (si jugaste pica-pica varias veces en un mismo partido
-  // contra la misma persona, cuenta como un solo resultado neto) vs. "por
-  // duelo" (cada ronda cuenta aparte): arranca en partido porque es el
-  // número más esperable ("jugamos pica-pica en 3 partidos"), con el detalle
-  // por duelo como vista alternativa.
-  const [granularity, setGranularity] = useState<'partido' | 'duelo'>('partido')
 
   const duels = matches ? listPicaPicaDuels(matches, user.id) : null
   const totals = matches ? computePicaPicaMatchRecord(matches, user.id) : null
   const pointDiff = duels ? computePicaPicaPointDiff(duels) : null
-  const rivalStats = duels
-    ? granularity === 'partido'
-      ? computePicaPicaRivalMatchStats(duels)
-      : computePicaPicaRivalStats(duels)
-    : null
+  // A nivel PARTIDO (no por duelo suelto): si jugaste pica-pica varias veces
+  // en un mismo partido contra la misma persona, cuenta como un solo
+  // resultado neto.
+  const rivalStats = duels ? computePicaPicaRivalMatchStats(duels) : null
 
   if (selected) {
     return <PlayerProfileScreen player={selected} currentUser={user} onBack={() => setSelected(null)} />
@@ -160,23 +152,6 @@ export function PicaPicaStatsScreen({
               label="Diferencial de puntos total"
               valueColor={(pointDiff ?? 0) > 0 ? 'var(--color-ember-500)' : (pointDiff ?? 0) < 0 ? LOST_COLOR : undefined}
             />
-          </div>
-
-          <div className="flex rounded-full border p-1 gap-1" style={{ borderColor: 'var(--color-ember-600)' }}>
-            {(['partido', 'duelo'] as const).map((g) => (
-              <button
-                key={g}
-                type="button"
-                onClick={() => setGranularity(g)}
-                className="flex-1 py-1.5 rounded-full text-xs font-bold text-center"
-                style={{
-                  backgroundColor: granularity === g ? 'var(--color-ember-500)' : 'transparent',
-                  color: granularity === g ? 'var(--color-wood-950)' : 'var(--color-paper-100)',
-                }}
-              >
-                {g === 'partido' ? 'Por partido' : 'Por duelo'}
-              </button>
-            ))}
           </div>
 
           <div className="grid grid-cols-3 gap-2">

@@ -164,7 +164,7 @@ export function PlayersScreen({ currentUser, onBack }: { currentUser: User; onBa
                 {p.calibrating ? (
                   <span className="text-xs opacity-60 shrink-0">En calibración</span>
                 ) : (
-                  p.tier != null && <TierTag tier={p.tier} />
+                  p.tier != null && <TierTag tier={p.tier} previousTier={p.previousTier} />
                 )}
                 <ChevronRightIcon className="w-4 h-4 opacity-40 shrink-0" style={{ color: 'var(--color-paper-100)' }} />
               </button>
