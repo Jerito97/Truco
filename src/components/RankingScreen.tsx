@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { EloTier as Tier } from '../../api/_lib/elo'
 import type { User } from '../types'
 import { FlameIcon } from './icons'
+import { PlayerProfileScreen } from './PlayerProfileScreen'
 import { TierTag } from './PlayerStats'
 import { useScrollToTop } from '../state/useScrollToTop'
 import { ScreenHeader } from './ScreenHeader'
@@ -63,6 +64,7 @@ export function RankingScreen({ currentUser, onBack }: { currentUser: User; onBa
   const [sortMode, setSortMode] = useState<SortMode>('elo')
   const [rows, setRows] = useState<LeaderboardEntry[] | null>(null)
   const [error, setError] = useState(false)
+  const [selected, setSelected] = useState<User | null>(null)
 
   useEffect(() => {
     setRows(null)
@@ -81,6 +83,10 @@ export function RankingScreen({ currentUser, onBack }: { currentUser: User; onBa
 
   const goToMyRow = () => {
     document.getElementById(`rank-row-${currentUser.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
+
+  if (selected) {
+    return <PlayerProfileScreen player={selected} currentUser={currentUser} onBack={() => setSelected(null)} />
   }
 
   return (
@@ -171,7 +177,13 @@ export function RankingScreen({ currentUser, onBack }: { currentUser: User; onBa
                         : '0'
                       : `${pct}%`
             return (
-              <div key={r.id} id={`rank-row-${r.id}`} className="flex items-center gap-3 py-3">
+              <button
+                key={r.id}
+                type="button"
+                id={`rank-row-${r.id}`}
+                onClick={() => setSelected({ id: r.id, name: r.name })}
+                className="w-full flex items-center gap-3 py-3 text-left"
+              >
                 <span className="text-sm w-6 text-center shrink-0 opacity-70">{MEDALS[i] ?? i + 1}</span>
                 <span
                   className="flex-1 truncate font-bold"
@@ -197,7 +209,7 @@ export function RankingScreen({ currentUser, onBack }: { currentUser: User; onBa
                 >
                   {highlight}
                 </span>
-              </div>
+              </button>
             )
           })}
           </div>

@@ -162,6 +162,9 @@ export function computePicaPicaPointDiff(duels: PicaPicaDuelEntry[]): number {
 }
 
 export interface PicaPicaRivalStat {
+  // Puede faltar en duelos muy viejos sin id guardado: ahí no se puede
+  // enlazar a su perfil, pero sí mostrar sus estadísticas igual.
+  rivalId?: string
   name: string
   played: number
   won: number
@@ -182,7 +185,7 @@ export function computePicaPicaRivalStats(duels: PicaPicaDuelEntry[]): PicaPicaR
     // El primero en aparecer es el más reciente (los partidos llegan del más
     // nuevo al más viejo), así que si hubo un renombre el nombre que queda
     // es el actual.
-    const entry = map.get(key) ?? { name: d.rivalName, played: 0, won: 0, drawn: 0, lost: 0, pointDiff: 0 }
+    const entry = map.get(key) ?? { rivalId: d.rivalId, name: d.rivalName, played: 0, won: 0, drawn: 0, lost: 0, pointDiff: 0 }
     entry.played += 1
     entry.pointDiff += d.myScore - d.rivalScore
     if (d.myScore > d.rivalScore) entry.won += 1
@@ -210,7 +213,15 @@ export function computePicaPicaRivalMatchStats(duels: PicaPicaDuelEntry[]): Pica
   return Array.from(byRival.values()).map((rivalDuels) => {
     const { played, won, drawn, lost } = computePicaPicaMatchRecordFromDuels(rivalDuels)
     // El primero en aparecer es el más reciente (ver computePicaPicaRivalStats).
-    return { name: rivalDuels[0].rivalName, played, won, drawn, lost, pointDiff: computePicaPicaPointDiff(rivalDuels) }
+    return {
+      rivalId: rivalDuels[0].rivalId,
+      name: rivalDuels[0].rivalName,
+      played,
+      won,
+      drawn,
+      lost,
+      pointDiff: computePicaPicaPointDiff(rivalDuels),
+    }
   })
 }
 
