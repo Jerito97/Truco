@@ -60,6 +60,7 @@ export function MatchSummary({
         picaPicaPlayed={match.picaPicaRounds > 0}
         picaPicaTotalA={match.picaPicaTotalA}
         picaPicaTotalB={match.picaPicaTotalB}
+        picaPicaRounds={match.picaPicaRoundsHistory}
         durationSeconds={durationSeconds}
         scoreEvents={match.scoreEvents}
       />

@@ -121,11 +121,6 @@ function winnerOf(match: ShareableMatch): { aWins: boolean; winnerName: string }
 // footer) a partir de ahí.
 function drawPicaPicaBlock(ctx: CanvasRenderingContext2D, match: ShareableMatch, startY: number): number {
   if (match.picaPicaDuels.length === 0) return startY
-  const totalA = match.picaPicaDuels.reduce((sum, d) => sum + d.scoreA, 0)
-  const totalB = match.picaPicaDuels.reduce((sum, d) => sum + d.scoreB, 0)
-  const diff = totalA - totalB
-  const diffText = diff > 0 ? `+${diff}` : String(diff)
-
   let y = startY
 
   ctx.textAlign = 'center'
@@ -136,12 +131,15 @@ function drawPicaPicaBlock(ctx: CanvasRenderingContext2D, match: ShareableMatch,
   ctx.globalAlpha = 1
   y += 56
 
-  ctx.fillStyle = PAPER_100
-  ctx.globalAlpha = 0.75
   ctx.font = '34px -apple-system, sans-serif'
-  ctx.fillText(`${totalA} a ${totalB} · diferencial ${diffText}`, WIDTH / 2, y)
+  ctx.globalAlpha = 0.75
+  for (const d of match.picaPicaDuels) {
+    const line = `${d.aName} ${d.scoreA} - ${d.scoreB} ${d.bName}`
+    fitFont(ctx, line, WIDTH - 140, 34, 22, (px) => `${px}px -apple-system, sans-serif`)
+    ctx.fillText(line, WIDTH / 2, y)
+    y += 52
+  }
   ctx.globalAlpha = 1
-  y += 52
   return y
 }
 
