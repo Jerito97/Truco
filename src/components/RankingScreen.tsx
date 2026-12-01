@@ -149,7 +149,9 @@ export function RankingScreen({ currentUser, onBack }: { currentUser: User; onBa
               Tu posición: #{myIndex + 1}
             </span>
             <span className="font-num text-sm font-bold" style={{ color: 'var(--color-ember-500)' }}>
-              {sortedRows[myIndex].elo_rating}
+              {sortMode === 'elo'
+                ? sortedRows[myIndex].elo_rating
+                : `${Math.round((sortedRows[myIndex].won / sortedRows[myIndex].played) * 100)}%`}
             </span>
           </button>
         )}
@@ -157,7 +159,25 @@ export function RankingScreen({ currentUser, onBack }: { currentUser: User; onBa
         {!error && sortedRows !== null && sortedRows.length > 0 && (
           <div className="divide-y" style={{ borderColor: 'rgba(203, 170, 106, 0.15)' }}>
             {sortedRows.map((r, i) => {
+            const pct = Math.round((r.won / r.played) * 100)
             const isMe = r.id === currentUser.id
+            const highlight =
+              sortMode === 'elo'
+                ? String(r.elo_rating)
+                : sortMode === 'wins'
+                  ? String(r.won)
+                  : sortMode === 'active'
+                    ? String(r.played)
+                    : sortMode === 'streak'
+                      ? r.streak > 0
+                        ? (
+                            <span className="inline-flex items-center gap-1 justify-end">
+                              {r.streak}
+                              <FlameIcon className="w-4 h-4" />
+                            </span>
+                          )
+                        : '0'
+                      : `${pct}%`
             return (
               <button
                 key={r.id}
@@ -180,11 +200,6 @@ export function RankingScreen({ currentUser, onBack }: { currentUser: User; onBa
                   ) : (
                     <TierTag tier={r.eloTier} previousTier={r.previousTier} />
                   )
-                ) : sortMode === 'streak' ? (
-                  <span className="font-num text-xs opacity-60 shrink-0 inline-flex items-center gap-1">
-                    {r.streak}
-                    {r.streak > 0 && <FlameIcon className="w-3.5 h-3.5" />}
-                  </span>
                 ) : (
                   <span className="font-num text-xs opacity-60 shrink-0">
                     {r.won}V - {r.played - r.won}D
@@ -194,7 +209,7 @@ export function RankingScreen({ currentUser, onBack }: { currentUser: User; onBa
                   className="font-num text-sm font-bold w-14 text-right shrink-0"
                   style={{ color: 'var(--color-ember-500)' }}
                 >
-                  {r.elo_rating}
+                  {highlight}
                 </span>
               </button>
             )
