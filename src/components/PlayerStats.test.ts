@@ -168,8 +168,8 @@ describe('computePicaPicaRivalStats', () => {
       duel({ rivalName: 'Patroclo', myScore: 3, rivalScore: 3 }),
     ]
     const stats = computePicaPicaRivalStats(duels)
-    expect(stats).toContainEqual({ name: 'Mulo', played: 2, won: 1, drawn: 0, lost: 1, pointDiff: 0 })
-    expect(stats).toContainEqual({ name: 'Patroclo', played: 1, won: 0, drawn: 1, lost: 0, pointDiff: 0 })
+    expect(stats).toContainEqual({ rivalId: undefined, name: 'Mulo', played: 2, won: 1, drawn: 0, lost: 1, pointDiff: 0 })
+    expect(stats).toContainEqual({ rivalId: undefined, name: 'Patroclo', played: 1, won: 0, drawn: 1, lost: 0, pointDiff: 0 })
   })
 
   it('agrupa por rivalId, no por nombre (sobrevive a un renombre)', () => {
@@ -179,7 +179,7 @@ describe('computePicaPicaRivalStats', () => {
     ]
     const stats = computePicaPicaRivalStats(duels)
     // El primero en la lista es el más reciente, así que su nombre es el que queda.
-    expect(stats).toEqual([{ name: 'Nombre Nuevo', played: 2, won: 1, drawn: 0, lost: 1, pointDiff: 0 }])
+    expect(stats).toEqual([{ rivalId: 'r1', name: 'Nombre Nuevo', played: 2, won: 1, drawn: 0, lost: 1, pointDiff: 0 }])
   })
 })
 
@@ -197,7 +197,7 @@ describe('computePicaPicaRivalMatchStats', () => {
     // m1: neto 3 a 1 a favor (gana ESE partido); m2: empate → 2 partidos, no 3 duelos
     // diferencial: (3-0) + (0-1) + (2-2) = 3 - 1 + 0 = 2
     expect(computePicaPicaRivalMatchStats(duels)).toEqual([
-      { name: 'Patroclo', played: 2, won: 1, drawn: 1, lost: 0, pointDiff: 2 },
+      { rivalId: 'r1', name: 'Patroclo', played: 2, won: 1, drawn: 1, lost: 0, pointDiff: 2 },
     ])
   })
 
@@ -215,7 +215,7 @@ describe('computePicaPicaRivalMatchStats', () => {
       duel({ matchId: 'm2', rivalId: 'r1', rivalName: 'Nombre Viejo', myScore: 1, rivalScore: 4 }),
     ]
     const stats = computePicaPicaRivalMatchStats(duels)
-    expect(stats).toEqual([{ name: 'Nombre Nuevo', played: 2, won: 1, drawn: 0, lost: 1, pointDiff: 0 }])
+    expect(stats).toEqual([{ rivalId: 'r1', name: 'Nombre Nuevo', played: 2, won: 1, drawn: 0, lost: 1, pointDiff: 0 }])
   })
 })
 

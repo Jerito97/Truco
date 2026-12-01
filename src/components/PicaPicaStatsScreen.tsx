@@ -9,6 +9,8 @@ import {
   StatBlock,
   type PicaPicaRivalStat,
 } from './PlayerStats'
+import { PlayerProfileScreen } from './PlayerProfileScreen'
+import { ChevronRightIcon } from './icons'
 import { useScrollToTop } from '../state/useScrollToTop'
 import { ScreenHeader } from './ScreenHeader'
 
@@ -44,7 +46,15 @@ function signed(n: number): string {
   return n > 0 ? `+${n}` : String(n)
 }
 
-function PicaPicaRivalList({ stats, mode }: { stats: PicaPicaRivalStat[]; mode: PicaPicaSortMode }) {
+function PicaPicaRivalList({
+  stats,
+  mode,
+  onSelectRival,
+}: {
+  stats: PicaPicaRivalStat[]
+  mode: PicaPicaSortMode
+  onSelectRival: (rivalId: string, name: string) => void
+}) {
   if (stats.length === 0) {
     return <p className="text-sm opacity-60 py-4 text-center">Todavía no jugaste pica-pica contra nadie registrado.</p>
   }
@@ -56,8 +66,17 @@ function PicaPicaRivalList({ stats, mode }: { stats: PicaPicaRivalStat[]; mode: 
       {sorted.map((r) => {
         const pct = Math.round((r.won / r.played) * 100)
         const highlight = mode === 'victorias' ? String(r.won) : mode === 'jugados' ? String(r.played) : `${pct}%`
+        // Un duelo muy viejo sin id guardado no se puede enlazar a un
+        // perfil: la fila se ve igual pero no reacciona al toque.
+        const canOpenProfile = r.rivalId !== undefined
         return (
-          <div key={r.name} className="flex items-center justify-between py-3 gap-2">
+          <button
+            key={r.name}
+            type="button"
+            disabled={!canOpenProfile}
+            onClick={() => canOpenProfile && onSelectRival(r.rivalId!, r.name)}
+            className="w-full flex items-center justify-between py-3 gap-2 text-left"
+          >
             <span className="truncate" style={{ color: 'var(--color-paper-100)' }}>
               {r.name}
             </span>
@@ -74,8 +93,11 @@ function PicaPicaRivalList({ stats, mode }: { stats: PicaPicaRivalStat[]; mode: 
               <span className="font-num text-sm font-bold w-12 text-right" style={{ color: 'var(--color-ember-500)' }}>
                 {highlight}
               </span>
+              {canOpenProfile && (
+                <ChevronRightIcon className="w-4 h-4 opacity-40 shrink-0" style={{ color: 'var(--color-paper-100)' }} />
+              )}
             </div>
-          </div>
+          </button>
         )
       })}
     </div>
@@ -92,6 +114,7 @@ export function PicaPicaStatsScreen({
   onBack: () => void
 }) {
   useScrollToTop()
+  const [selected, setSelected] = useState<User | null>(null)
   const [sortMode, setSortMode] = useState<PicaPicaSortMode>('jugados')
   // "Por partido" (si jugaste pica-pica varias veces en un mismo partido
   // contra la misma persona, cuenta como un solo resultado neto) vs. "por
@@ -108,6 +131,10 @@ export function PicaPicaStatsScreen({
       ? computePicaPicaRivalMatchStats(duels)
       : computePicaPicaRivalStats(duels)
     : null
+
+  if (selected) {
+    return <PlayerProfileScreen player={selected} currentUser={user} onBack={() => setSelected(null)} />
+  }
 
   return (
     <div className="screen-fill flex flex-col gap-5">
@@ -177,7 +204,11 @@ export function PicaPicaStatsScreen({
                 espacio que sobra, sin cortar la lista de arriba cuando hay
                 muchos rivales y ya no entra en una pantalla. */}
             <div className="flex-1 flex flex-col min-h-0" style={{ justifyContent: 'safe center' }}>
-              <PicaPicaRivalList stats={rivalStats ?? []} mode={sortMode} />
+              <PicaPicaRivalList
+                stats={rivalStats ?? []}
+                mode={sortMode}
+                onSelectRival={(rivalId, name) => setSelected({ id: rivalId, name })}
+              />
             </div>
           </div>
         </>

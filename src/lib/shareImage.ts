@@ -113,12 +113,19 @@ function winnerOf(match: ShareableMatch): { aWins: boolean; winnerName: string }
   return { aWins, winnerName: aWins ? match.teamAName : match.teamBName }
 }
 
-// El pie con el récord de cada pareja de pica-pica, compartido entre las dos
+// El pie con el resultado total del pica-pica, compartido entre las dos
 // variantes: se omite entero si el partido no tuvo pica-pica (1v1/2v2 nunca
-// lo tienen). Devuelve el y donde quedó el cursor, para poder seguir
-// dibujando después (el footer) a partir de ahí.
+// lo tienen). Solo el total y el diferencial de puntos (sin el desglose
+// pareja por pareja) para que ocupe un renglón, no un bloque grande. Devuelve
+// el y donde quedó el cursor, para poder seguir dibujando después (el
+// footer) a partir de ahí.
 function drawPicaPicaBlock(ctx: CanvasRenderingContext2D, match: ShareableMatch, startY: number): number {
   if (match.picaPicaDuels.length === 0) return startY
+  const totalA = match.picaPicaDuels.reduce((sum, d) => sum + d.scoreA, 0)
+  const totalB = match.picaPicaDuels.reduce((sum, d) => sum + d.scoreB, 0)
+  const diff = totalA - totalB
+  const diffText = diff > 0 ? `+${diff}` : String(diff)
+
   let y = startY
 
   ctx.textAlign = 'center'
@@ -129,15 +136,12 @@ function drawPicaPicaBlock(ctx: CanvasRenderingContext2D, match: ShareableMatch,
   ctx.globalAlpha = 1
   y += 56
 
-  ctx.font = '34px -apple-system, sans-serif'
+  ctx.fillStyle = PAPER_100
   ctx.globalAlpha = 0.75
-  for (const d of match.picaPicaDuels) {
-    const line = `${d.aName} ${d.scoreA} - ${d.scoreB} ${d.bName}`
-    fitFont(ctx, line, WIDTH - 140, 34, 22, (px) => `${px}px -apple-system, sans-serif`)
-    ctx.fillText(line, WIDTH / 2, y)
-    y += 52
-  }
+  ctx.font = '34px -apple-system, sans-serif'
+  ctx.fillText(`${totalA} a ${totalB} · diferencial ${diffText}`, WIDTH / 2, y)
   ctx.globalAlpha = 1
+  y += 52
   return y
 }
 

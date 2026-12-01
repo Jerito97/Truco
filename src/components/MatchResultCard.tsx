@@ -1,8 +1,13 @@
-import type { PicaPicaRoundResult, ScoreEvent } from '../types'
+import type { ScoreEvent } from '../types'
 import { ClockIcon, TrophyIcon } from './icons'
-import { aggregatePicaPicaRounds } from '../lib/picaPica'
 import { formatDuration } from '../lib/formatDuration'
 import { MatchProgressionChart } from './MatchProgressionChart'
+
+const LOST_COLOR = '#d9695f'
+
+function signed(n: number): string {
+  return n > 0 ? `+${n}` : String(n)
+}
 
 // La tarjeta de resultado de un partido terminado: la usan tanto el resumen
 // al cerrar un partido en vivo (MatchSummary) como el detalle de un partido
@@ -19,7 +24,6 @@ export function MatchResultCard({
   picaPicaPlayed,
   picaPicaTotalA,
   picaPicaTotalB,
-  picaPicaRounds,
   durationSeconds,
   scoreEvents,
 }: {
@@ -32,12 +36,11 @@ export function MatchResultCard({
   picaPicaPlayed: boolean
   picaPicaTotalA: number
   picaPicaTotalB: number
-  picaPicaRounds: PicaPicaRoundResult[]
   durationSeconds: number | null
   scoreEvents: ScoreEvent[]
 }) {
   const winnerName = aWins ? teamAName : teamBName
-  const picaPicaTotals = aggregatePicaPicaRounds(picaPicaRounds)
+  const picaPicaDiff = picaPicaTotalA - picaPicaTotalB
   const hasStatsRow = picaPicaPlayed || durationSeconds != null
 
   return (
@@ -97,6 +100,12 @@ export function MatchResultCard({
                 <div className="font-num text-sm font-bold mt-0.5" style={{ color: 'var(--color-ember-500)' }}>
                   {picaPicaTotalA} a {picaPicaTotalB}
                 </div>
+                <div
+                  className="font-num text-[11px] mt-0.5"
+                  style={{ color: picaPicaDiff > 0 ? 'var(--color-ember-500)' : picaPicaDiff < 0 ? LOST_COLOR : undefined, opacity: 0.7 }}
+                >
+                  Diferencial {signed(picaPicaDiff)}
+                </div>
               </div>
             )}
             {picaPicaPlayed && durationSeconds != null && (
@@ -123,43 +132,6 @@ export function MatchResultCard({
         scoreEvents={scoreEvents}
         durationSeconds={durationSeconds}
       />
-
-      {picaPicaTotals.length > 0 && (
-        <div className="rounded-2xl p-4 border" style={{ borderColor: 'rgba(203, 170, 106, 0.25)' }}>
-          <h3 className="font-poster text-lg mb-3 text-center" style={{ color: 'var(--color-ember-500)' }}>
-            Mano a mano
-          </h3>
-          <div className="space-y-2">
-            {picaPicaTotals.map((d, j) => {
-              const aWon = d.scoreA > d.scoreB
-              const bWon = d.scoreB > d.scoreA
-              return (
-                <div
-                  key={j}
-                  className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm rounded-xl px-3 py-2"
-                  style={{ backgroundColor: 'rgba(0, 0, 0, 0.15)' }}
-                >
-                  <span
-                    className="truncate text-right"
-                    style={{ color: aWon ? 'var(--color-ember-500)' : 'var(--color-paper-100)', fontWeight: aWon ? 700 : 400 }}
-                  >
-                    {d.aName}
-                  </span>
-                  <span className="font-num shrink-0 opacity-70 px-1">
-                    {d.scoreA} - {d.scoreB}
-                  </span>
-                  <span
-                    className="truncate text-left"
-                    style={{ color: bWon ? 'var(--color-ember-500)' : 'var(--color-paper-100)', fontWeight: bWon ? 700 : 400 }}
-                  >
-                    {d.bName}
-                  </span>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      )}
     </>
   )
 }
