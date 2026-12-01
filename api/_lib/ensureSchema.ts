@@ -23,6 +23,12 @@ async function createSchema(): Promise<void> {
   await pool.query('create unique index if not exists users_name_lower_idx on users (name_lower)')
   await pool.query('alter table users add column if not exists is_admin boolean not null default false')
   await pool.query('alter table users add column if not exists elo_rating int not null default 1000')
+  // El Elo se guarda sin redondear (double precision) para que el error de
+  // redondeo no se vaya acumulando partido a partido; el redondeo pasa a ser
+  // cosa de cada endpoint, justo antes de mandarlo al frontend (ver
+  // roundElo en api/_lib/elo.ts). "int" ya no alcanza desde que el motor
+  // empezó a guardar deltas con decimales.
+  await pool.query('alter table users alter column elo_rating type double precision')
 
   await pool.query(`
     create table if not exists matches (
@@ -120,6 +126,12 @@ async function createSchema(): Promise<void> {
       primary key (match_id, user_id)
     )
   `)
+  // Mismo motivo que users.elo_rating de arriba: estas 4 columnas pasaron a
+  // guardar deltas con decimales (sin redondear) en vez de enteros.
+  await pool.query('alter table match_elo alter column elo_before type double precision')
+  await pool.query('alter table match_elo alter column elo_team_delta type double precision')
+  await pool.query('alter table match_elo alter column elo_pica_delta type double precision')
+  await pool.query('alter table match_elo alter column elo_after type double precision')
 
   // La app nunca usa la API REST de Supabase (solo se conecta por Postgres
   // directo con DATABASE_URL), pero activamos RLS igual para que las tablas

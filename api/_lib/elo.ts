@@ -5,12 +5,41 @@
 
 export const INITIAL_ELO = 1000
 
-// Un solo número para "todavía se está calibrando" en todo el sistema:
-// el K más alto del partido en equipo, el K más alto del pica-pica, y la
-// etiqueta "En calibración" que se ve en Ranking/Jugadores/Perfil usan
-// exactamente este umbral, para no tener dos nociones de "recién empieza"
-// que puedan desalinearse entre sí.
+// Un solo número para "todavía se está calibrando" en todo el sistema: el
+// multiplicador ×1,5 de jugador nuevo, y la etiqueta "En calibración" que se
+// ve en Ranking/Jugadores/Perfil, usan exactamente este umbral (partidos
+// jugados en TOTAL, no un contador aparte para el pica-pica), para no tener
+// dos nociones de "recién empieza" que puedan desalinearse entre sí.
 export const CALIBRATION_GAMES = 5
+
+// K del partido en equipo, por formato (cantidad de jugadores por lado): el
+// doc original de la especificación solo contemplaba 2v2/3v3; el 1v1 (que la
+// app sí soporta) se sumó después con K=40.
+const TEAM_K_BY_SIZE: Record<number, number> = { 1: 40, 2: 32, 3: 24 }
+
+export function teamKFor(teamSize: number): number {
+  return TEAM_K_BY_SIZE[teamSize] ?? TEAM_K_BY_SIZE[3]
+}
+
+// K del pica-pica: un solo número fijo (no hay escalones por experiencia acá,
+// a diferencia de versiones anteriores de este motor).
+export const PICA_K = 8
+
+const NEW_PLAYER_MULTIPLIER = 1.5
+
+// ×1,5 durante los primeros CALIBRATION_GAMES partidos de ese jugador (en
+// total, cuenten o no pica-pica), ×1 de ahí en adelante. Se aplica a cada
+// jugador por separado, tanto en el delta de equipo como en el de pica-pica.
+export function individualMultiplier(gamesPlayedBefore: number): number {
+  return gamesPlayedBefore < CALIBRATION_GAMES ? NEW_PLAYER_MULTIPLIER : 1
+}
+
+// El Elo se guarda como float (sin redondear) para que el error de redondeo
+// no se vaya acumulando partido a partido; esto solo redondea para mostrar,
+// en el borde de la API (nunca dentro del cálculo).
+export function roundElo(value: number): number {
+  return Math.round(value)
+}
 
 export type EloTier = 1 | 2 | 3 | 4 | 5
 
@@ -29,35 +58,6 @@ export function eloTierFromRating(rating: number): EloTier {
 // "self" contra "opponent" según la diferencia de rating entre los dos.
 export function expectedScore(ratingSelf: number, ratingOpponent: number): number {
   return 1 / (1 + 10 ** ((ratingOpponent - ratingSelf) / 400))
-}
-
-// Factor K del partido general: más alto mientras el jugador todavía está
-// calibrando (pocos partidos jugados), y un empujón extra si ese partido no
-// tuvo pica-pica, para compensar que ahí no hay otro duelo individual que
-// también mueva su Elo.
-export function teamKFactor(gamesPlayedBefore: number, hasPicaPica: boolean): number {
-  const base = gamesPlayedBefore < CALIBRATION_GAMES ? 32 : gamesPlayedBefore < 30 ? 24 : 16
-  return hasPicaPica ? base : base + 4
-}
-
-// Factor K del pica-pica: un solo umbral, en partidos con pica-pica jugados
-// (no en rondas/duelos sueltos, para ser consistente con que el pica-pica
-// se calcula una vez por partido, no una vez por ronda).
-export function picaKFactor(crucesPlayedBefore: number): number {
-  return crucesPlayedBefore < CALIBRATION_GAMES ? 16 : 12
-}
-
-const PICA_MARGIN_FACTOR = 0.05
-const PICA_MARGIN_MULTIPLIER_MAX = 2
-
-// v2: un pica-pica ganado (o perdido) por mucha diferencia de puntos mueve
-// más el Elo que uno apretado, no solo el resultado (ganó/perdió/empató). Un
-// margen de 0 (empate) da 1 — ningún cambio respecto al cálculo anterior —,
-// y cada punto de diferencia suma un 5% más, hasta un tope de 2x (a partir de
-// 20 puntos de diferencia) para que un resultado extremo puntual no dispare
-// el Elo de nadie de forma desproporcionada.
-export function picaMarginMultiplier(margin: number): number {
-  return Math.min(PICA_MARGIN_MULTIPLIER_MAX, 1 + PICA_MARGIN_FACTOR * Math.abs(margin))
 }
 
 // Mismo shape que PicaPicaDuelResult/PicaPicaRoundResult de src/types.ts,
@@ -96,7 +96,6 @@ export interface EloMatchPlayerRow {
 export interface EloRecomputeResult {
   ratings: Map<string, number>
   gamesPlayed: Map<string, number>
-  picaCruces: Map<string, number>
   rows: EloMatchPlayerRow[]
 }
 
@@ -121,81 +120,158 @@ export function aggregateMatchPicaPica(rounds: EloRound[]): EloDuel[] {
   return totals
 }
 
-// Recorre TODO el historial en orden cronológico (el llamador es quien
-// garantiza ese orden) y recalcula el Elo de cero: no hay forma de
-// actualizar de forma incremental sin arriesgarse a que un partido que
-// llega desordenado (la cola de sincronización offline puede subir un
-// partido viejo después de uno más nuevo) deje todo lo posterior mal
-// calculado en silencio.
-export function recomputeEloHistory(matches: EloMatchInput[]): EloRecomputeResult {
-  const ratings = new Map<string, number>()
-  const gamesPlayed = new Map<string, number>()
-  const picaCruces = new Map<string, number>()
-  const rows: EloMatchPlayerRow[] = []
+export interface PlayerState {
+  rating: number
+  gamesPlayed: number
+}
 
-  const ratingOf = (id: string) => ratings.get(id) ?? INITIAL_ELO
-  const gamesOf = (id: string) => gamesPlayed.get(id) ?? 0
-  const crucesOf = (id: string) => picaCruces.get(id) ?? 0
+// La función pura de UN partido: recibe el partido y el estado de cada
+// jugador ANTES de jugarlo (rating + partidos jugados), y devuelve para
+// cada uno su fila completa (antes, delta de equipo, delta de pica-pica,
+// después). No toca nada de afuera ni sabe nada de base de datos — es la
+// pieza que pide el punto 1 del documento de Elo, y la que recomputeEloHistory
+// encadena partido a partido para rehacer el historial completo.
+export function computeMatchDeltas(m: EloMatchInput, before: Map<string, PlayerState>): EloMatchPlayerRow[] {
+  const stateOf = (id: string): PlayerState => before.get(id) ?? { rating: INITIAL_ELO, gamesPlayed: 0 }
+  const teamSize = m.teamAPlayerIds.length
+  // El pica-pica es solo para 3v3 (ver validateMatchInput): un partido viejo
+  // que de alguna forma haya quedado guardado con rondas en otro formato las
+  // ignora acá en vez de romper el recálculo.
+  const hasPicaPica = teamSize === 3 && m.picaPicaRounds.length > 0
+  const kTeam = teamKFor(teamSize)
+  const aAvg = m.teamAPlayerIds.reduce((sum, id) => sum + stateOf(id).rating, 0) / teamSize
+  const bAvg = m.teamBPlayerIds.reduce((sum, id) => sum + stateOf(id).rating, 0) / teamSize
+  const eA = expectedScore(aAvg, bAvg)
+  const eB = 1 - eA
+  const sA = m.winner === 'A' ? 1 : 0
+  const sB = 1 - sA
 
-  for (const m of matches) {
-    const hasPicaPica = m.picaPicaRounds.length > 0
-    const aAvg = m.teamAPlayerIds.reduce((sum, id) => sum + ratingOf(id), 0) / m.teamAPlayerIds.length
-    const bAvg = m.teamBPlayerIds.reduce((sum, id) => sum + ratingOf(id), 0) / m.teamBPlayerIds.length
-    const eA = expectedScore(aAvg, bAvg)
-    const eB = 1 - eA
-    const sA = m.winner === 'A' ? 1 : 0
-    const sB = 1 - sA
+  const teamDelta = new Map<string, number>()
+  const picaDelta = new Map<string, number>()
 
-    const before = new Map<string, number>()
-    const teamDelta = new Map<string, number>()
-    const picaDelta = new Map<string, number>()
+  for (const id of m.teamAPlayerIds) {
+    teamDelta.set(id, kTeam * individualMultiplier(stateOf(id).gamesPlayed) * (sA - eA))
+    picaDelta.set(id, 0)
+  }
+  for (const id of m.teamBPlayerIds) {
+    teamDelta.set(id, kTeam * individualMultiplier(stateOf(id).gamesPlayed) * (sB - eB))
+    picaDelta.set(id, 0)
+  }
 
-    for (const id of m.teamAPlayerIds) {
-      before.set(id, ratingOf(id))
-      teamDelta.set(id, Math.round(teamKFactor(gamesOf(id), hasPicaPica) * (sA - eA)))
-      picaDelta.set(id, 0)
-    }
-    for (const id of m.teamBPlayerIds) {
-      before.set(id, ratingOf(id))
-      teamDelta.set(id, Math.round(teamKFactor(gamesOf(id), hasPicaPica) * (sB - eB)))
-      picaDelta.set(id, 0)
-    }
+  if (hasPicaPica) {
+    for (const d of aggregateMatchPicaPica(m.picaPicaRounds)) {
+      // Sin id de los dos lados no hay a quién actualizarle el Elo (ver
+      // PicaPicaDuelResult): le pasa a partidos de antes de que empezáramos
+      // a guardar el id, y no hay forma de reconstruirlo acá.
+      if (!d.aId || !d.bId) continue
+      // 0 a 0 real es "no se llegó a jugar" (se entró y se cerró sin cargar
+      // nada), la misma convención que ya usa el resto de la app para el
+      // pica-pica: no mueve el Elo.
+      if (d.scoreA === 0 && d.scoreB === 0) continue
 
-    if (hasPicaPica) {
-      for (const d of aggregateMatchPicaPica(m.picaPicaRounds)) {
-        // Sin id de los dos lados no hay a quién actualizarle el Elo (ver
-        // PicaPicaDuelResult): le pasa a partidos de antes de que
-        // empezáramos a guardar el id, y no hay forma de reconstruirlo acá.
-        if (!d.aId || !d.bId) continue
-        // 0 a 0 real es "no se llegó a jugar" (se entró y se cerró sin
-        // cargar nada), la misma convención que ya usa el resto de la app
-        // para el pica-pica: no mueve el Elo ni cuenta como un cruce más.
-        if (d.scoreA === 0 && d.scoreB === 0) continue
+      const ratingA = stateOf(d.aId).rating
+      const ratingB = stateOf(d.bId).rating
+      const eI = expectedScore(ratingA, ratingB)
+      const eJ = 1 - eI
+      const sI = d.scoreA > d.scoreB ? 1 : d.scoreA < d.scoreB ? 0 : 0.5
+      const sJ = 1 - sI
 
-        const ratingA = ratingOf(d.aId)
-        const ratingB = ratingOf(d.bId)
-        const ePica = expectedScore(ratingA, ratingB)
-        const sPica = d.scoreA > d.scoreB ? 1 : d.scoreA < d.scoreB ? 0 : 0.5
-        const margin = picaMarginMultiplier(d.scoreA - d.scoreB)
-
-        picaDelta.set(d.aId, Math.round(picaKFactor(crucesOf(d.aId)) * (sPica - ePica) * margin))
-        picaDelta.set(d.bId, Math.round(picaKFactor(crucesOf(d.bId)) * (1 - sPica - (1 - ePica)) * margin))
-
-        picaCruces.set(d.aId, crucesOf(d.aId) + 1)
-        picaCruces.set(d.bId, crucesOf(d.bId) + 1)
-      }
-    }
-
-    for (const id of [...m.teamAPlayerIds, ...m.teamBPlayerIds]) {
-      const eloBefore = before.get(id)!
-      const eloTeamDelta = teamDelta.get(id) ?? 0
-      const eloPicaDelta = picaDelta.get(id) ?? 0
-      const eloAfter = eloBefore + eloTeamDelta + eloPicaDelta
-      ratings.set(id, eloAfter)
-      gamesPlayed.set(id, gamesOf(id) + 1)
-      rows.push({ matchId: m.id, userId: id, eloBefore, eloTeamDelta, eloPicaDelta, eloAfter })
+      picaDelta.set(d.aId, PICA_K * individualMultiplier(stateOf(d.aId).gamesPlayed) * (sI - eI))
+      picaDelta.set(d.bId, PICA_K * individualMultiplier(stateOf(d.bId).gamesPlayed) * (sJ - eJ))
     }
   }
 
-  return { ratings, gamesPlayed, picaCruces, rows }
+  return [...m.teamAPlayerIds, ...m.teamBPlayerIds].map((id) => {
+    const eloBefore = stateOf(id).rating
+    const eloTeamDelta = teamDelta.get(id) ?? 0
+    const eloPicaDelta = picaDelta.get(id) ?? 0
+    return { matchId: m.id, userId: id, eloBefore, eloTeamDelta, eloPicaDelta, eloAfter: eloBefore + eloTeamDelta + eloPicaDelta }
+  })
+}
+
+// Recorre TODO el historial en orden cronológico (el llamador es quien
+// garantiza ese orden) y recalcula el Elo de cero, encadenando
+// computeMatchDeltas partido a partido: no hay forma de actualizar de forma
+// incremental sin arriesgarse a que un partido que llega desordenado (la
+// cola de sincronización offline puede subir un partido viejo después de uno
+// más nuevo) deje todo lo posterior mal calculado en silencio.
+export function recomputeEloHistory(matches: EloMatchInput[]): EloRecomputeResult {
+  const state = new Map<string, PlayerState>()
+  const rows: EloMatchPlayerRow[] = []
+
+  for (const m of matches) {
+    const matchRows = computeMatchDeltas(m, state)
+    for (const row of matchRows) {
+      state.set(row.userId, { rating: row.eloAfter, gamesPlayed: (state.get(row.userId)?.gamesPlayed ?? 0) + 1 })
+    }
+    rows.push(...matchRows)
+  }
+
+  const ratings = new Map([...state].map(([id, s]) => [id, s.rating]))
+  const gamesPlayed = new Map([...state].map(([id, s]) => [id, s.gamesPlayed]))
+  return { ratings, gamesPlayed, rows }
+}
+
+// Las validaciones de la sección 1.5 del documento que no necesitan la base
+// de datos (existencia de los jugadores sí hace falta consultarla, eso se
+// chequea en api/matches.ts). Devuelve el mensaje de error, o null si está
+// todo bien.
+export interface ValidatableMatchInput {
+  teamAPlayerIds: string[]
+  teamBPlayerIds: string[]
+  scoreA: number
+  scoreB: number
+  winner: 'A' | 'B'
+  picaPicaRounds: EloRound[]
+}
+
+export function validateMatchInput(input: ValidatableMatchInput): string | null {
+  const teamSize = input.teamAPlayerIds.length
+  if (teamSize < 1 || teamSize > 3 || input.teamBPlayerIds.length !== teamSize) {
+    return 'Los equipos tienen que tener 1, 2 o 3 jugadores cada uno, y el mismo tamaño los dos'
+  }
+
+  const allIds = [...input.teamAPlayerIds, ...input.teamBPlayerIds]
+  if (new Set(allIds).size !== allIds.length) {
+    return 'Hay un jugador repetido en el partido'
+  }
+
+  if (input.scoreA < 0 || input.scoreB < 0) {
+    return 'El puntaje no puede ser negativo'
+  }
+
+  if (input.winner !== 'A' && input.winner !== 'B') {
+    return 'Falta el equipo ganador'
+  }
+
+  if (input.picaPicaRounds.length > 0) {
+    if (teamSize !== 3) {
+      return 'El pica-pica solo existe en partidos 3 contra 3'
+    }
+    let fixedPairing: (readonly [string | undefined, string | undefined])[] | null = null
+    for (const round of input.picaPicaRounds) {
+      if (round.duels.length !== teamSize) {
+        return 'Cada ronda de pica-pica tiene que tener un duelo por pareja'
+      }
+      const pairing = round.duels.map((d) => [d.aId, d.bId] as const)
+      if (!fixedPairing) {
+        fixedPairing = pairing
+      } else if (pairing.some(([a, b], i) => a !== fixedPairing![i][0] || b !== fixedPairing![i][1])) {
+        return 'Las parejas de pica-pica no pueden cambiar dentro del mismo partido'
+      }
+      for (const d of round.duels) {
+        if (d.aId !== undefined && !input.teamAPlayerIds.includes(d.aId)) {
+          return 'Un duelo de pica-pica tiene que enfrentar a un jugador de cada equipo'
+        }
+        if (d.bId !== undefined && !input.teamBPlayerIds.includes(d.bId)) {
+          return 'Un duelo de pica-pica tiene que enfrentar a un jugador de cada equipo'
+        }
+        if (d.scoreA < 0 || d.scoreB < 0) {
+          return 'El puntaje del pica-pica no puede ser negativo'
+        }
+      }
+    }
+  }
+
+  return null
 }

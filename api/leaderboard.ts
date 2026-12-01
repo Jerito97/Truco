@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getPool } from './_lib/db.js'
-import { CALIBRATION_GAMES, eloTierFromRating } from './_lib/elo.js'
+import { CALIBRATION_GAMES, eloTierFromRating, roundElo } from './_lib/elo.js'
 import { ensureSchema } from './_lib/ensureSchema.js'
 import { computeSeasonSummary, type SeasonEloRow, type SeasonMatchRow } from './_lib/season.js'
 import { UUID_RE } from './_lib/validation.js'
@@ -186,6 +186,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.status(200).json(
     result.rows.map((r) => ({
       ...r,
+      elo_rating: roundElo(r.elo_rating),
       streak: streaks.get(r.id) ?? 0,
       eloTier: eloTierFromRating(r.elo_rating),
       // "En calibración" se basa en los partidos generales jugados (todos

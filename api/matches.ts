@@ -2,7 +2,50 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getPool } from './_lib/db.js'
 import { ensureSchema } from './_lib/ensureSchema.js'
 import { recomputeElo } from './_lib/eloRecompute.js'
+import { roundElo, validateMatchInput, type EloDuel, type EloRound } from './_lib/elo.js'
 import { UUID_RE } from './_lib/validation.js'
+
+// El Elo se guarda sin redondear (ver roundElo en api/_lib/elo.ts); esto
+// redondea recién acá, justo antes de mandarlo al frontend, para no romper
+// el "+21"/"1000 → 1021" que ya espera mostrar como enteros.
+function roundEloRow<T extends { elo_before: number; elo_team_delta: number; elo_pica_delta: number; elo_after: number }>(
+  row: T,
+): T {
+  return {
+    ...row,
+    elo_before: roundElo(row.elo_before),
+    elo_team_delta: roundElo(row.elo_team_delta),
+    elo_pica_delta: roundElo(row.elo_pica_delta),
+    elo_after: roundElo(row.elo_after),
+  }
+}
+
+function isValidDuel(d: unknown): d is EloDuel {
+  if (typeof d !== 'object' || d === null) return false
+  const duel = d as Record<string, unknown>
+  return (
+    (duel.aId === undefined || typeof duel.aId === 'string') &&
+    (duel.bId === undefined || typeof duel.bId === 'string') &&
+    typeof duel.scoreA === 'number' &&
+    typeof duel.scoreB === 'number'
+  )
+}
+
+// Forma mínima de una ronda de pica-pica tal como la manda el cliente: aId/bId
+// son opcionales (partidos viejos sin id guardado), pero si vienen tienen que
+// ser string, y los puntajes tienen que ser números. Las reglas de negocio
+// (solo en 3v3, un duelo por cada jugador de cada equipo, parejas fijas)
+// las chequea validateMatchInput, no esto.
+function isValidPicaPicaRounds(rounds: unknown): rounds is EloRound[] {
+  if (!Array.isArray(rounds)) return false
+  return rounds.every(
+    (round) =>
+      typeof round === 'object' &&
+      round !== null &&
+      Array.isArray((round as { duels?: unknown }).duels) &&
+      (round as { duels: unknown[] }).duels.every(isValidDuel),
+  )
+}
 import {
   applyEliminationResult,
   applyRoundRobinResult,
@@ -158,6 +201,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         typeof tournamentWinnerIndex === 'number')
 
     const teamSize = Array.isArray(teamAPlayerIds) ? teamAPlayerIds.length : 0
+    const picaPicaRoundsValid = picaPicaRounds === undefined || isValidPicaPicaRounds(picaPicaRounds)
+    const normalizedPicaPicaRounds: EloRound[] = picaPicaRoundsValid && Array.isArray(picaPicaRounds) ? picaPicaRounds : []
 
     const valid =
       typeof teamAName === 'string' &&
@@ -180,10 +225,35 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       (winner === 'A' || winner === 'B') &&
       (clientId === undefined || (typeof clientId === 'string' && clientId.length > 0 && clientId.length <= 100)) &&
       (durationSeconds === undefined || (typeof durationSeconds === 'number' && durationSeconds >= 0)) &&
+      picaPicaRoundsValid &&
       tournamentContextValid
 
     if (!valid) {
       res.status(400).json({ error: 'Datos de partido inválidos' })
+      return
+    }
+
+    // Reglas de negocio del motor de Elo (tamaño de equipo, jugadores
+    // repetidos, puntaje negativo, pica-pica solo en 3v3 y bien armado): ver
+    // api/_lib/elo.ts. La existencia de los jugadores (no "desconocidos") es
+    // lo único que no chequea esa función pura, porque necesita la base.
+    const eloValidationError = validateMatchInput({
+      teamAPlayerIds,
+      teamBPlayerIds,
+      scoreA,
+      scoreB,
+      winner,
+      picaPicaRounds: normalizedPicaPicaRounds,
+    })
+    if (eloValidationError) {
+      res.status(400).json({ error: eloValidationError })
+      return
+    }
+
+    const allPlayerIds: string[] = [...teamAPlayerIds, ...teamBPlayerIds]
+    const knownPlayers = await pool.query('select count(*)::int as count from users where id = any($1::uuid[])', [allPlayerIds])
+    if (knownPlayers.rows[0].count !== allPlayerIds.length) {
+      res.status(400).json({ error: 'Hay un jugador desconocido en el partido' })
       return
     }
 
@@ -214,7 +284,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         !!picaPicaPlayed,
         picaPicaTotalA || 0,
         picaPicaTotalB || 0,
-        JSON.stringify(Array.isArray(picaPicaRounds) ? picaPicaRounds : []),
+        JSON.stringify(normalizedPicaPicaRounds),
         typeof durationSeconds === 'number' ? durationSeconds : null,
         JSON.stringify(Array.isArray(scoreEvents) ? scoreEvents : []),
       ],
@@ -265,7 +335,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
          from match_elo where match_id = $1`,
         [result.rows[0].id],
       )
-      elo = eloResult.rows
+      elo = eloResult.rows.map(roundEloRow)
     } catch (err) {
       console.error('No se pudo recalcular el Elo después de guardar el partido', err)
     }
@@ -368,7 +438,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
          from match_elo where match_id = $1`,
         [singleId],
       )
-      res.status(200).json({ ...matchResult.rows[0], elo: eloResult.rows })
+      res.status(200).json({ ...matchResult.rows[0], elo: eloResult.rows.map(roundEloRow) })
       return
     }
 
@@ -426,9 +496,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         [matchIds],
       )
       for (const row of eloResult.rows) {
+        const rounded = roundEloRow(row)
         const list = eloByMatch.get(row.match_id)
-        if (list) list.push(row)
-        else eloByMatch.set(row.match_id, [row])
+        if (list) list.push(rounded)
+        else eloByMatch.set(row.match_id, [rounded])
       }
     }
     res.status(200).json(result.rows.map((m) => ({ ...m, elo: eloByMatch.get(m.id) ?? [] })))
