@@ -261,6 +261,10 @@ export function StatBlock({ value, label, valueColor }: { value: ReactNode; labe
 // mensajes de error).
 const LOST_COLOR = '#d9695f'
 
+function signed(n: number): string {
+  return n > 0 ? `+${n}` : String(n)
+}
+
 const dividerStyle = { backgroundColor: 'rgba(203, 170, 106, 0.25)' }
 // Un fondo apenas tintado (no solo el borde) para que cada tarjeta se note
 // como un bloque propio, separado de los demás.
@@ -318,6 +322,7 @@ export function PlayerStatBlocks({
   won,
   streaks,
   picaPicaMatchRecord,
+  picaPicaPointDiff,
   rivalStats,
   eloEvolution,
   pronoun,
@@ -326,6 +331,9 @@ export function PlayerStatBlocks({
   won: number
   streaks: { current: number; best: number; tier: Tier | null; previousTier: Tier | null; calibrating: boolean } | null
   picaPicaMatchRecord: { played: number; won: number; drawn: number; lost: number } | null
+  // Suma de (mis puntos - los del rival) en TODOS los duelos de pica-pica
+  // (no por partido): null solo si todavía no cargó el historial.
+  picaPicaPointDiff: number | null
   rivalStats: { best: { name: string; wins: number } | null; worst: { name: string; losses: number } | null } | null
   // null mientras no cargó el historial; lista vacía si no jugó ningún
   // partido con Elo todavía (no hay diferencia visual entre los dos: en
@@ -389,9 +397,21 @@ export function PlayerStatBlocks({
 
       {picaPicaMatchRecord && picaPicaMatchRecord.played > 0 && (
         <div className="w-full rounded-2xl border p-4 space-y-3" style={blockStyle}>
-          <span className="font-poster text-lg" style={{ color: 'var(--color-paper-50)' }}>
-            Pica-Pica
-          </span>
+          <div className="flex items-center justify-between">
+            <span className="font-poster text-lg" style={{ color: 'var(--color-paper-50)' }}>
+              Pica-Pica
+            </span>
+            {picaPicaPointDiff != null && (
+              <span
+                className="font-num text-sm font-bold"
+                style={{
+                  color: picaPicaPointDiff > 0 ? 'var(--color-ember-500)' : picaPicaPointDiff < 0 ? LOST_COLOR : 'var(--color-paper-100)',
+                }}
+              >
+                Diferencial {signed(picaPicaPointDiff)}
+              </span>
+            )}
+          </div>
 
           <div className="flex pt-1" style={{ borderTop: '1px solid rgba(203, 170, 106, 0.15)' }}>
             <StatBlock value={String(picaPicaMatchRecord.won)} label="Ganados" valueColor="var(--color-ember-500)" />

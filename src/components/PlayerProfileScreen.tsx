@@ -104,6 +104,10 @@ export function PlayerProfileScreen({
     () => (matches ? computePicaPicaMatchRecord(matches, player.id) : null),
     [matches, player.id],
   )
+  const picaPicaPointDiff = useMemo(
+    () => (matches ? computePicaPicaPointDiff(listPicaPicaDuels(matches, player.id)) : null),
+    [matches, player.id],
+  )
   const eloEvolution = useMemo(() => (matches ? buildEloEvolution(matches, player.id) : null), [matches, player.id])
   const played = matches?.length ?? 0
   const won =
@@ -150,6 +154,7 @@ export function PlayerProfileScreen({
             won={won}
             streaks={streaks}
             picaPicaMatchRecord={picaPicaMatchRecord}
+            picaPicaPointDiff={picaPicaPointDiff}
             rivalStats={rivalStats}
             eloEvolution={eloEvolution}
             pronoun="other"

@@ -4,7 +4,14 @@ import { useMatches } from '../state/useMatches'
 import { useStreaks } from '../state/useStreaks'
 import { buildEloEvolution } from '../lib/eloEvolution'
 import { PencilIcon, PersonIcon } from './icons'
-import { computePicaPicaMatchRecord, computeRivalStats, PlayerStatBlocks, TierTag } from './PlayerStats'
+import {
+  computePicaPicaMatchRecord,
+  computePicaPicaPointDiff,
+  computeRivalStats,
+  listPicaPicaDuels,
+  PlayerStatBlocks,
+  TierTag,
+} from './PlayerStats'
 import { ScreenHeader } from './ScreenHeader'
 
 export function ProfileTab({
@@ -22,6 +29,10 @@ export function ProfileTab({
   const streaks = useStreaks(user.id, 0)
   const rivalStats = useMemo(() => (matches ? computeRivalStats(matches, user.id) : null), [matches, user.id])
   const picaPicaMatchRecord = useMemo(() => (matches ? computePicaPicaMatchRecord(matches, user.id) : null), [matches, user.id])
+  const picaPicaPointDiff = useMemo(
+    () => (matches ? computePicaPicaPointDiff(listPicaPicaDuels(matches, user.id)) : null),
+    [matches, user.id],
+  )
   const eloEvolution = useMemo(() => (matches ? buildEloEvolution(matches, user.id) : null), [matches, user.id])
   const played = matches?.length ?? 0
   const won =
@@ -111,6 +122,7 @@ export function ProfileTab({
         won={won}
         streaks={streaks}
         picaPicaMatchRecord={picaPicaMatchRecord}
+        picaPicaPointDiff={picaPicaPointDiff}
         rivalStats={rivalStats}
         eloEvolution={eloEvolution}
         pronoun="self"
