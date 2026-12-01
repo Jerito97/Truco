@@ -169,7 +169,7 @@ export function MasTab({
     fetch('/api/leaderboard')
       .then((r) => (r.ok ? (r.json() as Promise<LeaderboardEntry[]>) : Promise.reject()))
       .then((rows) => {
-        const idx = sortRows(rows, 'performance').findIndex((r) => r.id === user.id)
+        const idx = sortRows(rows, 'elo').findIndex((r) => r.id === user.id)
         setRankPosition(idx === -1 ? null : idx + 1)
       })
       .catch(() => setRankPosition(null))
