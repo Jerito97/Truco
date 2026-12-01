@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getPool } from './_lib/db.js'
-import { CALIBRATION_GAMES, eloTierFromRating, roundElo } from './_lib/elo.js'
+import { roundElo } from './_lib/elo.js'
 import { ensureSchema } from './_lib/ensureSchema.js'
 import { computeSeasonSummary, type SeasonEloRow, type SeasonMatchRow } from './_lib/season.js'
 import { UUID_RE } from './_lib/validation.js'
@@ -149,7 +149,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // jugaron al menos un partido (join, no left join).
   const result = await pool.query(
     `
-    select u.id, u.name, u.elo_rating, x.played, x.won
+    select u.id, u.name, u.elo_rating, u.tier, u.previous_tier, x.played, x.won
     from users u
     join (
       select player_id, count(*)::int as played, sum(won)::int as won
@@ -184,15 +184,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   )
 
   res.status(200).json(
-    result.rows.map((r) => ({
+    result.rows.map(({ tier, previous_tier, ...r }) => ({
       ...r,
       elo_rating: roundElo(r.elo_rating),
       streak: streaks.get(r.id) ?? 0,
-      eloTier: eloTierFromRating(r.elo_rating),
-      // "En calibración" se basa en los partidos generales jugados (todos
-      // los formatos cuentan igual acá), no en si tuvieron pica-pica: es el
-      // mismo conteo que usa el motor de Elo para elegir el K del jugador.
-      calibrating: r.played < CALIBRATION_GAMES,
+      // El tier relativo ya viene calculado y guardado (ver api/_lib/tier.ts
+      // y api/_lib/eloRecompute.ts): es relativo a todo el grupo, no se
+      // puede derivar acá fila por fila. null es "En calibración".
+      eloTier: tier,
+      previousTier: previous_tier,
+      calibrating: tier === null,
     })),
   )
 }

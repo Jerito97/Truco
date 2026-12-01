@@ -4,7 +4,6 @@ import {
   computePicaPicaMatchRecordFromDuels,
   computePicaPicaPointDiff,
   computePicaPicaRivalMatchStats,
-  computePicaPicaRivalStats,
   computeRivalStats,
   filterPicaPicaDuelsAgainst,
   headToHeadRecord,
@@ -156,33 +155,6 @@ describe('computePicaPicaPointDiff', () => {
   })
 })
 
-describe('computePicaPicaRivalStats', () => {
-  it('sin duelos, lista vacía', () => {
-    expect(computePicaPicaRivalStats([])).toEqual([])
-  })
-
-  it('agrupa los duelos por rival, con récord y diferencial de puntos', () => {
-    const duels = [
-      duel({ rivalName: 'Mulo', myScore: 5, rivalScore: 2 }),
-      duel({ rivalName: 'Mulo', myScore: 1, rivalScore: 4 }),
-      duel({ rivalName: 'Patroclo', myScore: 3, rivalScore: 3 }),
-    ]
-    const stats = computePicaPicaRivalStats(duels)
-    expect(stats).toContainEqual({ rivalId: undefined, name: 'Mulo', played: 2, won: 1, drawn: 0, lost: 1, pointDiff: 0 })
-    expect(stats).toContainEqual({ rivalId: undefined, name: 'Patroclo', played: 1, won: 0, drawn: 1, lost: 0, pointDiff: 0 })
-  })
-
-  it('agrupa por rivalId, no por nombre (sobrevive a un renombre)', () => {
-    const duels = [
-      duel({ rivalId: 'r1', rivalName: 'Nombre Nuevo', myScore: 5, rivalScore: 2 }),
-      duel({ rivalId: 'r1', rivalName: 'Nombre Viejo', myScore: 1, rivalScore: 4 }),
-    ]
-    const stats = computePicaPicaRivalStats(duels)
-    // El primero en la lista es el más reciente, así que su nombre es el que queda.
-    expect(stats).toEqual([{ rivalId: 'r1', name: 'Nombre Nuevo', played: 2, won: 1, drawn: 0, lost: 1, pointDiff: 0 }])
-  })
-})
-
 describe('computePicaPicaRivalMatchStats', () => {
   it('sin duelos, lista vacía', () => {
     expect(computePicaPicaRivalMatchStats([])).toEqual([])
@@ -201,12 +173,13 @@ describe('computePicaPicaRivalMatchStats', () => {
     ])
   })
 
-  it('el diferencial de puntos es el mismo que agrupando por duelo', () => {
+  it('el diferencial de puntos suma los puntos de todos los duelos contra ese rival', () => {
     const duels = [
       duel({ matchId: 'm1', rivalId: 'r1', rivalName: 'Mulo', myScore: 5, rivalScore: 2 }),
       duel({ matchId: 'm1', rivalId: 'r1', rivalName: 'Mulo', myScore: 1, rivalScore: 4 }),
     ]
-    expect(computePicaPicaRivalMatchStats(duels)[0].pointDiff).toBe(computePicaPicaRivalStats(duels)[0].pointDiff)
+    // (5-2) + (1-4) = 3 - 3 = 0
+    expect(computePicaPicaRivalMatchStats(duels)[0].pointDiff).toBe(0)
   })
 
   it('agrupa por rivalId, no por nombre (sobrevive a un renombre)', () => {

@@ -1,15 +1,20 @@
 import type { TournamentBoard } from '../api/_lib/tournament'
-import type { EloTier } from '../api/_lib/elo'
+import type { Tier } from '../api/_lib/tier'
 
 export interface User {
   id: string
   name: string
   created_at?: string
   is_admin?: boolean
-  // Tier por banda de Elo: siempre viene cuando el endpoint lo calcula (todo
-  // usuario tiene elo_rating, aunque sea el default de 1000), opcional solo
-  // porque no todos los endpoints lo completan.
-  tier?: EloTier
+  // Tier relativo a todo el grupo (ver api/_lib/tier.ts), persistido en
+  // users.tier y recalculado en cada partido: null si el jugador todavía
+  // está "en calibración" (menos de CALIBRATION_GAMES partidos jugados) y no
+  // ocupa lugar en ningún tier. Opcional solo porque no todos los endpoints
+  // lo completan.
+  tier?: Tier | null
+  // El tier de antes del último recálculo, para poder mostrar si subió o
+  // bajó (ver TierTag en PlayerStats.tsx).
+  previousTier?: Tier | null
   // Menos de CALIBRATION_GAMES partidos generales jugados.
   calibrating?: boolean
 }

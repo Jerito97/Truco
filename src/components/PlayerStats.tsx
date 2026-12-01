@@ -1,10 +1,9 @@
-import { useState } from 'react'
 import type { ReactNode } from 'react'
 import type { FinishedMatch } from '../types'
-import type { EloTier as Tier } from '../../api/_lib/elo'
+import type { Tier } from '../../api/_lib/tier'
 import { EloEvolutionChart } from './EloEvolutionChart'
 import { currentElo, peakElo, type EloEvolutionPoint } from '../lib/eloEvolution'
-import { ChevronRightIcon, FlameIcon } from './icons'
+import { FlameIcon } from './icons'
 
 function isMyDuel(
   duel: { aId?: string; bId?: string; aName: string; bName: string },
@@ -173,35 +172,13 @@ export interface PicaPicaRivalStat {
   pointDiff: number
 }
 
-// Por duelo (no por partido, a diferencia de computePicaPicaMatchRecord):
-// agrupa los duelos de pica-pica por rival, para el desglose "contra cada
-// rival" de la pestaña de Pica-Pica. Agrupa por id (no por nombre, para no
-// separar a alguien que se renombró en dos entradas distintas) y cae al
-// nombre solo si no se pudo resolver el id (ver PicaPicaDuelEntry).
-export function computePicaPicaRivalStats(duels: PicaPicaDuelEntry[]): PicaPicaRivalStat[] {
-  const map = new Map<string, PicaPicaRivalStat>()
-  for (const d of duels) {
-    const key = d.rivalId ?? d.rivalName
-    // El primero en aparecer es el más reciente (los partidos llegan del más
-    // nuevo al más viejo), así que si hubo un renombre el nombre que queda
-    // es el actual.
-    const entry = map.get(key) ?? { rivalId: d.rivalId, name: d.rivalName, played: 0, won: 0, drawn: 0, lost: 0, pointDiff: 0 }
-    entry.played += 1
-    entry.pointDiff += d.myScore - d.rivalScore
-    if (d.myScore > d.rivalScore) entry.won += 1
-    else if (d.myScore < d.rivalScore) entry.lost += 1
-    else entry.drawn += 1
-    map.set(key, entry)
-  }
-  return Array.from(map.values())
-}
-
-// Mismo agrupado por rival que computePicaPicaRivalStats, pero a nivel
-// PARTIDO en vez de por duelo: si jugaste pica-pica varias veces en un mismo
-// partido contra la misma persona, cuenta como un solo resultado (el neto de
-// esas rondas decide), no como varios duelos sueltos. El diferencial de
-// puntos no cambia entre una vista y la otra (es la misma suma total, solo
-// cambia cómo se cuenta ganados/empatados/perdidos).
+// Agrupa los duelos de pica-pica por rival A NIVEL PARTIDO (no por duelo
+// suelto): si jugaste pica-pica varias veces en un mismo partido contra la
+// misma persona, cuenta como un solo resultado (el neto de esas rondas
+// decide), para el desglose "contra cada rival" de la pestaña de Pica-Pica.
+// Agrupa por id (no por nombre, para no separar a alguien que se renombró
+// en dos entradas distintas) y cae al nombre solo si no se pudo resolver el
+// id (ver PicaPicaDuelEntry).
 export function computePicaPicaRivalMatchStats(duels: PicaPicaDuelEntry[]): PicaPicaRivalStat[] {
   const byRival = new Map<string, PicaPicaDuelEntry[]>()
   for (const d of duels) {
@@ -212,7 +189,9 @@ export function computePicaPicaRivalMatchStats(duels: PicaPicaDuelEntry[]): Pica
   }
   return Array.from(byRival.values()).map((rivalDuels) => {
     const { played, won, drawn, lost } = computePicaPicaMatchRecordFromDuels(rivalDuels)
-    // El primero en aparecer es el más reciente (ver computePicaPicaRivalStats).
+    // El primero en aparecer es el más reciente (los partidos llegan del más
+    // nuevo al más viejo), así que si hubo un renombre el nombre que queda
+    // es el actual.
     return {
       rivalId: rivalDuels[0].rivalId,
       name: rivalDuels[0].rivalName,
@@ -301,14 +280,30 @@ export const TIER_STYLE: Record<Tier, { label: string; color: string; border: st
 // Versión chica para meter en una fila de lista (PlayersScreen, TeamPicker):
 // una pastilla con borde fino (no el recuadro grande y en mayúsculas de
 // TierBadge, que es para destacarlo solo, centrado).
-export function TierTag({ tier }: { tier: Tier }) {
+//
+// previousTier (si viene) dibuja una flechita al lado: subió o bajó de tier
+// desde el último recálculo (ver api/_lib/eloRecompute.ts). Tier más bajo es
+// mejor (Tier 1 es el mejor), así que "subir" es que el número baje.
+export function TierTag({ tier, previousTier }: { tier: Tier; previousTier?: Tier | null }) {
   const s = TIER_STYLE[tier]
+  const change = previousTier != null && previousTier !== tier ? (tier < previousTier ? 'up' : 'down') : null
   return (
-    <span
-      className="text-xs font-bold shrink-0 px-2.5 py-1 rounded-full border"
-      style={{ color: s.color, borderColor: s.border, opacity: s.opacity }}
-    >
-      {s.label}
+    <span className="inline-flex items-center gap-1 shrink-0">
+      {change && (
+        <span
+          className="text-xs font-bold"
+          style={{ color: change === 'up' ? '#4caf6a' : '#d9695f' }}
+          aria-label={change === 'up' ? 'Subió de tier' : 'Bajó de tier'}
+        >
+          {change === 'up' ? '▲' : '▼'}
+        </span>
+      )}
+      <span
+        className="text-xs font-bold shrink-0 px-2.5 py-1 rounded-full border"
+        style={{ color: s.color, borderColor: s.border, opacity: s.opacity }}
+      >
+        {s.label}
+      </span>
     </span>
   )
 }
@@ -323,16 +318,14 @@ export function PlayerStatBlocks({
   won,
   streaks,
   picaPicaMatchRecord,
-  picaPicaDuels,
   rivalStats,
   eloEvolution,
   pronoun,
 }: {
   played: number
   won: number
-  streaks: { current: number; best: number; tier: Tier; calibrating: boolean } | null
+  streaks: { current: number; best: number; tier: Tier | null; previousTier: Tier | null; calibrating: boolean } | null
   picaPicaMatchRecord: { played: number; won: number; drawn: number; lost: number } | null
-  picaPicaDuels: PicaPicaDuelEntry[] | null
   rivalStats: { best: { name: string; wins: number } | null; worst: { name: string; losses: number } | null } | null
   // null mientras no cargó el historial; lista vacía si no jugó ningún
   // partido con Elo todavía (no hay diferencia visual entre los dos: en
@@ -340,7 +333,6 @@ export function PlayerStatBlocks({
   eloEvolution: EloEvolutionPoint[] | null
   pronoun: 'self' | 'other'
 }) {
-  const [picaPicaExpanded, setPicaPicaExpanded] = useState(false)
   const pct = played > 0 ? Math.round((won / played) * 100) : 0
   const bestLabel = pronoun === 'self' ? 'Rival al que más le ganaste' : 'Rival al que más le ganó'
   const worstLabel = pronoun === 'self' ? 'Rival contra el que más perdiste' : 'Rival contra el que más perdió'
@@ -396,23 +388,10 @@ export function PlayerStatBlocks({
       {eloEvolution && <EloEvolutionChart points={eloEvolution} />}
 
       {picaPicaMatchRecord && picaPicaMatchRecord.played > 0 && (
-        <button
-          type="button"
-          onClick={() => setPicaPicaExpanded((v) => !v)}
-          className="w-full rounded-2xl border p-4 space-y-3 text-left"
-          style={blockStyle}
-        >
-          <div className="flex items-center justify-between">
-            <span className="font-poster text-lg" style={{ color: 'var(--color-paper-50)' }}>
-              Pica-Pica
-            </span>
-            <span className="flex items-center gap-1 text-xs font-bold" style={{ color: 'var(--color-ember-500)' }}>
-              {picaPicaExpanded ? 'Ocultar duelos' : 'Ver duelos'}
-              <ChevronRightIcon
-                className={`w-3.5 h-3.5 transition-transform ${picaPicaExpanded ? '-rotate-90' : 'rotate-90'}`}
-              />
-            </span>
-          </div>
+        <div className="w-full rounded-2xl border p-4 space-y-3" style={blockStyle}>
+          <span className="font-poster text-lg" style={{ color: 'var(--color-paper-50)' }}>
+            Pica-Pica
+          </span>
 
           <div className="flex pt-1" style={{ borderTop: '1px solid rgba(203, 170, 106, 0.15)' }}>
             <StatBlock value={String(picaPicaMatchRecord.won)} label="Ganados" valueColor="var(--color-ember-500)" />
@@ -421,28 +400,7 @@ export function PlayerStatBlocks({
             <div className="w-px" style={dividerStyle} />
             <StatBlock value={String(picaPicaMatchRecord.lost)} label="Perdidos" valueColor={LOST_COLOR} />
           </div>
-
-          {picaPicaExpanded && picaPicaDuels && (
-            <div className="flex pt-1" style={{ borderTop: '1px solid rgba(203, 170, 106, 0.15)' }}>
-              <StatBlock
-                value={String(picaPicaDuels.filter((d) => d.myScore > d.rivalScore).length)}
-                label="Duelos ganados"
-                valueColor="var(--color-ember-500)"
-              />
-              <div className="w-px" style={dividerStyle} />
-              <StatBlock
-                value={String(picaPicaDuels.filter((d) => d.myScore === d.rivalScore).length)}
-                label="Duelos empatados"
-              />
-              <div className="w-px" style={dividerStyle} />
-              <StatBlock
-                value={String(picaPicaDuels.filter((d) => d.myScore < d.rivalScore).length)}
-                label="Duelos perdidos"
-                valueColor={LOST_COLOR}
-              />
-            </div>
-          )}
-        </button>
+        </div>
       )}
 
       {rivalStats && (rivalStats.best || rivalStats.worst) && (

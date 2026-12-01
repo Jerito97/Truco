@@ -30,6 +30,19 @@ async function createSchema(): Promise<void> {
   // empezó a guardar deltas con decimales.
   await pool.query('alter table users alter column elo_rating type double precision')
 
+  // Datos para el tier relativo (ver api/_lib/tier.ts): se recalculan y se
+  // guardan acá cada vez que se procesa un partido (api/_lib/eloRecompute.ts),
+  // en vez de derivarse al toque, porque el tier de cada uno depende de cómo
+  // están parados TODOS los demás, no solo de su propio Elo.
+  await pool.query('alter table users add column if not exists peak_elo double precision not null default 1000')
+  await pool.query('alter table users add column if not exists matches_won int not null default 0')
+  await pool.query('alter table users add column if not exists matches_played int not null default 0')
+  await pool.query('alter table users add column if not exists elo_reached_at timestamptz')
+  await pool.query('alter table users add column if not exists tier int')
+  // El tier de antes del último recálculo, para poder mostrar si subió o
+  // bajó (ver api/leaderboard.ts) sin tener que guardar un historial aparte.
+  await pool.query('alter table users add column if not exists previous_tier int')
+
   await pool.query(`
     create table if not exists matches (
       id uuid primary key default gen_random_uuid(),

@@ -2,34 +2,19 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getPool } from '../_lib/db.js'
 import { ensureSchema } from '../_lib/ensureSchema.js'
 import { UUID_RE } from '../_lib/validation.js'
-import { CALIBRATION_GAMES, eloTierFromRating, roundElo } from '../_lib/elo.js'
+import { roundElo } from '../_lib/elo.js'
 
-// Para no tener que entrar al perfil de cada uno solo para ver el tier: una
-// consulta aparte (en vez de sumarla a la de arriba) que, por cada jugador
-// de la lista, cuenta sus partidos generales jugados (para "En calibración")
-// agregado en SQL en vez de traer partido por partido al JS, porque acá
-// puede ser una lista larga de jugadores a la vez (no uno solo, como en
-// /api/streaks). El tier en sí sale directo de elo_rating, ya seleccionado
-// en la consulta principal.
-async function attachTiers(pool: ReturnType<typeof getPool>, users: { id: string; name: string; elo_rating: number }[]) {
-  if (users.length === 0) return []
-  const ids = users.map((u) => u.id)
-  const result = await pool.query<{ user_id: string; played: string }>(
-    `select u.id as user_id, coalesce(t.played, 0) as played
-     from unnest($1::uuid[]) as u(id)
-     left join lateral (
-       select count(*) as played
-       from matches m
-       where u.id = any(m.team_a_player_ids) or u.id = any(m.team_b_player_ids)
-     ) t on true`,
-    [ids],
-  )
-  const playedByUserId = new Map(result.rows.map((r) => [r.user_id, Number(r.played)]))
-  return users.map((u) => ({
+// El tier relativo ya viene calculado y guardado en cada usuario (ver
+// api/_lib/tier.ts y api/_lib/eloRecompute.ts): es relativo a todo el
+// grupo, así que no se puede derivar fila por fila a partir de elo_rating
+// solo. null es "En calibración".
+function attachTiers(users: { id: string; name: string; elo_rating: number; tier: number | null; previous_tier: number | null }[]) {
+  return users.map(({ tier, previous_tier, ...u }) => ({
     ...u,
     elo_rating: roundElo(u.elo_rating),
-    tier: eloTierFromRating(u.elo_rating),
-    calibrating: (playedByUserId.get(u.id) ?? 0) < CALIBRATION_GAMES,
+    tier,
+    previousTier: previous_tier,
+    calibrating: tier === null,
   }))
 }
 
@@ -63,19 +48,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     const result = q
       ? await pool.query(
-          `select id, name, elo_rating from users
+          `select id, name, elo_rating, tier, previous_tier from users
            where name_lower like $1 and not (id = any($2::uuid[]))
            order by name_lower limit 15`,
           ['%' + escapeLike(q.toLowerCase()) + '%', excludeIds],
         )
       : await pool.query(
-          `select id, name, elo_rating from users
+          `select id, name, elo_rating, tier, previous_tier from users
            where not (id = any($1::uuid[]))
            order by name_lower`,
           [excludeIds],
         )
 
-    res.status(200).json(await attachTiers(pool, result.rows))
+    res.status(200).json(attachTiers(result.rows))
   } catch (err) {
     console.error('users/search failed', err)
     res.status(500).json({ error: 'No se pudo buscar' })
