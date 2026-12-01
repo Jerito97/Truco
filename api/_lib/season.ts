@@ -3,7 +3,7 @@
 // Separado de elo.ts porque esto no toca el cálculo de Elo en sí: solo
 // agrega lo que ya quedó calculado y guardado por recomputeElo.
 
-import { aggregateMatchPicaPica, CALIBRATION_GAMES, eloTierFromRating, type EloRound, type EloTier } from './elo.js'
+import { aggregateMatchPicaPica, CALIBRATION_GAMES, eloTierFromRating, roundElo, type EloRound, type EloTier } from './elo.js'
 import { computeStreaks } from '../streaks.js'
 
 export interface SeasonMatchRow {
@@ -136,15 +136,20 @@ export function computeSeasonSummary(
       latestEloByUser.set(row.userId, row.eloAfter)
     }
   }
+  // El orden y el tier se deciden con el Elo preciso (sin redondear); el
+  // campo "elo" que se devuelve ya sale redondeado, porque es lo único de
+  // este objeto que se muestra tal cual (ver roundElo en api/_lib/elo.ts).
   const standings: SeasonStanding[] = [...latestEloByUser.entries()]
-    .map(([userId, elo]) => ({
+    .map(([userId, preciseElo]) => ({
       userId,
       name: nameOf.get(userId) ?? '???',
-      elo,
-      tier: eloTierFromRating(elo),
+      elo: roundElo(preciseElo),
+      tier: eloTierFromRating(preciseElo),
       calibrating: (matchesByPlayer.get(userId)?.length ?? 0) < CALIBRATION_GAMES,
+      preciseElo,
     }))
-    .sort((a, b) => b.elo - a.elo || a.name.localeCompare(b.name))
+    .sort((a, b) => b.preciseElo - a.preciseElo || a.name.localeCompare(b.name))
+    .map(({ preciseElo: _preciseElo, ...s }) => s)
   const champion = standings[0] ?? null
 
   // --- Pico de Elo: el valor más alto que tocó cualquiera en algún momento
@@ -155,8 +160,12 @@ export function computeSeasonSummary(
     if (row.eloAfter > current) peakByUser.set(row.userId, row.eloAfter)
   }
   let peakElo: SeasonPeak | null = null
+  let peakPreciseValue = -Infinity
   for (const [userId, value] of peakByUser) {
-    if (!peakElo || value > peakElo.value) peakElo = { userId, name: nameOf.get(userId) ?? '???', value }
+    if (value > peakPreciseValue) {
+      peakPreciseValue = value
+      peakElo = { userId, name: nameOf.get(userId) ?? '???', value: roundElo(value) }
+    }
   }
 
   // --- Mejor racha: la racha ganadora más larga de cada uno dentro de la
@@ -195,7 +204,7 @@ export function computeSeasonSummary(
       loserTier: eloTierFromRating(avg(loserIds)),
       scoreWinner: match.winner === 'A' ? match.scoreA : match.scoreB,
       scoreLoser: match.winner === 'A' ? match.scoreB : match.scoreA,
-      eloSwing: row.eloTeamDelta,
+      eloSwing: roundElo(row.eloTeamDelta),
     }
   }
 
@@ -231,7 +240,7 @@ export function computeSeasonSummary(
   const myEvolution = requestingUserId
     ? eloRows
         .filter((r) => r.userId === requestingUserId)
-        .map((r) => ({ playedAt: matchById.get(r.matchId)?.playedAt ?? '', eloAfter: r.eloAfter }))
+        .map((r) => ({ playedAt: matchById.get(r.matchId)?.playedAt ?? '', eloAfter: roundElo(r.eloAfter) }))
         .sort((a, b) => a.playedAt.localeCompare(b.playedAt))
     : []
 

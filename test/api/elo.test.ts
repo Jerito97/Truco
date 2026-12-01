@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import {
   INITIAL_ELO,
+  computeMatchDeltas,
   eloTierFromRating,
   expectedScore,
-  picaKFactor,
-  picaMarginMultiplier,
+  individualMultiplier,
   recomputeEloHistory,
-  teamKFactor,
+  roundElo,
+  teamKFor,
+  validateMatchInput,
   type EloMatchInput,
+  type PlayerState,
 } from '../../api/_lib/elo.js'
 
 describe('eloTierFromRating', () => {
@@ -34,45 +37,139 @@ describe('expectedScore', () => {
   })
 })
 
-describe('teamKFactor', () => {
-  it('escalones por partidos jugados, con pica-pica (sin el bonus)', () => {
-    expect(teamKFactor(0, true)).toBe(32)
-    expect(teamKFactor(4, true)).toBe(32)
-    expect(teamKFactor(5, true)).toBe(24)
-    expect(teamKFactor(29, true)).toBe(24)
-    expect(teamKFactor(30, true)).toBe(16)
-  })
-
-  it('+4 cuando el partido NO tuvo pica-pica', () => {
-    expect(teamKFactor(0, false)).toBe(36)
-    expect(teamKFactor(5, false)).toBe(28)
-    expect(teamKFactor(30, false)).toBe(20)
+describe('teamKFor', () => {
+  it('32 en 2v2, 24 en 3v3, 40 en 1v1', () => {
+    expect(teamKFor(2)).toBe(32)
+    expect(teamKFor(3)).toBe(24)
+    expect(teamKFor(1)).toBe(40)
   })
 })
 
-describe('picaKFactor', () => {
-  it('un solo escalón en CALIBRATION_GAMES cruces', () => {
-    expect(picaKFactor(0)).toBe(16)
-    expect(picaKFactor(4)).toBe(16)
-    expect(picaKFactor(5)).toBe(12)
+describe('individualMultiplier', () => {
+  it('×1,5 durante los primeros 5 partidos, ×1 de ahí en más', () => {
+    expect(individualMultiplier(0)).toBe(1.5)
+    expect(individualMultiplier(4)).toBe(1.5)
+    expect(individualMultiplier(5)).toBe(1)
+    expect(individualMultiplier(30)).toBe(1)
   })
 })
 
-describe('picaMarginMultiplier', () => {
-  it('un empate (margen 0) no escala nada', () => {
-    expect(picaMarginMultiplier(0)).toBe(1)
+describe('roundElo', () => {
+  it('redondea al entero más cercano', () => {
+    expect(roundElo(1012.33)).toBe(1012)
+    expect(roundElo(1012.67)).toBe(1013)
+  })
+})
+
+describe('validateMatchInput', () => {
+  const base = {
+    teamAPlayerIds: ['a'],
+    teamBPlayerIds: ['b'],
+    scoreA: 15,
+    scoreB: 5,
+    winner: 'A' as const,
+    picaPicaRounds: [],
+  }
+
+  it('acepta un partido 1v1, 2v2 o 3v3 válido', () => {
+    expect(validateMatchInput(base)).toBeNull()
+    expect(validateMatchInput({ ...base, teamAPlayerIds: ['a', 'c'], teamBPlayerIds: ['b', 'd'] })).toBeNull()
   })
 
-  it('escala 5% por punto de diferencia, para cualquiera de los dos lados', () => {
-    expect(picaMarginMultiplier(3)).toBeCloseTo(1.15)
-    expect(picaMarginMultiplier(-3)).toBeCloseTo(1.15)
-    expect(picaMarginMultiplier(8)).toBeCloseTo(1.4)
+  it('rechaza equipos de tamaño distinto a 1, 2 o 3', () => {
+    expect(validateMatchInput({ ...base, teamAPlayerIds: ['a', 'c', 'e', 'f'], teamBPlayerIds: ['b', 'd', 'g', 'h'] })).toMatch(
+      /1, 2 o 3/,
+    )
   })
 
-  it('tiene un tope de 2x a partir de 20 puntos de diferencia', () => {
-    expect(picaMarginMultiplier(20)).toBe(2)
-    expect(picaMarginMultiplier(35)).toBe(2)
-    expect(picaMarginMultiplier(-35)).toBe(2)
+  it('rechaza equipos de tamaños distintos entre sí', () => {
+    expect(validateMatchInput({ ...base, teamAPlayerIds: ['a', 'c'], teamBPlayerIds: ['b'] })).toMatch(/mismo tamaño/)
+  })
+
+  it('rechaza jugadores repetidos (en el mismo equipo o en equipos distintos)', () => {
+    expect(validateMatchInput({ ...base, teamAPlayerIds: ['a'], teamBPlayerIds: ['a'] })).toMatch(/repetido/)
+  })
+
+  it('rechaza puntaje negativo', () => {
+    expect(validateMatchInput({ ...base, scoreA: -1 })).toMatch(/negativo/)
+  })
+
+  it('rechaza pica-pica en un partido que no es 3v3', () => {
+    const conPica = {
+      ...base,
+      picaPicaRounds: [{ duels: [{ aId: 'a', bId: 'b', aName: 'A', bName: 'B', scoreA: 5, scoreB: 2 }] }],
+    }
+    expect(validateMatchInput(conPica)).toMatch(/3 contra 3/)
+  })
+
+  it('acepta pica-pica en un 3v3 bien armado', () => {
+    const ok = {
+      teamAPlayerIds: ['a1', 'a2', 'a3'],
+      teamBPlayerIds: ['b1', 'b2', 'b3'],
+      scoreA: 15,
+      scoreB: 10,
+      winner: 'A' as const,
+      picaPicaRounds: [
+        {
+          duels: [
+            { aId: 'a1', bId: 'b1', aName: 'A1', bName: 'B1', scoreA: 3, scoreB: 1 },
+            { aId: 'a2', bId: 'b2', aName: 'A2', bName: 'B2', scoreA: 1, scoreB: 2 },
+            { aId: 'a3', bId: 'b3', aName: 'A3', bName: 'B3', scoreA: 2, scoreB: 2 },
+          ],
+        },
+      ],
+    }
+    expect(validateMatchInput(ok)).toBeNull()
+  })
+
+  it('rechaza un duelo que no enfrenta a un jugador de cada equipo', () => {
+    const malo = {
+      teamAPlayerIds: ['a1', 'a2', 'a3'],
+      teamBPlayerIds: ['b1', 'b2', 'b3'],
+      scoreA: 15,
+      scoreB: 10,
+      winner: 'A' as const,
+      picaPicaRounds: [
+        {
+          // El primer duelo enfrenta a dos jugadores del mismo equipo (a1 y
+          // a2), en vez de uno de cada lado.
+          duels: [
+            { aId: 'a1', bId: 'a2', aName: 'A1', bName: 'A2', scoreA: 3, scoreB: 1 },
+            { aId: 'a2', bId: 'b2', aName: 'A2', bName: 'B2', scoreA: 1, scoreB: 2 },
+            { aId: 'a3', bId: 'b3', aName: 'A3', bName: 'B3', scoreA: 2, scoreB: 2 },
+          ],
+        },
+      ],
+    }
+    expect(validateMatchInput(malo)).toMatch(/un jugador de cada equipo/)
+  })
+
+  it('rechaza que las parejas de pica-pica cambien de una ronda a otra', () => {
+    const malo = {
+      teamAPlayerIds: ['a1', 'a2', 'a3'],
+      teamBPlayerIds: ['b1', 'b2', 'b3'],
+      scoreA: 15,
+      scoreB: 10,
+      winner: 'A' as const,
+      picaPicaRounds: [
+        {
+          duels: [
+            { aId: 'a1', bId: 'b1', aName: 'A1', bName: 'B1', scoreA: 3, scoreB: 1 },
+            { aId: 'a2', bId: 'b2', aName: 'A2', bName: 'B2', scoreA: 1, scoreB: 2 },
+            { aId: 'a3', bId: 'b3', aName: 'A3', bName: 'B3', scoreA: 2, scoreB: 2 },
+          ],
+        },
+        {
+          // a1 ahora enfrenta a b2 en vez de a b1: cambió la pareja.
+          duels: [
+            { aId: 'a1', bId: 'b2', aName: 'A1', bName: 'B2', scoreA: 1, scoreB: 1 },
+            { aId: 'a2', bId: 'b1', aName: 'A2', bName: 'B1', scoreA: 1, scoreB: 1 },
+            { aId: 'a3', bId: 'b3', aName: 'A3', bName: 'B3', scoreA: 1, scoreB: 1 },
+          ],
+        },
+      ],
+    }
+    expect(validateMatchInput(malo)).toMatch(/no pueden cambiar/)
   })
 })
 
@@ -86,83 +183,208 @@ function match(input: Partial<EloMatchInput> & { id: string }): EloMatchInput {
   }
 }
 
-describe('recomputeEloHistory', () => {
-  it('arranca a todos en 1000 y aplica el delta de equipo con K=36 (sin pica-pica)', () => {
-    const { ratings, rows } = recomputeEloHistory([match({ id: 'm1' })])
-    // E=0.5 para ambos, ganó A: delta A = round(36*0.5)=18, delta B = round(36*-0.5)=-18
-    expect(ratings.get('a')).toBe(1018)
-    expect(ratings.get('b')).toBe(982)
-    expect(rows).toEqual([
-      { matchId: 'm1', userId: 'a', eloBefore: 1000, eloTeamDelta: 18, eloPicaDelta: 0, eloAfter: 1018 },
-      { matchId: 'm1', userId: 'b', eloBefore: 1000, eloTeamDelta: -18, eloPicaDelta: 0, eloAfter: 982 },
-    ])
+function state(entries: Record<string, PlayerState>): Map<string, PlayerState> {
+  return new Map(Object.entries(entries))
+}
+
+// El documento pide tolerancia ±0,01 para sus ejemplos (sus propias tablas
+// están redondeadas a 2 decimales antes de sumarlas, así que encadenar nueva
+// de a un cálculo sin redondear puede diferir en el último centésimo).
+function expectCloseTo(actual: number, expected: number, tolerance = 0.01) {
+  expect(Math.abs(actual - expected)).toBeLessThanOrEqual(tolerance)
+}
+
+// Los 3 ejemplos de la sección 5 del documento de Elo (tolerancia ±0,01,
+// como pide el propio documento), probados directo contra computeMatchDeltas
+// con el "antes" exacto de cada tabla.
+describe('computeMatchDeltas — ejemplos del documento', () => {
+  it('ejemplo 1: 3v3 con pica-pica y un jugador nuevo', () => {
+    const before = state({
+      juan: { rating: 1100, gamesPlayed: 20 },
+      pedro: { rating: 1000, gamesPlayed: 3 }, // nuevo: ×1,5
+      ana: { rating: 1050, gamesPlayed: 12 },
+      lucas: { rating: 1000, gamesPlayed: 15 },
+      martin: { rating: 950, gamesPlayed: 8 },
+      sofi: { rating: 975, gamesPlayed: 30 },
+    })
+    const m: EloMatchInput = {
+      id: 'm1',
+      teamAPlayerIds: ['juan', 'pedro', 'ana'],
+      teamBPlayerIds: ['lucas', 'martin', 'sofi'],
+      winner: 'A',
+      picaPicaRounds: [
+        {
+          duels: [
+            { aId: 'juan', bId: 'lucas', aName: 'Juan', bName: 'Lucas', scoreA: 5, scoreB: 2 },
+            { aId: 'pedro', bId: 'martin', aName: 'Pedro', bName: 'Martín', scoreA: 1, scoreB: 4 },
+            { aId: 'ana', bId: 'sofi', aName: 'Ana', bName: 'Sofi', scoreA: 3, scoreB: 3 },
+          ],
+        },
+      ],
+    }
+    const rows = computeMatchDeltas(m, before)
+    const by = (id: string) => rows.find((r) => r.userId === id)!
+
+    expectCloseTo(by('juan').eloTeamDelta, 9.45)
+    expectCloseTo(by('juan').eloPicaDelta, 2.88)
+    expectCloseTo(by('juan').eloAfter, 1112.33)
+
+    expectCloseTo(by('pedro').eloTeamDelta, 14.17)
+    expectCloseTo(by('pedro').eloPicaDelta, -6.86)
+    expectCloseTo(by('pedro').eloAfter, 1007.31)
+
+    expectCloseTo(by('ana').eloTeamDelta, 9.45)
+    expectCloseTo(by('ana').eloPicaDelta, -0.85)
+    expectCloseTo(by('ana').eloAfter, 1058.6)
+
+    expectCloseTo(by('lucas').eloTeamDelta, -9.45)
+    expectCloseTo(by('lucas').eloPicaDelta, -2.88)
+    expectCloseTo(by('lucas').eloAfter, 987.67)
+
+    expectCloseTo(by('martin').eloTeamDelta, -9.45)
+    expectCloseTo(by('martin').eloPicaDelta, 4.57)
+    expectCloseTo(by('martin').eloAfter, 945.12)
+
+    expectCloseTo(by('sofi').eloTeamDelta, -9.45)
+    expectCloseTo(by('sofi').eloPicaDelta, 0.85)
+    expectCloseTo(by('sofi').eloAfter, 966.4)
   })
 
-  it('con pica-pica jugado, el K de equipo baja a 32 (sin el bonus +4)', () => {
-    const m = match({
-      id: 'm1',
-      picaPicaRounds: [{ duels: [{ aId: 'a', bId: 'b', aName: 'A', bName: 'B', scoreA: 5, scoreB: 2 }] }],
+  it('ejemplo 2: 2v2, gana el equipo con menos Elo', () => {
+    const before = state({
+      juan: { rating: 1100, gamesPlayed: 20 },
+      pedro: { rating: 1000, gamesPlayed: 10 },
+      lucas: { rating: 1000, gamesPlayed: 15 },
+      martin: { rating: 950, gamesPlayed: 8 },
     })
-    const { rows } = recomputeEloHistory([m])
-    const teamRowA = rows.find((r) => r.userId === 'a')!
-    expect(teamRowA.eloTeamDelta).toBe(16) // round(32*0.5)
+    const m: EloMatchInput = {
+      id: 'm1',
+      teamAPlayerIds: ['juan', 'pedro'],
+      teamBPlayerIds: ['lucas', 'martin'],
+      winner: 'B',
+      picaPicaRounds: [],
+    }
+    const rows = computeMatchDeltas(m, before)
+    const by = (id: string) => rows.find((r) => r.userId === id)!
+
+    expect(by('juan').eloAfter).toBeCloseTo(1080.6, 2)
+    expect(by('pedro').eloAfter).toBeCloseTo(980.6, 2)
+    expect(by('lucas').eloAfter).toBeCloseTo(1019.4, 2)
+    expect(by('martin').eloAfter).toBeCloseTo(969.4, 2)
+  })
+
+  it('ejemplo 3: 2v2 entre jugadores nuevos con el mismo Elo', () => {
+    const before = state({
+      a1: { rating: 1000, gamesPlayed: 0 },
+      a2: { rating: 1000, gamesPlayed: 0 },
+      b1: { rating: 1000, gamesPlayed: 0 },
+      b2: { rating: 1000, gamesPlayed: 0 },
+    })
+    const m: EloMatchInput = {
+      id: 'm1',
+      teamAPlayerIds: ['a1', 'a2'],
+      teamBPlayerIds: ['b1', 'b2'],
+      winner: 'A',
+      picaPicaRounds: [],
+    }
+    const rows = computeMatchDeltas(m, before)
+    for (const r of rows.filter((r) => r.userId.startsWith('a'))) expect(r.eloTeamDelta).toBe(24)
+    for (const r of rows.filter((r) => r.userId.startsWith('b'))) expect(r.eloTeamDelta).toBe(-24)
+  })
+
+  it('1 vs 1 (agregado fuera del documento original): K=40', () => {
+    const before = state({ a: { rating: 1000, gamesPlayed: 0 }, b: { rating: 1000, gamesPlayed: 0 } })
+    const m: EloMatchInput = { id: 'm1', teamAPlayerIds: ['a'], teamBPlayerIds: ['b'], winner: 'A', picaPicaRounds: [] }
+    const rows = computeMatchDeltas(m, before)
+    // E=0.5, K=40, mult=1.5 (0 partidos jugados): 40*1.5*0.5=30
+    expect(rows.find((r) => r.userId === 'a')!.eloTeamDelta).toBe(30)
+    expect(rows.find((r) => r.userId === 'b')!.eloTeamDelta).toBe(-30)
+  })
+})
+
+describe('recomputeEloHistory', () => {
+  it('arranca a todos en 1000 y encadena computeMatchDeltas partido a partido', () => {
+    const { ratings } = recomputeEloHistory([match({ id: 'm1', teamAPlayerIds: ['a'], teamBPlayerIds: ['b'] })])
+    // 1v1, ambos nuevos: K=40, mult=1.5, E=0.5 => delta=±30
+    expect(ratings.get('a')).toBe(1030)
+    expect(ratings.get('b')).toBe(970)
   })
 
   it('el pica-pica se calcula una sola vez por partido, sumando todas las rondas contra el mismo rival', () => {
     const m = match({
       id: 'm1',
+      teamAPlayerIds: ['a1', 'a2', 'a3'],
+      teamBPlayerIds: ['b1', 'b2', 'b3'],
       picaPicaRounds: [
-        { duels: [{ aId: 'a', bId: 'b', aName: 'A', bName: 'B', scoreA: 3, scoreB: 5 }] },
-        { duels: [{ aId: 'a', bId: 'b', aName: 'A', bName: 'B', scoreA: 4, scoreB: 1 }] },
+        {
+          duels: [
+            { aId: 'a1', bId: 'b1', aName: 'A', bName: 'B', scoreA: 3, scoreB: 5 },
+            { aId: 'a2', bId: 'b2', aName: 'A2', bName: 'B2', scoreA: 0, scoreB: 0 },
+            { aId: 'a3', bId: 'b3', aName: 'A3', bName: 'B3', scoreA: 0, scoreB: 0 },
+          ],
+        },
+        {
+          duels: [
+            { aId: 'a1', bId: 'b1', aName: 'A', bName: 'B', scoreA: 4, scoreB: 1 },
+            { aId: 'a2', bId: 'b2', aName: 'A2', bName: 'B2', scoreA: 0, scoreB: 0 },
+            { aId: 'a3', bId: 'b3', aName: 'A3', bName: 'B3', scoreA: 0, scoreB: 0 },
+          ],
+        },
       ],
     })
-    // Neto: a 7 - b 6 => gana a el pica-pica a pesar de haber perdido la primera ronda
+    // Neto entre a1/b1: a1 7 - b1 6 => gana a1 el pica-pica a pesar de haber
+    // perdido la primera ronda.
     const { rows } = recomputeEloHistory([m])
-    const picaRowA = rows.find((r) => r.userId === 'a')!
-    const picaRowB = rows.find((r) => r.userId === 'b')!
-    expect(picaRowA.eloPicaDelta).toBeGreaterThan(0)
-    expect(picaRowB.eloPicaDelta).toBeLessThan(0)
+    const picaRowA1 = rows.find((r) => r.userId === 'a1')!
+    const picaRowB1 = rows.find((r) => r.userId === 'b1')!
+    expect(picaRowA1.eloPicaDelta).toBeGreaterThan(0)
+    expect(picaRowB1.eloPicaDelta).toBeLessThan(0)
   })
 
-  it('un pica-pica 0-0 (nunca cargado) no mueve el Elo ni cuenta como cruce', () => {
-    const m1 = match({
-      id: 'm1',
-      picaPicaRounds: [{ duels: [{ aId: 'a', bId: 'b', aName: 'A', bName: 'B', scoreA: 0, scoreB: 0 }] }],
-    })
-    const { rows, picaCruces } = recomputeEloHistory([m1])
-    const picaRowA = rows.find((r) => r.userId === 'a')!
-    expect(picaRowA.eloPicaDelta).toBe(0)
-    expect(picaCruces.get('a')).toBeUndefined()
-  })
-
-  it('un pica-pica ganado por mucha diferencia mueve más el Elo que uno apretado (v2)', () => {
-    const apretado = match({
-      id: 'm1',
-      picaPicaRounds: [{ duels: [{ aId: 'a', bId: 'b', aName: 'A', bName: 'B', scoreA: 4, scoreB: 3 }] }],
-    })
-    const blowout = match({
-      id: 'm1',
-      picaPicaRounds: [{ duels: [{ aId: 'a', bId: 'b', aName: 'A', bName: 'B', scoreA: 10, scoreB: 1 }] }],
-    })
-    const apretadoDelta = recomputeEloHistory([apretado]).rows.find((r) => r.userId === 'a')!.eloPicaDelta
-    const blowoutDelta = recomputeEloHistory([blowout]).rows.find((r) => r.userId === 'a')!.eloPicaDelta
-    expect(blowoutDelta).toBeGreaterThan(apretadoDelta)
-  })
-
-  it('un empate en el pica-pica no cambia por el margen (margen siempre 0)', () => {
+  it('un pica-pica 0-0 (nunca cargado) no mueve el Elo', () => {
     const m = match({
       id: 'm1',
-      picaPicaRounds: [{ duels: [{ aId: 'a', bId: 'b', aName: 'A', bName: 'B', scoreA: 5, scoreB: 5 }] }],
+      teamAPlayerIds: ['a1', 'a2', 'a3'],
+      teamBPlayerIds: ['b1', 'b2', 'b3'],
+      picaPicaRounds: [
+        {
+          duels: [
+            { aId: 'a1', bId: 'b1', aName: 'A', bName: 'B', scoreA: 0, scoreB: 0 },
+            { aId: 'a2', bId: 'b2', aName: 'A2', bName: 'B2', scoreA: 0, scoreB: 0 },
+            { aId: 'a3', bId: 'b3', aName: 'A3', bName: 'B3', scoreA: 0, scoreB: 0 },
+          ],
+        },
+      ],
     })
     const { rows } = recomputeEloHistory([m])
-    expect(rows.find((r) => r.userId === 'a')!.eloPicaDelta).toBe(0)
-    expect(rows.find((r) => r.userId === 'b')!.eloPicaDelta).toBe(0)
+    expect(rows.find((r) => r.userId === 'a1')!.eloPicaDelta).toBe(0)
   })
 
   it('un duelo sin id de alguno de los dos lados se salta (partido viejo sin id guardado)', () => {
     const m = match({
       id: 'm1',
-      picaPicaRounds: [{ duels: [{ aName: 'A', bName: 'B', scoreA: 5, scoreB: 1 }] }],
+      teamAPlayerIds: ['a1', 'a2', 'a3'],
+      teamBPlayerIds: ['b1', 'b2', 'b3'],
+      picaPicaRounds: [
+        {
+          duels: [
+            { aName: 'A', bName: 'B', scoreA: 5, scoreB: 1 },
+            { aId: 'a2', bId: 'b2', aName: 'A2', bName: 'B2', scoreA: 0, scoreB: 0 },
+            { aId: 'a3', bId: 'b3', aName: 'A3', bName: 'B3', scoreA: 0, scoreB: 0 },
+          ],
+        },
+      ],
+    })
+    const { rows } = recomputeEloHistory([m])
+    expect(rows.find((r) => r.userId === 'a1')!.eloPicaDelta).toBe(0)
+  })
+
+  it('ignora el pica-pica si de alguna forma quedó guardado en un partido que no es 3v3', () => {
+    const m = match({
+      id: 'm1',
+      teamAPlayerIds: ['a'],
+      teamBPlayerIds: ['b'],
+      picaPicaRounds: [{ duels: [{ aId: 'a', bId: 'b', aName: 'A', bName: 'B', scoreA: 10, scoreB: 0 }] }],
     })
     const { rows } = recomputeEloHistory([m])
     expect(rows.find((r) => r.userId === 'a')!.eloPicaDelta).toBe(0)
@@ -176,13 +398,12 @@ describe('recomputeEloHistory', () => {
     const { ratings, rows } = recomputeEloHistory(matches)
     const m2RowA = rows.find((r) => r.matchId === 'm2' && r.userId === 'a')!
     // El before del segundo partido de "a" debe ser su after del primero, no 1000 de nuevo
-    expect(m2RowA.eloBefore).toBe(1018)
+    expect(m2RowA.eloBefore).toBe(1030)
     expect(ratings.get('a')).toBe(m2RowA.eloAfter)
   })
 
-  it('el K de equipo usa los partidos previos de CADA jugador, no un contador compartido', () => {
-    // "a" ya jugó varios partidos generales, más que CALIBRATION_GAMES (K
-    // baja a 24/28), "b" es nuevo (K=32/36)
+  it('el multiplicador de jugador nuevo usa los partidos previos de CADA jugador, no un contador compartido', () => {
+    // "a" ya jugó varios partidos generales (mult ×1), "b" es nuevo (mult ×1,5)
     const previos = Array.from({ length: 10 }, (_, i) =>
       match({ id: `prev-${i}`, teamAPlayerIds: ['a'], teamBPlayerIds: ['z'], winner: 'A' }),
     )
@@ -197,9 +418,9 @@ describe('recomputeEloHistory', () => {
     const m = match({ id: 'm1', teamAPlayerIds: ['a1', 'a2'], teamBPlayerIds: ['b1', 'b2'], winner: 'A' })
     const { rows } = recomputeEloHistory([m])
     for (const r of rows) expect(r.eloBefore).toBe(INITIAL_ELO)
-    // Todos arrancan iguales, E=0.5 para ambos equipos: mismo delta dentro de
-    // cada equipo (ganador +18, perdedor -18, con K=36 por no haber pica-pica)
-    expect(rows.filter((r) => r.userId.startsWith('a')).every((r) => r.eloTeamDelta === 18)).toBe(true)
-    expect(rows.filter((r) => r.userId.startsWith('b')).every((r) => r.eloTeamDelta === -18)).toBe(true)
+    // Todos arrancan iguales, E=0.5 para ambos equipos, 2v2 (K=32), todos
+    // nuevos (mult ×1,5): delta = round(32*1,5*0,5) = 24.
+    expect(rows.filter((r) => r.userId.startsWith('a')).every((r) => r.eloTeamDelta === 24)).toBe(true)
+    expect(rows.filter((r) => r.userId.startsWith('b')).every((r) => r.eloTeamDelta === -24)).toBe(true)
   })
 })

@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getPool } from '../_lib/db.js'
 import { ensureSchema } from '../_lib/ensureSchema.js'
 import { UUID_RE } from '../_lib/validation.js'
-import { CALIBRATION_GAMES, eloTierFromRating } from '../_lib/elo.js'
+import { CALIBRATION_GAMES, eloTierFromRating, roundElo } from '../_lib/elo.js'
 
 // Para no tener que entrar al perfil de cada uno solo para ver el tier: una
 // consulta aparte (en vez de sumarla a la de arriba) que, por cada jugador
@@ -27,6 +27,7 @@ async function attachTiers(pool: ReturnType<typeof getPool>, users: { id: string
   const playedByUserId = new Map(result.rows.map((r) => [r.user_id, Number(r.played)]))
   return users.map((u) => ({
     ...u,
+    elo_rating: roundElo(u.elo_rating),
     tier: eloTierFromRating(u.elo_rating),
     calibrating: (playedByUserId.get(u.id) ?? 0) < CALIBRATION_GAMES,
   }))
