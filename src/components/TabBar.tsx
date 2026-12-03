@@ -46,11 +46,12 @@ export function TabBar({ active, onChange }: { active: Tab; onChange: (t: Tab) =
               key={t.id}
               type="button"
               onClick={() => onChange(t.id)}
-              className="flex flex-col items-center gap-1 py-1 mx-1 rounded-xl transition-colors"
+              className="flex flex-col items-center gap-1 py-1 mx-1 rounded-xl border transition-colors"
               style={{
                 color,
                 opacity: isActive ? 1 : 0.6,
-                backgroundColor: isActive ? 'rgba(203, 170, 106, 0.12)' : 'transparent',
+                backgroundColor: isActive ? 'var(--color-wood-700)' : 'transparent',
+                borderColor: isActive ? 'var(--color-ember-600)' : 'transparent',
               }}
             >
               <t.Icon className="w-6 h-6" />
