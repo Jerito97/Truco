@@ -46,11 +46,17 @@ export function MatchLive({
             <button
               type="button"
               onClick={onOpenKak}
-              className="flex items-center gap-1 shrink-0"
-              style={{ color: 'var(--color-ember-500)' }}
+              className="flex items-center gap-1.5 shrink-0 rounded-full border px-3 py-1.5"
+              style={{
+                borderColor: 'var(--color-ember-600)',
+                backgroundColor: 'var(--color-wood-700)',
+                color: 'var(--color-ember-500)',
+              }}
             >
-              <ChatIcon className="w-4 h-4" />
-              <span className="text-xs font-bold whitespace-nowrap">Llamar a Kak</span>
+              <ChatIcon className="w-3.5 h-3.5" />
+              <span className="text-xs font-bold whitespace-nowrap" style={{ color: 'var(--color-paper-50)' }}>
+                Kak
+              </span>
             </button>
           )
         }
