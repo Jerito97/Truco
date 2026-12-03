@@ -65,11 +65,12 @@ export function DialogButtons({
         type="button"
         onClick={onConfirm}
         disabled={confirmDisabled}
-        className="py-2.5 rounded-xl font-bold border disabled:opacity-40"
-        style={{
-          borderColor: danger ? '#8a3f38' : 'var(--color-ember-600)',
-          color: danger ? '#d9695f' : 'var(--color-ember-500)',
-        }}
+        className="py-2.5 rounded-xl font-bold border-2 disabled:opacity-40"
+        style={
+          danger
+            ? { borderColor: '#8a3f38', color: '#d9695f' }
+            : { borderColor: 'var(--color-ember-600)', backgroundColor: 'var(--color-rojo-600)', color: 'var(--color-paper-50)' }
+        }
       >
         {confirmLabel}
       </button>
