@@ -21,14 +21,42 @@ function CircleButton({
       className="flex items-center justify-center rounded-full w-14 h-14 sm:w-16 sm:h-16 text-3xl sm:text-4xl font-bold select-none
         active:scale-95 transition-transform active:translate-y-[1px]
         disabled:opacity-30 disabled:pointer-events-none border-2"
-      style={{
-        backgroundColor: 'transparent',
-        borderColor: variant === 'add' ? 'var(--color-ember-600)' : 'var(--color-wood-600)',
-        color: variant === 'add' ? 'var(--color-ember-500)' : 'var(--color-paper-100)',
-      }}
+      style={
+        variant === 'add'
+          ? {
+              backgroundColor: 'var(--color-rojo-600)',
+              borderColor: 'var(--color-ember-600)',
+              color: 'var(--color-paper-50)',
+            }
+          : {
+              backgroundColor: 'transparent',
+              borderColor: 'var(--color-wood-600)',
+              color: 'var(--color-paper-100)',
+            }
+      }
     >
       {variant === 'add' ? '+' : '−'}
     </button>
+  )
+}
+
+// Sol de Mayo chico, puramente decorativo, centrado sobre la línea que separa
+// los fósforos de los dos equipos. pointer-events-none para que nunca se
+// coma el toque que tiene que llegar al botón de sumar punto de abajo.
+function SunEmblem() {
+  return (
+    <svg
+      viewBox="0 0 48 48"
+      className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-6 h-6 sm:w-7 sm:h-7 z-10"
+      aria-hidden="true"
+    >
+      <g fill="var(--color-ember-500)">
+        {Array.from({ length: 12 }).map((_, i) => (
+          <polygon key={i} points="24,2 27,13 21,13" transform={`rotate(${i * 30} 24 24)`} />
+        ))}
+      </g>
+      <circle cx="24" cy="24" r="11" fill="var(--color-wood-950)" stroke="var(--color-ember-500)" strokeWidth="2" />
+    </svg>
   )
 }
 
@@ -58,8 +86,12 @@ export function Scoreboard({
         <div className="flex items-center gap-1.5 min-w-0">
           {left.badge}
           <h3
-            className={`font-poster truncate ${size === 'compact' ? 'text-base' : 'text-lg sm:text-2xl'}`}
-            style={{ color: 'var(--color-paper-50)' }}
+            className={`font-poster truncate rounded-full border px-2.5 ${size === 'compact' ? 'text-base' : 'text-lg sm:text-2xl'}`}
+            style={{
+              color: 'var(--color-paper-50)',
+              backgroundColor: 'var(--color-wood-700)',
+              borderColor: 'var(--color-ember-600)',
+            }}
           >
             {left.label}
           </h3>
@@ -78,8 +110,12 @@ export function Scoreboard({
             {right.score}
           </span>
           <h3
-            className={`font-poster truncate text-right ${size === 'compact' ? 'text-base' : 'text-lg sm:text-2xl'}`}
-            style={{ color: 'var(--color-paper-50)' }}
+            className={`font-poster truncate text-right rounded-full border px-2.5 ${size === 'compact' ? 'text-base' : 'text-lg sm:text-2xl'}`}
+            style={{
+              color: 'var(--color-paper-50)',
+              backgroundColor: 'var(--color-wood-700)',
+              borderColor: 'var(--color-ember-600)',
+            }}
           >
             {right.label}
           </h3>
@@ -96,7 +132,8 @@ export function Scoreboard({
         {/* Todo el lado izquierdo/derecho de los fósforos suma un punto, no solo el
             recuadro chico de cada columna: es un blanco de toque mucho más grande
             que los botones +/-. El borde reemplaza al divisor central que había antes. */}
-        <div className="flex-1 min-w-0 flex items-stretch">
+        <div className="relative flex-1 min-w-0 flex items-stretch">
+          <SunEmblem />
           <button
             type="button"
             onClick={left.onAdd}
