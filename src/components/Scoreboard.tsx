@@ -93,8 +93,11 @@ export function Scoreboard({
       </div>
 
       <div className="flex-1 min-h-0 flex items-stretch">
-        <div className="flex flex-col justify-center gap-3 sm:gap-4 pr-2 sm:pr-3">
+        <div className="flex flex-col items-center justify-center gap-1.5 sm:gap-2 pr-2 sm:pr-3">
           <CircleButton onClick={left.onAdd} variant="add" label={`Sumar punto a ${left.label}`} />
+          <span className="font-num font-bold text-lg sm:text-xl" style={{ color: 'var(--color-ember-500)' }}>
+            {left.score}
+          </span>
           <CircleButton onClick={left.onSub} variant="sub" label={`Restar punto a ${left.label}`} disabled={left.score <= 0} />
         </div>
 
@@ -107,33 +110,26 @@ export function Scoreboard({
             type="button"
             onClick={left.onAdd}
             aria-label={`Sumar punto a ${left.label}`}
-            className="flex-1 min-w-0 flex flex-col items-end pr-3 sm:pr-5 active:scale-[0.98] transition-transform"
+            className="flex-1 min-w-0 flex justify-end pr-3 sm:pr-5 active:scale-[0.98] transition-transform"
             style={{ borderRight: '1px solid rgba(94, 61, 21, 0.4)' }}
           >
-            <span className="font-num font-bold text-lg sm:text-xl shrink-0 mb-1" style={{ color: 'var(--color-ember-500)' }}>
-              {left.score}
-            </span>
-            <div className="flex-1 min-h-0 w-full flex justify-end">
-              <ScoreColumn score={left.score} align="left" />
-            </div>
+            <ScoreColumn score={left.score} align="left" />
           </button>
           <button
             type="button"
             onClick={right.onAdd}
             aria-label={`Sumar punto a ${right.label}`}
-            className="flex-1 min-w-0 flex flex-col items-start pl-3 sm:pl-5 active:scale-[0.98] transition-transform"
+            className="flex-1 min-w-0 flex justify-start pl-3 sm:pl-5 active:scale-[0.98] transition-transform"
           >
-            <span className="font-num font-bold text-lg sm:text-xl shrink-0 mb-1" style={{ color: 'var(--color-ember-500)' }}>
-              {right.score}
-            </span>
-            <div className="flex-1 min-h-0 w-full flex justify-start">
-              <ScoreColumn score={right.score} align="right" />
-            </div>
+            <ScoreColumn score={right.score} align="right" />
           </button>
         </div>
 
-        <div className="flex flex-col justify-center gap-3 sm:gap-4 pl-2 sm:pl-3">
+        <div className="flex flex-col items-center justify-center gap-1.5 sm:gap-2 pl-2 sm:pl-3">
           <CircleButton onClick={right.onAdd} variant="add" label={`Sumar punto a ${right.label}`} />
+          <span className="font-num font-bold text-lg sm:text-xl" style={{ color: 'var(--color-ember-500)' }}>
+            {right.score}
+          </span>
           <CircleButton onClick={right.onSub} variant="sub" label={`Restar punto a ${right.label}`} disabled={right.score <= 0} />
         </div>
       </div>
