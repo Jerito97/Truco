@@ -1,13 +1,12 @@
 import type { ReactNode } from 'react'
 import { BackIcon } from './icons'
-import { FileteFlourish } from './FileteFlourish'
 
 // Encabezado ornamental para las pantallas de nivel superior que no tienen
 // botón de "volver" (se llega a ellas desde la barra de abajo, no
-// navegando): un cartel de papel con el kicker, el título y una voluta de
-// filete debajo, para que el título no quede flotando sin ancla visual.
-// También sirve para pantallas navegadas con "volver" (onBack) que quieran
-// el mismo tratamiento de título.
+// navegando): un cartelito de papel ajustado al kicker + título, nada más
+// — sin ocupar más lugar del que el texto necesita. También sirve para
+// pantallas navegadas con "volver" (onBack) que quieran el mismo
+// tratamiento de título.
 export function ScreenHeader({
   title,
   kicker = 'OSOBUCO',
@@ -35,21 +34,20 @@ export function ScreenHeader({
           </button>
         )}
         <div
-          className="paper-card inline-block max-w-[calc(100%-4.5rem)] rounded-2xl px-6 py-2.5"
+          className="paper-card inline-block max-w-[calc(100%-4.5rem)] rounded-xl px-4 py-1"
           style={{ borderColor: 'var(--color-ember-600)' }}
         >
           {kicker && (
             <p
-              className="text-[10px] font-bold uppercase opacity-80"
-              style={{ color: 'var(--color-rojo-600)', letterSpacing: '0.3em' }}
+              className="text-[9px] font-bold uppercase opacity-80"
+              style={{ color: 'var(--color-rojo-600)', letterSpacing: '0.25em' }}
             >
               {kicker}
             </p>
           )}
-          <h2 className="font-poster text-2xl mt-0.5 truncate" style={{ color: 'var(--color-wood-900)' }}>
+          <h2 className="font-poster text-2xl truncate" style={{ color: 'var(--color-wood-900)' }}>
             {title}
           </h2>
-          <FileteFlourish className="w-36 h-5 mx-auto mt-1" />
         </div>
         {action && <div className="absolute right-0 top-1/2 -translate-y-1/2">{action}</div>}
       </div>
