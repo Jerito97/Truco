@@ -102,8 +102,12 @@ export function KakChat({ onBack }: { onBack: () => void }) {
             onClick={submit}
             disabled={!draft.trim() || loading}
             aria-label="Enviar"
-            className="w-11 h-11 shrink-0 rounded-full border flex items-center justify-center disabled:opacity-40"
-            style={{ borderColor: 'var(--color-ember-600)', color: 'var(--color-ember-500)' }}
+            className="w-11 h-11 shrink-0 rounded-full border-2 flex items-center justify-center disabled:opacity-40"
+            style={{
+              borderColor: 'var(--color-ember-600)',
+              backgroundColor: 'var(--color-rojo-600)',
+              color: 'var(--color-paper-50)',
+            }}
           >
             <ChatIcon className="w-5 h-5" />
           </button>

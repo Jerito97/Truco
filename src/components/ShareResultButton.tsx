@@ -51,7 +51,7 @@ export function ShareResultButton({
 
   const toneStyle =
     tone === 'ember'
-      ? { borderColor: 'var(--color-ember-600)', color: 'var(--color-ember-500)' }
+      ? { borderColor: 'var(--color-ember-600)', backgroundColor: 'var(--color-wood-700)', color: 'var(--color-paper-50)' }
       : { borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }
 
   return (

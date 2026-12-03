@@ -37,8 +37,13 @@ export function MatchRow({ match, onSelect }: { match: FinishedMatch; onSelect: 
 
       <div className="w-px h-10 shrink-0" style={{ backgroundColor: 'rgba(203, 170, 106, 0.2)' }} />
 
-      <span className="font-num font-bold shrink-0 pl-1" style={{ color: 'var(--color-ember-500)' }}>
-        {match.score_a} - {match.score_b}
+      {/* El número del que ganó en dorado y el del que perdió en el mismo
+          rojo apagado que ya se usa para un delta de Elo negativo: de un
+          vistazo se ve quién ganó sin tener que leer los nombres. */}
+      <span className="font-num font-bold shrink-0 pl-1">
+        <span style={{ color: aWins ? 'var(--color-ember-500)' : '#d9695f' }}>{match.score_a}</span>
+        <span className="opacity-50"> - </span>
+        <span style={{ color: aWins ? '#d9695f' : 'var(--color-ember-500)' }}>{match.score_b}</span>
       </span>
       <ChevronRightIcon className="w-4 h-4 shrink-0 opacity-40" style={{ color: 'var(--color-paper-100)' }} />
     </button>

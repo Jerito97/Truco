@@ -25,10 +25,11 @@ function MiniButton({
       aria-label={label}
       className="flex items-center justify-center rounded-full w-8 h-8 text-lg font-bold select-none
         active:scale-95 transition-transform disabled:opacity-30 border"
-      style={{
-        borderColor: variant === 'add' ? 'var(--color-ember-600)' : 'var(--color-wood-600)',
-        color: variant === 'add' ? 'var(--color-ember-500)' : 'var(--color-paper-100)',
-      }}
+      style={
+        variant === 'add'
+          ? { backgroundColor: 'var(--color-rojo-600)', borderColor: 'var(--color-ember-600)', color: 'var(--color-paper-50)' }
+          : { backgroundColor: 'transparent', borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }
+      }
     >
       {variant === 'add' ? '+' : '−'}
     </button>
@@ -201,8 +202,12 @@ export function PicaPica({
         <button
           type="button"
           onClick={onClose}
-          className="w-full py-2.5 rounded-xl font-bold border"
-          style={{ borderColor: 'var(--color-ember-600)', color: 'var(--color-ember-500)' }}
+          className="w-full py-2.5 rounded-xl font-bold border-2"
+          style={{
+            borderColor: 'var(--color-ember-600)',
+            backgroundColor: 'var(--color-rojo-600)',
+            color: 'var(--color-paper-50)',
+          }}
         >
           Cerrar ronda
         </button>

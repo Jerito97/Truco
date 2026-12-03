@@ -56,8 +56,12 @@ export function TournamentsListScreen({
       <button
         type="button"
         onClick={onCreateNew}
-        className="w-full flex items-center justify-center gap-2 py-3 rounded-xl font-poster text-lg tracking-wide border"
-        style={{ borderColor: 'var(--color-ember-600)', color: 'var(--color-ember-500)' }}
+        className="w-full flex items-center justify-center gap-2 py-3 rounded-xl font-poster text-lg tracking-wide border-2"
+        style={{
+          borderColor: 'var(--color-ember-600)',
+          backgroundColor: 'var(--color-rojo-600)',
+          color: 'var(--color-paper-50)',
+        }}
       >
         <PlusIcon className="w-5 h-5" />
         Nuevo torneo

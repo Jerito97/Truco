@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { ScoreColumn } from './ScoreColumn'
+import { SunEmblem } from './SunEmblem'
 
 function CircleButton({
   onClick,
@@ -21,11 +22,19 @@ function CircleButton({
       className="flex items-center justify-center rounded-full w-14 h-14 sm:w-16 sm:h-16 text-3xl sm:text-4xl font-bold select-none
         active:scale-95 transition-transform active:translate-y-[1px]
         disabled:opacity-30 disabled:pointer-events-none border-2"
-      style={{
-        backgroundColor: 'transparent',
-        borderColor: variant === 'add' ? 'var(--color-ember-600)' : 'var(--color-wood-600)',
-        color: variant === 'add' ? 'var(--color-ember-500)' : 'var(--color-paper-100)',
-      }}
+      style={
+        variant === 'add'
+          ? {
+              backgroundColor: 'var(--color-rojo-600)',
+              borderColor: 'var(--color-ember-600)',
+              color: 'var(--color-paper-50)',
+            }
+          : {
+              backgroundColor: 'transparent',
+              borderColor: 'var(--color-wood-600)',
+              color: 'var(--color-paper-100)',
+            }
+      }
     >
       {variant === 'add' ? '+' : '−'}
     </button>
@@ -58,28 +67,24 @@ export function Scoreboard({
         <div className="flex items-center gap-1.5 min-w-0">
           {left.badge}
           <h3
-            className={`font-poster truncate ${size === 'compact' ? 'text-base' : 'text-lg sm:text-2xl'}`}
-            style={{ color: 'var(--color-paper-50)' }}
+            className={`font-poster truncate rounded-full border px-2.5 ${size === 'compact' ? 'text-base' : 'text-lg sm:text-2xl'}`}
+            style={{
+              color: 'var(--color-paper-50)',
+              backgroundColor: 'var(--color-wood-700)',
+              borderColor: 'var(--color-ember-600)',
+            }}
           >
             {left.label}
           </h3>
-          <span
-            className={`font-num font-bold ${size === 'compact' ? 'text-xl' : 'text-2xl sm:text-3xl'}`}
-            style={{ color: 'var(--color-ember-500)' }}
-          >
-            {left.score}
-          </span>
         </div>
-        <div className="flex items-center gap-1.5 justify-end min-w-0">
-          <span
-            className={`font-num font-bold ${size === 'compact' ? 'text-xl' : 'text-2xl sm:text-3xl'}`}
-            style={{ color: 'var(--color-ember-500)' }}
-          >
-            {right.score}
-          </span>
+        <div className="flex items-center justify-end gap-1.5 min-w-0">
           <h3
-            className={`font-poster truncate text-right ${size === 'compact' ? 'text-base' : 'text-lg sm:text-2xl'}`}
-            style={{ color: 'var(--color-paper-50)' }}
+            className={`font-poster truncate text-right rounded-full border px-2.5 ${size === 'compact' ? 'text-base' : 'text-lg sm:text-2xl'}`}
+            style={{
+              color: 'var(--color-paper-50)',
+              backgroundColor: 'var(--color-wood-700)',
+              borderColor: 'var(--color-ember-600)',
+            }}
           >
             {right.label}
           </h3>
@@ -93,10 +98,20 @@ export function Scoreboard({
           <CircleButton onClick={left.onSub} variant="sub" label={`Restar punto a ${left.label}`} disabled={left.score <= 0} />
         </div>
 
+        {/* El número va en el huequito que queda entre los botones +/- y los
+            fósforos, a la altura del sol — ni pegado al nombre de arriba ni
+            metido en la columna de fósforos. */}
+        <div className="flex items-center px-1">
+          <span className="font-num font-bold text-lg sm:text-xl" style={{ color: 'var(--color-ember-500)' }}>
+            {left.score}
+          </span>
+        </div>
+
         {/* Todo el lado izquierdo/derecho de los fósforos suma un punto, no solo el
             recuadro chico de cada columna: es un blanco de toque mucho más grande
             que los botones +/-. El borde reemplaza al divisor central que había antes. */}
-        <div className="flex-1 min-w-0 flex items-stretch">
+        <div className="relative flex-1 min-w-0 flex items-stretch">
+          <SunEmblem className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-6 h-6 sm:w-7 sm:h-7 z-10" />
           <button
             type="button"
             onClick={left.onAdd}
@@ -114,6 +129,12 @@ export function Scoreboard({
           >
             <ScoreColumn score={right.score} align="right" />
           </button>
+        </div>
+
+        <div className="flex items-center px-1">
+          <span className="font-num font-bold text-lg sm:text-xl" style={{ color: 'var(--color-ember-500)' }}>
+            {right.score}
+          </span>
         </div>
 
         <div className="flex flex-col justify-center gap-3 sm:gap-4 pl-2 sm:pl-3">
