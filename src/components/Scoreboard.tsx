@@ -64,51 +64,31 @@ export function Scoreboard({
         className="grid grid-cols-2 gap-2 pb-3 mb-4 border-b shrink-0"
         style={{ borderColor: 'rgba(203, 170, 106, 0.25)' }}
       >
-        {/* justify-between separa el grupo nombre+chapita del número: así el
-            número queda siempre a la misma distancia del centro, sin
-            importar si el nombre del equipo es largo ("Nosotros") o corto
-            ("Ellos") — antes el número se corría según el ancho del nombre. */}
-        <div className="flex items-center justify-between gap-1.5 min-w-0">
-          <div className="flex items-center gap-1.5 min-w-0">
-            {left.badge}
-            <h3
-              className={`font-poster truncate rounded-full border px-2.5 ${size === 'compact' ? 'text-base' : 'text-lg sm:text-2xl'}`}
-              style={{
-                color: 'var(--color-paper-50)',
-                backgroundColor: 'var(--color-wood-700)',
-                borderColor: 'var(--color-ember-600)',
-              }}
-            >
-              {left.label}
-            </h3>
-          </div>
-          <span
-            className={`font-num font-bold shrink-0 ${size === 'compact' ? 'text-xl' : 'text-2xl sm:text-3xl'}`}
-            style={{ color: 'var(--color-ember-500)' }}
+        <div className="flex items-center gap-1.5 min-w-0">
+          {left.badge}
+          <h3
+            className={`font-poster truncate rounded-full border px-2.5 ${size === 'compact' ? 'text-base' : 'text-lg sm:text-2xl'}`}
+            style={{
+              color: 'var(--color-paper-50)',
+              backgroundColor: 'var(--color-wood-700)',
+              borderColor: 'var(--color-ember-600)',
+            }}
           >
-            {left.score}
-          </span>
+            {left.label}
+          </h3>
         </div>
-        <div className="flex items-center justify-between gap-1.5 min-w-0">
-          <span
-            className={`font-num font-bold shrink-0 ${size === 'compact' ? 'text-xl' : 'text-2xl sm:text-3xl'}`}
-            style={{ color: 'var(--color-ember-500)' }}
+        <div className="flex items-center justify-end gap-1.5 min-w-0">
+          <h3
+            className={`font-poster truncate text-right rounded-full border px-2.5 ${size === 'compact' ? 'text-base' : 'text-lg sm:text-2xl'}`}
+            style={{
+              color: 'var(--color-paper-50)',
+              backgroundColor: 'var(--color-wood-700)',
+              borderColor: 'var(--color-ember-600)',
+            }}
           >
-            {right.score}
-          </span>
-          <div className="flex items-center gap-1.5 min-w-0">
-            <h3
-              className={`font-poster truncate text-right rounded-full border px-2.5 ${size === 'compact' ? 'text-base' : 'text-lg sm:text-2xl'}`}
-              style={{
-                color: 'var(--color-paper-50)',
-                backgroundColor: 'var(--color-wood-700)',
-                borderColor: 'var(--color-ember-600)',
-              }}
-            >
-              {right.label}
-            </h3>
-            {right.badge}
-          </div>
+            {right.label}
+          </h3>
+          {right.badge}
         </div>
       </div>
 
@@ -127,18 +107,28 @@ export function Scoreboard({
             type="button"
             onClick={left.onAdd}
             aria-label={`Sumar punto a ${left.label}`}
-            className="flex-1 min-w-0 flex justify-end pr-3 sm:pr-5 active:scale-[0.98] transition-transform"
+            className="flex-1 min-w-0 flex flex-col items-end pr-3 sm:pr-5 active:scale-[0.98] transition-transform"
             style={{ borderRight: '1px solid rgba(94, 61, 21, 0.4)' }}
           >
-            <ScoreColumn score={left.score} align="left" />
+            <span className="font-num font-bold text-lg sm:text-xl shrink-0 mb-1" style={{ color: 'var(--color-ember-500)' }}>
+              {left.score}
+            </span>
+            <div className="flex-1 min-h-0 w-full flex justify-end">
+              <ScoreColumn score={left.score} align="left" />
+            </div>
           </button>
           <button
             type="button"
             onClick={right.onAdd}
             aria-label={`Sumar punto a ${right.label}`}
-            className="flex-1 min-w-0 flex justify-start pl-3 sm:pl-5 active:scale-[0.98] transition-transform"
+            className="flex-1 min-w-0 flex flex-col items-start pl-3 sm:pl-5 active:scale-[0.98] transition-transform"
           >
-            <ScoreColumn score={right.score} align="right" />
+            <span className="font-num font-bold text-lg sm:text-xl shrink-0 mb-1" style={{ color: 'var(--color-ember-500)' }}>
+              {right.score}
+            </span>
+            <div className="flex-1 min-h-0 w-full flex justify-start">
+              <ScoreColumn score={right.score} align="right" />
+            </div>
           </button>
         </div>
 
