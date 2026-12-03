@@ -64,43 +64,51 @@ export function Scoreboard({
         className="grid grid-cols-2 gap-2 pb-3 mb-4 border-b shrink-0"
         style={{ borderColor: 'rgba(203, 170, 106, 0.25)' }}
       >
-        <div className="flex items-center gap-1.5 min-w-0">
-          {left.badge}
-          <h3
-            className={`font-poster truncate rounded-full border px-2.5 ${size === 'compact' ? 'text-base' : 'text-lg sm:text-2xl'}`}
-            style={{
-              color: 'var(--color-paper-50)',
-              backgroundColor: 'var(--color-wood-700)',
-              borderColor: 'var(--color-ember-600)',
-            }}
-          >
-            {left.label}
-          </h3>
+        {/* justify-between separa el grupo nombre+chapita del número: así el
+            número queda siempre a la misma distancia del centro, sin
+            importar si el nombre del equipo es largo ("Nosotros") o corto
+            ("Ellos") — antes el número se corría según el ancho del nombre. */}
+        <div className="flex items-center justify-between gap-1.5 min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0">
+            {left.badge}
+            <h3
+              className={`font-poster truncate rounded-full border px-2.5 ${size === 'compact' ? 'text-base' : 'text-lg sm:text-2xl'}`}
+              style={{
+                color: 'var(--color-paper-50)',
+                backgroundColor: 'var(--color-wood-700)',
+                borderColor: 'var(--color-ember-600)',
+              }}
+            >
+              {left.label}
+            </h3>
+          </div>
           <span
-            className={`font-num font-bold ${size === 'compact' ? 'text-xl' : 'text-2xl sm:text-3xl'}`}
+            className={`font-num font-bold shrink-0 ${size === 'compact' ? 'text-xl' : 'text-2xl sm:text-3xl'}`}
             style={{ color: 'var(--color-ember-500)' }}
           >
             {left.score}
           </span>
         </div>
-        <div className="flex items-center gap-1.5 justify-end min-w-0">
+        <div className="flex items-center justify-between gap-1.5 min-w-0">
           <span
-            className={`font-num font-bold ${size === 'compact' ? 'text-xl' : 'text-2xl sm:text-3xl'}`}
+            className={`font-num font-bold shrink-0 ${size === 'compact' ? 'text-xl' : 'text-2xl sm:text-3xl'}`}
             style={{ color: 'var(--color-ember-500)' }}
           >
             {right.score}
           </span>
-          <h3
-            className={`font-poster truncate text-right rounded-full border px-2.5 ${size === 'compact' ? 'text-base' : 'text-lg sm:text-2xl'}`}
-            style={{
-              color: 'var(--color-paper-50)',
-              backgroundColor: 'var(--color-wood-700)',
-              borderColor: 'var(--color-ember-600)',
-            }}
-          >
-            {right.label}
-          </h3>
-          {right.badge}
+          <div className="flex items-center gap-1.5 min-w-0">
+            <h3
+              className={`font-poster truncate text-right rounded-full border px-2.5 ${size === 'compact' ? 'text-base' : 'text-lg sm:text-2xl'}`}
+              style={{
+                color: 'var(--color-paper-50)',
+                backgroundColor: 'var(--color-wood-700)',
+                borderColor: 'var(--color-ember-600)',
+              }}
+            >
+              {right.label}
+            </h3>
+            {right.badge}
+          </div>
         </div>
       </div>
 
