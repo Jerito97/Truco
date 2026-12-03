@@ -1,19 +1,25 @@
+@import url('https://fonts.googleapis.com/css2?family=Rye&display=swap');
 @import "tailwindcss";
 
+/* ===== DEMO VISUAL — "Caminito" =====
+   Prueba de una dirección visual nueva (navy + papel + rojo/dorado,
+   tipografía con carácter de cartel). Solo toca esta hoja de tokens: la
+   estructura, los componentes y la lógica quedan exactamente igual. Pensado
+   para tirarse abajo entero si no convence — nada de esto se mergea solo. */
 @theme {
-  --font-poster: Georgia, 'Iowan Old Style', 'Palatino Linotype', Palatino, serif;
+  --font-poster: 'Rye', Georgia, 'Iowan Old Style', 'Palatino Linotype', Palatino, serif;
   --font-num: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 
-  /* Madera cálida oscura + dorado, estilo mesa de naipes */
-  --color-wood-950: #1a1108;
-  --color-wood-900: #241708;
-  --color-wood-800: #33210c;
-  --color-wood-700: #472e10;
-  --color-wood-600: #5e3d15;
-  --color-wood-300: #cbaa6a;
+  /* Antes: madera cálida oscura + dorado. Ahora: azul noche porteño. */
+  --color-wood-950: #16263d;
+  --color-wood-900: #0f1c30;
+  --color-wood-800: #0c1726;
+  --color-wood-700: #223955;
+  --color-wood-600: #33506f;
+  --color-wood-300: #7fa0bd;
 
   --color-paper-50: #fdf6e6;
-  --color-paper-100: #f5e8cc;
+  --color-paper-100: #f2e3c3;
   --color-paper-200: #ead4a3;
   --color-paper-300: #dcbd76;
 
@@ -26,6 +32,13 @@
   /* Segundo color para distinguir al otro equipo en el gráfico de
      progresión (Nosotros ya usa el dorado/ascua de siempre). */
   --color-sky-500: #3987e5;
+
+  /* Nuevos, todavía sin usar en ningún componente — quedan listos para la
+     segunda pasada (ribbons, ManoBadge, filete) si esta base convence. */
+  --color-rojo-500: #c9493a;
+  --color-rojo-600: #a6342f;
+  --color-verde-500: #4a9c74;
+  --color-verde-600: #336b4f;
 }
 
 html,
