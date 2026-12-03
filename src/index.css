@@ -70,11 +70,12 @@ body {
   /* Textura de fondo tipo reja/fileteado: dos grillas de líneas diagonales
      que se cruzan. Son gradientes de CSS, no una imagen — matemáticamente
      infinitos, así que no hay costura de mosaico posible (a diferencia de
-     repetir una foto o un SVG en tiles). Muy sutil a propósito (4% de
-     opacidad) para no competir con el texto ni los fósforos. */
+     repetir una foto o un SVG en tiles). Muy sutil a propósito (apenas se
+     nota, es "que haya algo" más que una textura marcada) para no competir
+     con el texto ni los fósforos. */
   background-image:
-    repeating-linear-gradient(45deg, rgba(203, 170, 106, 0.045) 0px, rgba(203, 170, 106, 0.045) 1px, transparent 1px, transparent 28px),
-    repeating-linear-gradient(-45deg, rgba(203, 170, 106, 0.045) 0px, rgba(203, 170, 106, 0.045) 1px, transparent 1px, transparent 28px);
+    repeating-linear-gradient(45deg, rgba(203, 170, 106, 0.018) 0px, rgba(203, 170, 106, 0.018) 1px, transparent 1px, transparent 34px),
+    repeating-linear-gradient(-45deg, rgba(203, 170, 106, 0.018) 0px, rgba(203, 170, 106, 0.018) 1px, transparent 1px, transparent 34px);
   color: var(--color-paper-100);
   font-family: var(--font-num);
 }
