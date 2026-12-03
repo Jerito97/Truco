@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { ScoreColumn } from './ScoreColumn'
+import { SunEmblem } from './SunEmblem'
 
 function CircleButton({
   onClick,
@@ -37,26 +38,6 @@ function CircleButton({
     >
       {variant === 'add' ? '+' : '−'}
     </button>
-  )
-}
-
-// Sol de Mayo chico, puramente decorativo, centrado sobre la línea que separa
-// los fósforos de los dos equipos. pointer-events-none para que nunca se
-// coma el toque que tiene que llegar al botón de sumar punto de abajo.
-function SunEmblem() {
-  return (
-    <svg
-      viewBox="0 0 48 48"
-      className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-6 h-6 sm:w-7 sm:h-7 z-10"
-      aria-hidden="true"
-    >
-      <g fill="var(--color-ember-500)">
-        {Array.from({ length: 12 }).map((_, i) => (
-          <polygon key={i} points="24,2 27,13 21,13" transform={`rotate(${i * 30} 24 24)`} />
-        ))}
-      </g>
-      <circle cx="24" cy="24" r="11" fill="var(--color-wood-950)" stroke="var(--color-ember-500)" strokeWidth="2" />
-    </svg>
   )
 }
 
@@ -133,7 +114,7 @@ export function Scoreboard({
             recuadro chico de cada columna: es un blanco de toque mucho más grande
             que los botones +/-. El borde reemplaza al divisor central que había antes. */}
         <div className="relative flex-1 min-w-0 flex items-stretch">
-          <SunEmblem />
+          <SunEmblem className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-6 h-6 sm:w-7 sm:h-7 z-10" />
           <button
             type="button"
             onClick={left.onAdd}

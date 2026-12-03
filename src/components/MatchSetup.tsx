@@ -237,8 +237,12 @@ export function MatchSetup({
           type="button"
           onClick={handleStart}
           disabled={!canStart}
-          className="w-full py-3 rounded-xl font-poster text-xl tracking-wide border disabled:opacity-30"
-          style={{ borderColor: 'var(--color-ember-600)', color: 'var(--color-ember-500)' }}
+          className="w-full py-3 rounded-xl font-poster text-xl tracking-wide border-2 disabled:opacity-30"
+          style={{
+            borderColor: 'var(--color-ember-600)',
+            backgroundColor: 'var(--color-rojo-600)',
+            color: 'var(--color-paper-50)',
+          }}
         >
           Empezar partido
         </button>

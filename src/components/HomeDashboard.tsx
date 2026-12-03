@@ -37,21 +37,21 @@ export function HomeDashboard({
         <button
           type="button"
           onClick={activeMatch ? onResumeMatch : onNewMatch}
-          className="w-full flex items-center gap-4 rounded-2xl px-4 py-4 text-left border"
-          style={{ borderColor: 'rgba(203, 170, 106, 0.35)', backgroundColor: 'rgba(203, 170, 106, 0.05)' }}
+          className="w-full flex items-center gap-4 rounded-2xl px-4 py-4 text-left border-2"
+          style={{ borderColor: 'var(--color-ember-600)', backgroundColor: 'var(--color-rojo-600)' }}
         >
-          <PeopleIcon className="w-7 h-7 shrink-0" style={{ color: 'var(--color-ember-500)' }} />
+          <PeopleIcon className="w-7 h-7 shrink-0" style={{ color: 'var(--color-paper-50)' }} />
           <div className="flex-1 min-w-0">
             <p className="font-poster text-lg" style={{ color: 'var(--color-paper-50)' }}>
               {activeMatch ? 'Partido en curso' : 'Nuevo partido'}
             </p>
           </div>
           {activeMatch && (
-            <span className="font-num text-sm font-bold shrink-0" style={{ color: 'var(--color-ember-500)' }}>
+            <span className="font-num text-sm font-bold shrink-0" style={{ color: 'var(--color-paper-50)' }}>
               {activeMatch.scoreA} – {activeMatch.scoreB}
             </span>
           )}
-          <ChevronRightIcon className="w-5 h-5 shrink-0 opacity-50" style={{ color: 'var(--color-paper-100)' }} />
+          <ChevronRightIcon className="w-5 h-5 shrink-0 opacity-70" style={{ color: 'var(--color-paper-50)' }} />
         </button>
 
         {activeMatch && (

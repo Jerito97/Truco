@@ -377,8 +377,12 @@ export function TeamPicker({
           type="button"
           onClick={() => onConfirm(selected, known)}
           disabled={remaining > 0}
-          className="w-full max-w-md mx-auto flex items-center justify-center gap-2 py-3.5 rounded-xl font-poster text-lg tracking-wide border disabled:opacity-50"
-          style={{ borderColor: 'var(--color-ember-600)', color: 'var(--color-ember-500)' }}
+          className="w-full max-w-md mx-auto flex items-center justify-center gap-2 py-3.5 rounded-xl font-poster text-lg tracking-wide border-2 disabled:opacity-50"
+          style={{
+            borderColor: 'var(--color-ember-600)',
+            backgroundColor: remaining > 0 ? 'transparent' : 'var(--color-rojo-600)',
+            color: remaining > 0 ? 'var(--color-ember-500)' : 'var(--color-paper-50)',
+          }}
         >
           <CardsIcon className="w-5 h-5" />
           {remaining > 0 ? `Seleccioná ${remaining} jugador${remaining === 1 ? '' : 'es'}` : 'Confirmar equipo'}
