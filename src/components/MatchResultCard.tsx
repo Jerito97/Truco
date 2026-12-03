@@ -3,6 +3,7 @@ import { ClockIcon, TrophyIcon } from './icons'
 import { aggregatePicaPicaRounds } from '../lib/picaPica'
 import { formatDuration } from '../lib/formatDuration'
 import { MatchProgressionChart } from './MatchProgressionChart'
+import { SunEmblem } from './SunEmblem'
 
 const LOST_COLOR = '#d9695f'
 
@@ -61,12 +62,20 @@ export function MatchResultCard({
           ¡Ganó {winnerName}!
         </h2>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="relative grid grid-cols-2 gap-4">
+          <SunEmblem className="absolute left-1/2 top-2 -translate-x-1/2 w-6 h-6" />
           <div>
-            <div className="font-poster text-lg truncate" style={{ color: 'var(--color-paper-100)' }}>
+            <div
+              className="inline-block font-poster text-lg truncate rounded-full border px-2.5"
+              style={{
+                color: 'var(--color-paper-50)',
+                backgroundColor: 'var(--color-wood-700)',
+                borderColor: 'var(--color-ember-600)',
+              }}
+            >
               {teamAName}
             </div>
-            <div className="font-num text-5xl font-bold" style={{ color: 'var(--color-paper-50)' }}>
+            <div className="font-num text-5xl font-bold mt-1.5" style={{ color: 'var(--color-paper-50)' }}>
               {scoreA}
             </div>
             {aWins && (
@@ -79,10 +88,17 @@ export function MatchResultCard({
             )}
           </div>
           <div>
-            <div className="font-poster text-lg truncate" style={{ color: 'var(--color-paper-100)' }}>
+            <div
+              className="inline-block font-poster text-lg truncate rounded-full border px-2.5"
+              style={{
+                color: 'var(--color-paper-50)',
+                backgroundColor: 'var(--color-wood-700)',
+                borderColor: 'var(--color-ember-600)',
+              }}
+            >
               {teamBName}
             </div>
-            <div className="font-num text-5xl font-bold" style={{ color: 'var(--color-paper-50)' }}>
+            <div className="font-num text-5xl font-bold mt-1.5" style={{ color: 'var(--color-paper-50)' }}>
               {scoreB}
             </div>
             {!aWins && (

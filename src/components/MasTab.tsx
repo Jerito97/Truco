@@ -132,8 +132,12 @@ function AdminUnlock({
           type="button"
           onClick={submit}
           disabled={!code.trim() || loading}
-          className="w-full py-3 rounded-xl font-poster text-xl tracking-wide border disabled:opacity-40"
-          style={{ borderColor: 'var(--color-ember-600)', color: 'var(--color-ember-500)' }}
+          className="w-full py-3 rounded-xl font-poster text-xl tracking-wide border-2 disabled:opacity-40"
+          style={{
+            borderColor: 'var(--color-ember-600)',
+            backgroundColor: 'var(--color-rojo-600)',
+            color: 'var(--color-paper-50)',
+          }}
         >
           {loading ? 'Verificando...' : 'Desbloquear'}
         </button>

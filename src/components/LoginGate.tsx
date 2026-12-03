@@ -37,8 +37,12 @@ export function LoginGate({
             type="button"
             onClick={onConfirm}
             disabled={loading}
-            className="w-full py-3 rounded-xl font-poster text-xl tracking-[0.1em] border mb-3 disabled:opacity-40"
-            style={{ borderColor: 'var(--color-ember-600)', color: 'var(--color-ember-500)' }}
+            className="w-full py-3 rounded-xl font-poster text-xl tracking-[0.1em] border-2 mb-3 disabled:opacity-40"
+            style={{
+              borderColor: 'var(--color-ember-600)',
+              backgroundColor: 'var(--color-rojo-600)',
+              color: 'var(--color-paper-50)',
+            }}
           >
             {loading ? 'Entrando...' : 'Sí, soy yo'}
           </button>
@@ -83,8 +87,12 @@ export function LoginGate({
               type="button"
               onClick={submit}
               disabled={!name.trim() || loading}
-              className="w-full py-3 rounded-xl font-poster text-xl tracking-[0.15em] uppercase border disabled:opacity-40"
-              style={{ borderColor: 'var(--color-ember-600)', color: 'var(--color-ember-500)' }}
+              className="w-full py-3 rounded-xl font-poster text-xl tracking-[0.15em] uppercase border-2 disabled:opacity-40"
+              style={{
+                borderColor: 'var(--color-ember-600)',
+                backgroundColor: 'var(--color-rojo-600)',
+                color: 'var(--color-paper-50)',
+              }}
             >
               {loading ? 'Entrando...' : 'Comenzar'}
             </button>
