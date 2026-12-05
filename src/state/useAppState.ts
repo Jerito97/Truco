@@ -33,6 +33,7 @@ function buildFreshMatch(base: {
   pairings: Pairing[]
   manoTeam: 'A' | 'B'
   tournamentContext?: TournamentContext
+  recordedByUserId?: string
 }): ActiveMatch {
   return {
     ...base,
@@ -75,7 +76,7 @@ function confirmIfNeeded(match: ActiveMatch): ActiveMatch {
   return { ...match, status: 'confirming' }
 }
 
-export function useAppState() {
+export function useAppState(currentUserId?: string) {
   const [state, setState] = useState<AppState>(() => loadState())
   const { enqueue, pendingIds, eloByLocalId } = useSyncQueue()
 
@@ -121,6 +122,7 @@ export function useAppState() {
       picaPicaRounds: m.picaPicaRoundsHistory,
       durationSeconds,
       scoreEvents: m.scoreEvents,
+      recordedByUserId: m.recordedByUserId,
       ...tournamentFields,
     })
   }, [state.activeMatch, enqueue])
@@ -154,10 +156,11 @@ export function useAppState() {
           pairings: setup.pairings,
           manoTeam: 'A',
           tournamentContext: setup.tournamentContext,
+          recordedByUserId: currentUserId,
         }),
       }))
     },
-    [],
+    [currentUserId],
   )
 
   const clearMatch = useCallback(() => {
@@ -179,10 +182,11 @@ export function useAppState() {
           teamBPlayerNames: prev.teamBPlayerNames,
           pairings: prev.pairings,
           manoTeam: prev.manoTeam === 'A' ? 'B' : 'A',
+          recordedByUserId: currentUserId,
         }),
       }
     })
-  }, [])
+  }, [currentUserId])
 
   const addPoint = useCallback((team: 'A' | 'B') => {
     setState((s) => {

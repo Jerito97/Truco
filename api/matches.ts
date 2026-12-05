@@ -187,6 +187,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       tournamentRound,
       tournamentIndex,
       tournamentWinnerIndex,
+      recordedByUserId,
     } = b
 
     // Los 4 campos de torneo van siempre juntos (o ninguno): este partido es
@@ -225,6 +226,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       (winner === 'A' || winner === 'B') &&
       (clientId === undefined || (typeof clientId === 'string' && clientId.length > 0 && clientId.length <= 100)) &&
       (durationSeconds === undefined || (typeof durationSeconds === 'number' && durationSeconds >= 0)) &&
+      (recordedByUserId === undefined || recordedByUserId === null || (typeof recordedByUserId === 'string' && UUID_RE.test(recordedByUserId))) &&
       picaPicaRoundsValid &&
       tournamentContextValid
 
@@ -265,8 +267,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         team_a_player_names, team_b_player_names,
         score_a, score_b, winner,
         pica_pica_played, pica_pica_total_a, pica_pica_total_b, pica_pica_rounds,
-        duration_seconds, score_events
-      ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16::jsonb)
+        duration_seconds, score_events, recorded_by_user_id
+      ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16::jsonb,$17)
       on conflict (client_id) where client_id is not null
         do update set client_id = excluded.client_id
       returning id, played_at`,
@@ -287,6 +289,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         JSON.stringify(normalizedPicaPicaRounds),
         typeof durationSeconds === 'number' ? durationSeconds : null,
         JSON.stringify(Array.isArray(scoreEvents) ? scoreEvents : []),
+        recordedByUserId || null,
       ],
     )
 

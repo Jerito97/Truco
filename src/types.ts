@@ -92,6 +92,10 @@ export interface ActiveMatch {
   finishedAt?: string
   // Presente solo si este partido es un cruce de un torneo.
   tournamentContext?: TournamentContext
+  // Quién estaba logueado en este dispositivo cuando se creó el partido (no
+  // necesariamente uno de los jugadores). Solo para auditoría en el panel de
+  // administrador — ver api/_lib/ensureSchema.ts.
+  recordedByUserId?: string
 }
 
 // El antes/después de Elo de un jugador en un partido puntual (ver
