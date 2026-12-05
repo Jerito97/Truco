@@ -36,6 +36,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return
   }
 
-  const result = await pool.query('select * from matches order by played_at desc limit 200')
+  const result = await pool.query(
+    `select m.*, u.name as recorded_by_name
+     from matches m
+     left join users u on u.id = m.recorded_by_user_id
+     order by m.played_at desc
+     limit 200`,
+  )
   res.status(200).json(result.rows)
 }

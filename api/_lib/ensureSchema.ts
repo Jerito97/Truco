@@ -82,6 +82,12 @@ async function createSchema(): Promise<void> {
   await pool.query(
     'create unique index if not exists matches_client_id_idx on matches (client_id) where client_id is not null',
   )
+  // Quién estaba logueado en el dispositivo que creó este partido (no
+  // necesariamente uno de los jugadores: cualquiera puede anotar un partido
+  // ajeno). Nulo en los partidos guardados antes de este campo. Es solo para
+  // auditoría desde el panel de administrador, no se muestra en ningún otro
+  // lado ni afecta el Elo.
+  await pool.query('alter table matches add column if not exists recorded_by_user_id uuid references users(id)')
 
   // Partido que se está jugando ahora mismo en algún dispositivo: se
   // actualiza solo (sin que quien anota toque nada aparte de sumar o restar

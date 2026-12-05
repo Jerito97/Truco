@@ -33,7 +33,7 @@ function App() {
   const [tab, setTab] = useState<Tab>('inicio')
   const { user, loading, error, pendingName, register, confirmPending, cancelPending, logout, unlockAdmin, renameSelf } =
     useSession()
-  const state = useAppState()
+  const state = useAppState(user?.id)
   useLiveMatchSync(state.activeMatch)
   const online = useOnlineStatus()
   const [historialRefreshKey, setHistorialRefreshKey] = useState(0)

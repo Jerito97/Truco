@@ -26,6 +26,11 @@ interface AdminMatch {
   score_a: number
   score_b: number
   winner: 'A' | 'B'
+  // Quién estaba logueado en el dispositivo que creó el partido — no
+  // necesariamente uno de los jugadores. Null en partidos guardados antes de
+  // este campo, o si quien lo creó borró su cuenta.
+  recorded_by_user_id: string | null
+  recorded_by_name: string | null
 }
 
 // Ventana generosa (los reintentos de la cola offline pueden tardar en
@@ -535,6 +540,9 @@ function MatchesPanel({ currentUser }: { currentUser: User }) {
                   </p>
                   <p className="text-xs opacity-50 mt-0.5">
                     {formatDate(m.played_at)} · {m.score_a} - {m.score_b}
+                  </p>
+                  <p className="text-xs opacity-50 mt-0.5">
+                    Anotado por: {m.recorded_by_name ?? '—'}
                   </p>
                 </div>
                 <button
