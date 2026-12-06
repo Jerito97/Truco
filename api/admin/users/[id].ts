@@ -4,6 +4,7 @@ import { ensureSchema } from '../../_lib/ensureSchema.js'
 import { recomputeElo } from '../../_lib/eloRecompute.js'
 import { isAdmin } from '../../_lib/requireAdmin.js'
 import { UUID_RE } from '../../_lib/validation.js'
+import { logAdminAction } from '../../_lib/auditLog.js'
 
 interface Duel {
   aId?: string
@@ -30,27 +31,72 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       res.status(403).json({ error: 'No autorizado' })
       return
     }
-    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : ''
-    if (!name || name.length > 40) {
-      res.status(400).json({ error: 'Nombre inválido' })
+
+    const hasName = req.body?.name !== undefined
+    const hasIsAdmin = req.body?.isAdmin !== undefined
+    if (!hasName && !hasIsAdmin) {
+      res.status(400).json({ error: 'Nada para actualizar' })
       return
     }
-    const clash = await pool.query('select id from users where name_lower = lower($1) and id <> $2 limit 1', [
-      name,
-      id,
-    ])
-    if (clash.rows.length > 0) {
-      res.status(409).json({ error: 'Ya hay otro usuario con ese nombre' })
-      return
+
+    let name: string | null = null
+    if (hasName) {
+      name = typeof req.body.name === 'string' ? req.body.name.trim() : ''
+      if (!name || name.length > 40) {
+        res.status(400).json({ error: 'Nombre inválido' })
+        return
+      }
+      const clash = await pool.query('select id from users where name_lower = lower($1) and id <> $2 limit 1', [
+        name,
+        id,
+      ])
+      if (clash.rows.length > 0) {
+        res.status(409).json({ error: 'Ya hay otro usuario con ese nombre' })
+        return
+      }
     }
-    const updated = await pool.query('update users set name = $1 where id = $2 returning id, name, created_at, is_admin', [
-      name,
-      id,
-    ])
-    if (updated.rows.length === 0) {
+
+    let isAdminField: boolean | null = null
+    if (hasIsAdmin) {
+      if (typeof req.body.isAdmin !== 'boolean') {
+        res.status(400).json({ error: 'isAdmin inválido' })
+        return
+      }
+      isAdminField = req.body.isAdmin
+    }
+
+    const before = await pool.query('select name, is_admin from users where id = $1', [id])
+    if (before.rows.length === 0) {
       res.status(404).json({ error: 'Usuario no encontrado' })
       return
     }
+
+    const updated = await pool.query(
+      `update users set
+         name = coalesce($1, name),
+         is_admin = coalesce($2, is_admin)
+       where id = $3
+       returning id, name, created_at, is_admin`,
+      [name, isAdminField, id],
+    )
+
+    if (hasName) {
+      await logAdminAction(pool, {
+        actorUserId: requesterId,
+        action: 'rename_user',
+        targetId: id,
+        details: { oldName: before.rows[0].name, newName: name },
+      })
+    }
+    if (hasIsAdmin) {
+      await logAdminAction(pool, {
+        actorUserId: requesterId,
+        action: 'set_admin',
+        targetId: id,
+        details: { name: updated.rows[0].name, isAdmin: isAdminField },
+      })
+    }
+
     res.status(200).json(updated.rows[0])
     return
   }
@@ -61,7 +107,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       res.status(403).json({ error: 'No autorizado' })
       return
     }
-    await pool.query('delete from users where id = $1', [id])
+    const deleted = await pool.query('delete from users where id = $1 returning name', [id])
+    if (deleted.rows.length > 0) {
+      await logAdminAction(pool, {
+        actorUserId: requesterId,
+        action: 'delete_user',
+        targetId: id,
+        details: { name: deleted.rows[0].name },
+      })
+    }
     res.status(204).end()
     return
   }
@@ -188,6 +242,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       } catch (err) {
         console.error('No se pudo recalcular el Elo después de fusionar usuarios', err)
       }
+
+      await logAdminAction(pool, {
+        actorUserId: requesterId,
+        action: 'merge_users',
+        targetId: fromUserId,
+        details: { fromName: fromUser.name, intoName: intoUser.name, mergedMatches: matchesResult.rowCount },
+      })
 
       res.status(200).json({ mergedMatches: matchesResult.rowCount, into: intoUser.name })
     } catch (err) {
