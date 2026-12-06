@@ -1,0 +1,37 @@
+import type { Pool } from 'pg'
+
+// Registro de qué hizo un administrador, para poder auditarlo después (quién
+// editó o borró qué, cuándo). Separado de "quién anotó el partido"
+// (recorded_by_user_id en matches, eso es de cualquier usuario jugando): esto
+// es solo acciones hechas desde el panel de administrador.
+export type AdminAction =
+  | 'rename_user'
+  | 'delete_user'
+  | 'merge_users'
+  | 'set_admin'
+  | 'edit_match'
+  | 'delete_match'
+  | 'recompute_elo'
+  | 'delete_tournament'
+
+export async function logAdminAction(
+  pool: Pool,
+  params: {
+    actorUserId: string
+    action: AdminAction
+    targetId?: string | null
+    details?: Record<string, unknown>
+  },
+): Promise<void> {
+  // Nunca hacemos fallar la acción real del admin porque no se pudo
+  // registrar en el log: eso sería peor que no tener el registro.
+  try {
+    await pool.query(
+      `insert into admin_audit_log (actor_user_id, action, target_id, details)
+       values ($1, $2, $3, $4::jsonb)`,
+      [params.actorUserId, params.action, params.targetId ?? null, JSON.stringify(params.details ?? {})],
+    )
+  } catch (err) {
+    console.error('No se pudo registrar la acción de admin en el log', err)
+  }
+}

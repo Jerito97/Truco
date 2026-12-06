@@ -3,6 +3,9 @@ import { getPool } from '../_lib/db.js'
 import { ensureSchema } from '../_lib/ensureSchema.js'
 import { recomputeElo } from '../_lib/eloRecompute.js'
 import { isAdmin } from '../_lib/requireAdmin.js'
+import { logAdminAction } from '../_lib/auditLog.js'
+
+const MATCHES_PAGE_SIZE = 100
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'GET' && req.method !== 'POST') {
@@ -32,16 +35,44 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return
     }
     const summary = await recomputeElo(pool)
+    await logAdminAction(pool, {
+      actorUserId: requesterId,
+      action: 'recompute_elo',
+      details: { ...summary },
+    })
     res.status(200).json(summary)
     return
   }
+
+  // Sin un archivo aparte para el registro de actividad (mismo motivo que
+  // api/admin/tournaments.ts): va colgado acá con ?resource=activity.
+  if (req.query.resource === 'activity') {
+    const activityOffsetParam = typeof req.query.offset === 'string' ? Number(req.query.offset) : 0
+    const activityOffset = Number.isInteger(activityOffsetParam) && activityOffsetParam >= 0 ? activityOffsetParam : 0
+    const activityResult = await pool.query(
+      `select l.*, u.name as actor_name
+       from admin_audit_log l
+       left join users u on u.id = l.actor_user_id
+       order by l.created_at desc
+       limit $1 offset $2`,
+      [MATCHES_PAGE_SIZE + 1, activityOffset],
+    )
+    const activityHasMore = activityResult.rows.length > MATCHES_PAGE_SIZE
+    res.status(200).json({ entries: activityResult.rows.slice(0, MATCHES_PAGE_SIZE), hasMore: activityHasMore })
+    return
+  }
+
+  const offsetParam = typeof req.query.offset === 'string' ? Number(req.query.offset) : 0
+  const offset = Number.isInteger(offsetParam) && offsetParam >= 0 ? offsetParam : 0
 
   const result = await pool.query(
     `select m.*, u.name as recorded_by_name
      from matches m
      left join users u on u.id = m.recorded_by_user_id
      order by m.played_at desc
-     limit 200`,
+     limit $1 offset $2`,
+    [MATCHES_PAGE_SIZE + 1, offset],
   )
-  res.status(200).json(result.rows)
+  const hasMore = result.rows.length > MATCHES_PAGE_SIZE
+  res.status(200).json({ matches: result.rows.slice(0, MATCHES_PAGE_SIZE), hasMore })
 }

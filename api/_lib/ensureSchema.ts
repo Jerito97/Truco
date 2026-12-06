@@ -125,6 +125,23 @@ async function createSchema(): Promise<void> {
   `)
   await pool.query('create index if not exists tournaments_status_idx on tournaments (status)')
 
+  // Qué hizo cada administrador desde el panel (editar/borrar un partido,
+  // renombrar/fusionar/borrar un usuario, dar o sacar el rol de admin,
+  // recalcular el Elo a mano, borrar un torneo). actor_user_id sin foreign
+  // key a propósito, igual que en match_elo: si se borra al admin que hizo
+  // la acción, el registro de que la hizo tiene que seguir existiendo.
+  await pool.query(`
+    create table if not exists admin_audit_log (
+      id uuid primary key default gen_random_uuid(),
+      actor_user_id uuid not null,
+      action text not null,
+      target_id text,
+      details jsonb not null default '{}'::jsonb,
+      created_at timestamptz not null default now()
+    )
+  `)
+  await pool.query('create index if not exists admin_audit_log_created_at_idx on admin_audit_log (created_at desc)')
+
   // Historial de Elo por jugador y por partido (los de la temporada en
   // curso se borran y se vuelven a llenar enteros cada vez que se
   // recalcula, nunca se actualizan fila por fila; los de temporadas ya
