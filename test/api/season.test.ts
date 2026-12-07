@@ -12,10 +12,13 @@ function match(partial: Partial<SeasonMatchRow> & { id: string; playedAt: string
   return {
     teamAPlayerIds: ['a'],
     teamBPlayerIds: ['b'],
+    teamAPlayerNames: ['Ana'],
+    teamBPlayerNames: ['Beto'],
     winner: 'A',
     scoreA: 15,
     scoreB: 5,
     picaPicaRounds: [],
+    durationSeconds: null,
     ...partial,
   }
 }
@@ -180,10 +183,131 @@ describe('computeSeasonSummary', () => {
     expect(summary.champion).toBeNull()
     expect(summary.peakElo).toBeNull()
     expect(summary.bestStreak).toBeNull()
+    expect(summary.mostActive).toBeNull()
+    expect(summary.mostImproved).toBeNull()
+    expect(summary.bestTeam).toBeNull()
     expect(summary.biggestUpset).toBeNull()
     expect(summary.biggestPicaPicaBlowout).toBeNull()
+    expect(summary.marathon).toBeNull()
     expect(summary.myEvolution).toEqual([])
     expect(summary.myStats).toBeNull()
+    expect(summary.myNemesis).toBeNull()
+    expect(summary.myFavoriteVictim).toBeNull()
+  })
+
+  it('el más activo es quien jugó más partidos, gane o pierda', () => {
+    const matches: SeasonMatchRow[] = [
+      match({ id: 'm1', playedAt: '2026-01-01', teamAPlayerIds: ['a'], teamBPlayerIds: ['c'], winner: 'B' }),
+      match({ id: 'm2', playedAt: '2026-01-02', teamAPlayerIds: ['a'], teamBPlayerIds: ['d'], winner: 'B' }),
+      match({ id: 'm3', playedAt: '2026-01-03', teamAPlayerIds: ['b'], teamBPlayerIds: ['c'], winner: 'A' }),
+    ]
+    const summary = computeSeasonSummary(matches, [], USERS)
+    // "a" perdió sus 2 partidos pero jugó más que cualquier otro.
+    expect(summary.mostActive).toEqual({ userId: 'a', name: 'Ana', played: 2 })
+  })
+
+  it('el que más mejoró compara el Elo final contra el de ANTES del primer partido del año', () => {
+    const matches: SeasonMatchRow[] = [
+      match({ id: 'm1', playedAt: '2026-01-01', teamAPlayerIds: ['a'], teamBPlayerIds: ['b'] }),
+      match({ id: 'm2', playedAt: '2026-02-01', teamAPlayerIds: ['a'], teamBPlayerIds: ['c'] }),
+    ]
+    const eloRows: SeasonEloRow[] = [
+      // "a" arrancó el año en 1000 y terminó en 1040: +40.
+      { matchId: 'm1', userId: 'a', eloBefore: 1000, eloTeamDelta: 20, eloPicaDelta: 0, eloAfter: 1020 },
+      { matchId: 'm1', userId: 'b', eloBefore: 1000, eloTeamDelta: -20, eloPicaDelta: 0, eloAfter: 980 },
+      { matchId: 'm2', userId: 'a', eloBefore: 1020, eloTeamDelta: 20, eloPicaDelta: 0, eloAfter: 1040 },
+      // "c" arrancó en 1200 (ya venía de otra racha) y cayó a 1180: -20, no
+      // puede ganarle a "a" aunque su Elo absoluto siga siendo más alto.
+      { matchId: 'm2', userId: 'c', eloBefore: 1200, eloTeamDelta: -20, eloPicaDelta: 0, eloAfter: 1180 },
+    ]
+    const summary = computeSeasonSummary(matches, eloRows, USERS)
+    expect(summary.mostImproved).toEqual({ userId: 'a', name: 'Ana', eloGain: 40 })
+  })
+
+  it('mejor equipo: grupo exacto de compañeros con mejor rendimiento, con mínimo de partidos juntos', () => {
+    const matches: SeasonMatchRow[] = [
+      // a+b juegan juntos 3 veces y ganan las 3.
+      match({ id: 'm1', playedAt: '2026-01-01', teamAPlayerIds: ['a', 'b'], teamBPlayerIds: ['c'], winner: 'A' }),
+      match({ id: 'm2', playedAt: '2026-01-02', teamAPlayerIds: ['a', 'b'], teamBPlayerIds: ['d'], winner: 'A' }),
+      match({ id: 'm3', playedAt: '2026-01-03', teamAPlayerIds: ['a', 'b'], teamBPlayerIds: ['c'], winner: 'A' }),
+      // c+d juegan juntos una sola vez y ganan: no alcanza el mínimo.
+      match({ id: 'm4', playedAt: '2026-01-04', teamAPlayerIds: ['c', 'd'], teamBPlayerIds: ['a'], winner: 'A' }),
+    ]
+    const summary = computeSeasonSummary(matches, [], USERS)
+    expect(summary.bestTeam).toEqual({
+      playerIds: ['a', 'b'],
+      playerNames: ['Ana', 'Beto'],
+      played: 3,
+      won: 3,
+      winRate: 1,
+    })
+  })
+
+  it('mejor equipo en 3v3 cuenta el trío entero, no cada par de 2 por separado', () => {
+    const matches: SeasonMatchRow[] = [
+      // a+b+c juegan juntos (como trío) 3 veces y ganan las 3.
+      match({ id: 'm1', playedAt: '2026-01-01', teamAPlayerIds: ['a', 'b', 'c'], teamBPlayerIds: ['d'], winner: 'A' }),
+      match({ id: 'm2', playedAt: '2026-01-02', teamAPlayerIds: ['a', 'b', 'c'], teamBPlayerIds: ['d'], winner: 'A' }),
+      // Se guarda como team_b esta vez (mismo trío, orden de ids distinto): tiene que seguir sumando al mismo grupo.
+      match({ id: 'm3', playedAt: '2026-01-03', teamAPlayerIds: ['d'], teamBPlayerIds: ['c', 'a', 'b'], winner: 'B' }),
+      // a+b (sin c) juegan 3 veces y pierden las 3: un par de ese trío no
+      // alcanza para que el trío cuente como si fuera "a+b" sueltos.
+      match({ id: 'm4', playedAt: '2026-01-04', teamAPlayerIds: ['a', 'b'], teamBPlayerIds: ['d'], winner: 'B' }),
+      match({ id: 'm5', playedAt: '2026-01-05', teamAPlayerIds: ['a', 'b'], teamBPlayerIds: ['d'], winner: 'B' }),
+      match({ id: 'm6', playedAt: '2026-01-06', teamAPlayerIds: ['a', 'b'], teamBPlayerIds: ['d'], winner: 'B' }),
+    ]
+    const summary = computeSeasonSummary(matches, [], USERS)
+    expect(summary.bestTeam).toEqual({
+      playerIds: ['a', 'b', 'c'],
+      playerNames: ['Ana', 'Beto', 'Cata'],
+      played: 3,
+      won: 3,
+      winRate: 1,
+    })
+  })
+
+  it('partido maratón es el de mayor duration_seconds, ignorando los que no lo tienen', () => {
+    const matches: SeasonMatchRow[] = [
+      match({ id: 'm1', playedAt: '2026-01-01', durationSeconds: null }),
+      match({ id: 'm2', playedAt: '2026-01-02', durationSeconds: 1800 }),
+      match({ id: 'm3', playedAt: '2026-01-03', durationSeconds: 4500, teamAPlayerNames: ['Cata'], teamBPlayerNames: ['Dani'] }),
+    ]
+    const summary = computeSeasonSummary(matches, [], USERS)
+    expect(summary.marathon).toEqual({
+      matchId: 'm3',
+      playedAt: '2026-01-03',
+      teamANames: ['Cata'],
+      teamBNames: ['Dani'],
+      durationSeconds: 4500,
+    })
+  })
+
+  describe('tu verdugo / tu víctima favorita', () => {
+    it('el verdugo es el rival con peor rendimiento tuyo, la víctima el de mejor, con mínimo de enfrentamientos', () => {
+      const matches: SeasonMatchRow[] = [
+        // a pierde las 2 veces contra b.
+        match({ id: 'm1', playedAt: '2026-01-01', teamAPlayerIds: ['a'], teamBPlayerIds: ['b'], winner: 'B' }),
+        match({ id: 'm2', playedAt: '2026-01-02', teamAPlayerIds: ['a'], teamBPlayerIds: ['b'], winner: 'B' }),
+        // a le gana las 2 veces a c.
+        match({ id: 'm3', playedAt: '2026-01-03', teamAPlayerIds: ['a'], teamBPlayerIds: ['c'], winner: 'A' }),
+        match({ id: 'm4', playedAt: '2026-01-04', teamAPlayerIds: ['a'], teamBPlayerIds: ['c'], winner: 'A' }),
+        // a le gana una sola vez a d: no alcanza el mínimo para competir.
+        match({ id: 'm5', playedAt: '2026-01-05', teamAPlayerIds: ['a'], teamBPlayerIds: ['d'], winner: 'A' }),
+      ]
+      const summary = computeSeasonSummary(matches, [], USERS, 'a')
+      expect(summary.myNemesis).toEqual({ rivalId: 'b', rivalName: 'Beto', played: 2, won: 0, lost: 2 })
+      expect(summary.myFavoriteVictim).toEqual({ rivalId: 'c', rivalName: 'Cata', played: 2, won: 2, lost: 0 })
+    })
+
+    it('null si ningún rival llega al mínimo de enfrentamientos', () => {
+      const matches: SeasonMatchRow[] = [
+        match({ id: 'm1', playedAt: '2026-01-01', teamAPlayerIds: ['a'], teamBPlayerIds: ['b'], winner: 'A' }),
+        match({ id: 'm2', playedAt: '2026-01-02', teamAPlayerIds: ['a'], teamBPlayerIds: ['c'], winner: 'B' }),
+      ]
+      const summary = computeSeasonSummary(matches, [], USERS, 'a')
+      expect(summary.myNemesis).toBeNull()
+      expect(summary.myFavoriteVictim).toBeNull()
+    })
   })
 
   describe('myStats (tus números de la temporada)', () => {

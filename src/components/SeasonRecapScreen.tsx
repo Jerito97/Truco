@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import type { FinishedMatch, User } from '../types'
 import type { SeasonSummary } from '../../api/_lib/season'
 import { formatDate } from '../lib/formatDate'
+import { formatDuration } from '../lib/formatDuration'
 import { joinNames } from '../lib/joinNames'
-import { CrownIcon } from './icons'
+import { ClockIcon, CrownIcon, PeopleIcon } from './icons'
 import { EloEvolutionChart } from './EloEvolutionChart'
 import { MatchDetailScreen } from './MatchDetailScreen'
 import { TierTag } from './PlayerStats'
@@ -36,6 +37,30 @@ function Avatar({ name, highlight }: { name: string; highlight?: boolean }) {
 
 function SectionLabel({ children }: { children: string }) {
   return <p className="text-xs font-bold uppercase tracking-wide opacity-50 pl-1 mb-2.5">{children}</p>
+}
+
+// Quiebre de "capítulo" (línea-rombo-título-rombo-línea, mismo adorno que
+// ScreenHeader pero con texto en el medio): separa visualmente "de todos"
+// de "lo tuyo" dentro del resumen, que si no quedan todas las tarjetas
+// mezcladas con el mismo peso visual.
+function ChapterDivider({ children }: { children: string }) {
+  return (
+    <div className="flex items-center justify-center gap-2.5 mt-2">
+      <span
+        className="h-px w-8"
+        style={{ backgroundImage: 'linear-gradient(to left, rgba(203, 170, 106, 0.6), transparent)' }}
+      />
+      <span className="w-1.5 h-1.5 rotate-45 shrink-0" style={{ backgroundColor: 'var(--color-ember-500)' }} />
+      <h3 className="font-poster text-lg tracking-wide px-0.5" style={{ color: 'var(--color-ember-500)' }}>
+        {children}
+      </h3>
+      <span className="w-1.5 h-1.5 rotate-45 shrink-0" style={{ backgroundColor: 'var(--color-ember-500)' }} />
+      <span
+        className="h-px w-8"
+        style={{ backgroundImage: 'linear-gradient(to right, rgba(203, 170, 106, 0.6), transparent)' }}
+      />
+    </div>
+  )
 }
 
 function BoltIcon() {
@@ -171,6 +196,8 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
             </div>
           </div>
 
+          <ChapterDivider>Entre todos</ChapterDivider>
+
           <div>
             <SectionLabel>Posición final</SectionLabel>
             <div className="rounded-2xl border px-4" style={CARD_STYLE}>
@@ -228,7 +255,7 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
             )}
           </div>
 
-          {(data.peakElo || data.bestStreak) && (
+          {(data.peakElo || data.bestStreak || data.mostActive || data.mostImproved) && (
             <div>
               <SectionLabel>Destacados de la temporada</SectionLabel>
               <div className="grid grid-cols-2 gap-2.5">
@@ -254,7 +281,82 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
                     </p>
                   </div>
                 )}
+                {data.mostActive && (
+                  <div className="rounded-2xl border text-center px-2 py-4" style={CARD_STYLE}>
+                    <p className="text-[10px] uppercase tracking-wide opacity-55 mb-2">El más activo</p>
+                    <p className="font-bold mb-0.5 truncate" style={{ color: 'var(--color-paper-50)' }}>
+                      {data.mostActive.name}
+                    </p>
+                    <p className="font-num font-bold text-xl" style={{ color: 'var(--color-ember-500)' }}>
+                      {data.mostActive.played} partidos
+                    </p>
+                  </div>
+                )}
+                {data.mostImproved && (
+                  <div className="rounded-2xl border text-center px-2 py-4" style={CARD_STYLE}>
+                    <p className="text-[10px] uppercase tracking-wide opacity-55 mb-2">El que más mejoró</p>
+                    <p className="font-bold mb-0.5 truncate" style={{ color: 'var(--color-paper-50)' }}>
+                      {data.mostImproved.name}
+                    </p>
+                    <p className="font-num font-bold text-xl" style={{ color: 'var(--color-ember-500)' }}>
+                      +{data.mostImproved.eloGain} Elo
+                    </p>
+                  </div>
+                )}
               </div>
+            </div>
+          )}
+
+          {data.bestTeam && (
+            <div>
+              <SectionLabel>Mejor equipo</SectionLabel>
+              <div className="rounded-2xl border p-4" style={CARD_STYLE}>
+                <div className="flex items-center gap-2 mb-2">
+                  <PeopleIcon className="w-4 h-4" style={{ color: 'var(--color-ember-500)' }} />
+                  <span className="font-bold text-sm" style={{ color: 'var(--color-paper-50)' }}>
+                    {joinNames(data.bestTeam.playerNames)}
+                  </span>
+                </div>
+                <p className="text-xs opacity-60 mb-2.5">
+                  Jugaron {data.bestTeam.played} partidos juntos y ganaron {data.bestTeam.won}.
+                </p>
+                <div
+                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5"
+                  style={{ backgroundColor: 'rgba(203, 170, 106, 0.1)' }}
+                >
+                  <span className="font-num font-bold text-sm" style={{ color: 'var(--color-ember-500)' }}>
+                    {Math.round(data.bestTeam.winRate * 100)}% de efectividad
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {data.marathon && (
+            <div>
+              <SectionLabel>Partido maratón</SectionLabel>
+              <button
+                type="button"
+                onClick={() => setMatchIdToLoad(data.marathon!.matchId)}
+                className="w-full text-left rounded-2xl border p-4"
+                style={CARD_STYLE}
+              >
+                <div className="flex items-center gap-2 mb-2">
+                  <ClockIcon className="w-4 h-4" style={{ color: 'var(--color-ember-500)' }} />
+                  <span className="font-bold text-sm" style={{ color: 'var(--color-paper-50)' }}>
+                    {joinNames(data.marathon.teamANames)} vs {joinNames(data.marathon.teamBNames)}
+                  </span>
+                </div>
+                <p className="text-xs opacity-60 mb-2.5">{formatDate(data.marathon.playedAt)}</p>
+                <div
+                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5"
+                  style={{ backgroundColor: 'rgba(203, 170, 106, 0.1)' }}
+                >
+                  <span className="font-num font-bold text-sm" style={{ color: 'var(--color-ember-500)' }}>
+                    {formatDuration(data.marathon.durationSeconds)} de partido
+                  </span>
+                </div>
+              </button>
             </div>
           )}
 
@@ -322,9 +424,16 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
             </div>
           )}
 
-          {data.myStats && (
-            <div>
-              <SectionLabel>Tu temporada</SectionLabel>
+          {(data.myStats || data.myEvolution.length >= 2) && (
+            <div
+              className="rounded-3xl border p-4 flex flex-col gap-4"
+              style={{
+                borderColor: 'var(--color-ember-600)',
+                background: 'linear-gradient(180deg, rgba(203, 170, 106, 0.1), rgba(203, 170, 106, 0.02))',
+              }}
+            >
+              <ChapterDivider>Tu temporada</ChapterDivider>
+              {data.myStats && (
               <div className="rounded-2xl border p-4" style={CARD_STYLE}>
                 <div className="grid grid-cols-3 gap-2 text-center mb-3">
                   <div>
@@ -365,12 +474,29 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
                       {data.myStats.rivalsCount}
                     </span>
                   </div>
+                  {data.myNemesis && (
+                    <div className="flex items-center justify-between py-2 gap-2">
+                      <span className="text-xs opacity-60 shrink-0">Tu verdugo</span>
+                      <span className="text-xs text-right" style={{ color: '#d9695f' }}>
+                        {data.myNemesis.rivalName} ({data.myNemesis.lost} de {data.myNemesis.played})
+                      </span>
+                    </div>
+                  )}
+                  {data.myFavoriteVictim && (
+                    <div className="flex items-center justify-between py-2 gap-2">
+                      <span className="text-xs opacity-60 shrink-0">Tu víctima favorita</span>
+                      <span className="text-xs text-right" style={{ color: 'var(--color-ember-500)' }}>
+                        {data.myFavoriteVictim.rivalName} ({data.myFavoriteVictim.won} de {data.myFavoriteVictim.played})
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
+              )}
+
+              {data.myEvolution.length >= 2 && <EloEvolutionChart points={data.myEvolution} />}
             </div>
           )}
-
-          {data.myEvolution.length >= 2 && <EloEvolutionChart points={data.myEvolution} />}
         </div>
       )}
     </div>

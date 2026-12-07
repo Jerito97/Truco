@@ -73,13 +73,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       id: string
       team_a_player_ids: string[]
       team_b_player_ids: string[]
+      team_a_player_names: string[]
+      team_b_player_names: string[]
       winner: 'A' | 'B'
       score_a: number
       score_b: number
       pica_pica_rounds: SeasonMatchRow['picaPicaRounds']
       played_at: string
+      duration_seconds: number | null
     }>(
-      `select id, team_a_player_ids, team_b_player_ids, winner, score_a, score_b, pica_pica_rounds, played_at
+      `select id, team_a_player_ids, team_b_player_ids, team_a_player_names, team_b_player_names,
+              winner, score_a, score_b, pica_pica_rounds, played_at, duration_seconds
        from matches
        where played_at >= $1 and played_at < $2
        order by played_at asc, id asc`,
@@ -105,6 +109,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       id: m.id,
       teamAPlayerIds: m.team_a_player_ids,
       teamBPlayerIds: m.team_b_player_ids,
+      teamAPlayerNames: m.team_a_player_names,
+      teamBPlayerNames: m.team_b_player_names,
       winner: m.winner,
       scoreA: m.score_a,
       scoreB: m.score_b,
@@ -113,6 +119,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // que normalizarlas acá porque computeSeasonSummary compara playedAt
       // con localeCompare (espera string).
       playedAt: new Date(m.played_at).toISOString(),
+      durationSeconds: m.duration_seconds,
     }))
     const eloRows: SeasonEloRow[] = eloRowsResult.rows.map((r) => ({
       matchId: r.match_id,
