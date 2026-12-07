@@ -26,7 +26,14 @@ export function MatchSummary({
   onBackToTournament?: (tournamentId: string) => void
 }) {
   const eloDeltas = elo
-    ? buildEloPlayerDeltas(match.teamAPlayerIds, match.teamAPlayerNames, match.teamBPlayerIds, match.teamBPlayerNames, elo)
+    ? buildEloPlayerDeltas(
+        match.teamAPlayerIds,
+        match.teamAPlayerNames,
+        match.teamBPlayerIds,
+        match.teamBPlayerNames,
+        elo,
+        match.picaPicaRoundsHistory,
+      )
     : []
   const tournamentId = match.tournamentContext?.tournamentId
   const aWins = match.scoreA >= match.scoreB

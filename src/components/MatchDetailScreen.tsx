@@ -22,6 +22,7 @@ export function MatchDetailScreen({ match, onBack }: { match: FinishedMatch; onB
     match.team_b_player_ids,
     match.team_b_player_names,
     match.elo,
+    match.pica_pica_rounds,
   )
 
   const shareableMatch: ShareableMatch = {
