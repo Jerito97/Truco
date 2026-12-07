@@ -141,6 +141,10 @@ export function HomeDashboard({
 
       {viewingLive && (
         <Overlay onDismiss={() => setViewingLiveId(null)}>
+          <p className="text-center text-xs opacity-60 mb-1" style={{ color: 'var(--color-paper-100)' }}>
+            {viewingLive.team_a_player_names.join(', ')} <span className="opacity-60">vs</span>{' '}
+            {viewingLive.team_b_player_names.join(', ')}
+          </p>
           <p className="text-center text-sm mb-3" style={{ color: 'var(--color-paper-100)' }}>
             {viewingLive.team_a_name} {viewingLive.score_a} – {viewingLive.score_b} {viewingLive.team_b_name}
           </p>
