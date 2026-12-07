@@ -1,4 +1,5 @@
-import type { MatchEloRow } from '../types'
+import type { MatchEloRow, PicaPicaRoundResult } from '../types'
+import { aggregatePicaPicaRounds } from './picaPica'
 
 export interface EloPlayerDelta {
   userId: string
@@ -9,6 +10,11 @@ export interface EloPlayerDelta {
   eloPicaDelta: number
   eloTotalDelta: number
   eloAfter: number
+  // Si este jugador tuvo un duelo de pica-pica con puntaje real (no un 0 a
+  // 0, que es "se entró pero no se llegó a cargar nada"). A diferencia de
+  // chequear eloPicaDelta !== 0, esto sigue siendo true aunque el duelo haya
+  // terminado empatado (neto de Elo 0, pero sí se jugó) — ver EloDeltaCard.
+  picaPicaPlayed: boolean
 }
 
 // Junta las filas crudas de match_elo (solo tienen user_id) con los nombres
@@ -21,8 +27,17 @@ export function buildEloPlayerDeltas(
   teamBPlayerIds: string[],
   teamBPlayerNames: string[],
   elo: MatchEloRow[],
+  picaPicaRounds: PicaPicaRoundResult[] = [],
 ): EloPlayerDelta[] {
   const byId = new Map(elo.map((e) => [e.user_id, e]))
+
+  const picaPicaPlayedIds = new Set<string>()
+  for (const duel of aggregatePicaPicaRounds(picaPicaRounds)) {
+    if (!duel.aId || !duel.bId) continue
+    if (duel.scoreA === 0 && duel.scoreB === 0) continue
+    picaPicaPlayedIds.add(duel.aId)
+    picaPicaPlayedIds.add(duel.bId)
+  }
 
   function teamRows(ids: string[], names: string[], team: 'A' | 'B'): EloPlayerDelta[] {
     return ids.flatMap((id, i) => {
@@ -38,6 +53,7 @@ export function buildEloPlayerDeltas(
           eloPicaDelta: e.elo_pica_delta,
           eloTotalDelta: e.elo_team_delta + e.elo_pica_delta,
           eloAfter: e.elo_after,
+          picaPicaPlayed: picaPicaPlayedIds.has(id),
         },
       ]
     })

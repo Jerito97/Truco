@@ -48,7 +48,7 @@ export function EloDeltaCard({
               </div>
               <div className="font-num text-xs opacity-60">
                 {d.eloBefore} → {d.eloAfter}
-                {d.eloPicaDelta !== 0 &&
+                {(d.picaPicaPlayed || d.eloPicaDelta !== 0) &&
                   ` · equipo ${signed(d.eloTeamDelta)}, pica-pica ${signed(d.eloPicaDelta)}`}
               </div>
             </div>

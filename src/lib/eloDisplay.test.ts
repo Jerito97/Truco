@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { averageEloBefore, buildEloPlayerDeltas } from './eloDisplay'
-import type { MatchEloRow } from '../types'
+import type { MatchEloRow, PicaPicaRoundResult } from '../types'
 
 const elo: MatchEloRow[] = [
   { user_id: 'a', elo_before: 1000, elo_team_delta: 16, elo_pica_delta: 8, elo_after: 1024 },
@@ -13,10 +13,10 @@ describe('buildEloPlayerDeltas', () => {
   it('junta cada fila con su nombre y equipo, en orden', () => {
     const rows = buildEloPlayerDeltas(['a', 'b'], ['Ana', 'Beto'], ['c', 'd'], ['Cami', 'Dani'], elo)
     expect(rows).toEqual([
-      { userId: 'a', name: 'Ana', team: 'A', eloBefore: 1000, eloTeamDelta: 16, eloPicaDelta: 8, eloTotalDelta: 24, eloAfter: 1024 },
-      { userId: 'b', name: 'Beto', team: 'A', eloBefore: 1010, eloTeamDelta: 16, eloPicaDelta: 0, eloTotalDelta: 16, eloAfter: 1026 },
-      { userId: 'c', name: 'Cami', team: 'B', eloBefore: 1000, eloTeamDelta: -16, eloPicaDelta: -8, eloTotalDelta: -24, eloAfter: 976 },
-      { userId: 'd', name: 'Dani', team: 'B', eloBefore: 990, eloTeamDelta: -16, eloPicaDelta: 0, eloTotalDelta: -16, eloAfter: 974 },
+      { userId: 'a', name: 'Ana', team: 'A', eloBefore: 1000, eloTeamDelta: 16, eloPicaDelta: 8, eloTotalDelta: 24, eloAfter: 1024, picaPicaPlayed: false },
+      { userId: 'b', name: 'Beto', team: 'A', eloBefore: 1010, eloTeamDelta: 16, eloPicaDelta: 0, eloTotalDelta: 16, eloAfter: 1026, picaPicaPlayed: false },
+      { userId: 'c', name: 'Cami', team: 'B', eloBefore: 1000, eloTeamDelta: -16, eloPicaDelta: -8, eloTotalDelta: -24, eloAfter: 976, picaPicaPlayed: false },
+      { userId: 'd', name: 'Dani', team: 'B', eloBefore: 990, eloTeamDelta: -16, eloPicaDelta: 0, eloTotalDelta: -16, eloAfter: 974, picaPicaPlayed: false },
     ])
   })
 
@@ -27,6 +27,29 @@ describe('buildEloPlayerDeltas', () => {
 
   it('sin ninguna fila de Elo, devuelve una lista vacía', () => {
     expect(buildEloPlayerDeltas(['x'], ['Equis'], ['y'], ['Ye'], [])).toEqual([])
+  })
+
+  it('un duelo de pica-pica empatado (puntaje real) cuenta como jugado aunque el neto de Elo sea 0', () => {
+    const tiedRounds: PicaPicaRoundResult[] = [
+      { duels: [{ aId: 'a', bId: 'c', aName: 'Ana', bName: 'Cami', scoreA: 11, scoreB: 11 }] },
+    ]
+    const rows = buildEloPlayerDeltas(['a', 'b'], ['Ana', 'Beto'], ['c', 'd'], ['Cami', 'Dani'], elo, tiedRounds)
+    expect(rows.find((r) => r.userId === 'a')?.picaPicaPlayed).toBe(true)
+    expect(rows.find((r) => r.userId === 'c')?.picaPicaPlayed).toBe(true)
+  })
+
+  it('un jugador sin duelo de pica-pica no cuenta como jugado', () => {
+    const rounds: PicaPicaRoundResult[] = [{ duels: [{ aId: 'a', bId: 'c', aName: 'Ana', bName: 'Cami', scoreA: 9, scoreB: 5 }] }]
+    const rows = buildEloPlayerDeltas(['a', 'b'], ['Ana', 'Beto'], ['c', 'd'], ['Cami', 'Dani'], elo, rounds)
+    expect(rows.find((r) => r.userId === 'b')?.picaPicaPlayed).toBe(false)
+    expect(rows.find((r) => r.userId === 'd')?.picaPicaPlayed).toBe(false)
+  })
+
+  it('un duelo 0 a 0 (se entró pero no se cargó nada) no cuenta como jugado', () => {
+    const rounds: PicaPicaRoundResult[] = [{ duels: [{ aId: 'a', bId: 'c', aName: 'Ana', bName: 'Cami', scoreA: 0, scoreB: 0 }] }]
+    const rows = buildEloPlayerDeltas(['a', 'b'], ['Ana', 'Beto'], ['c', 'd'], ['Cami', 'Dani'], elo, rounds)
+    expect(rows.find((r) => r.userId === 'a')?.picaPicaPlayed).toBe(false)
+    expect(rows.find((r) => r.userId === 'c')?.picaPicaPlayed).toBe(false)
   })
 })
 

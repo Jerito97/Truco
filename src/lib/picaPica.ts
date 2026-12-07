@@ -13,7 +13,7 @@ export function aggregatePicaPicaRounds(rounds: PicaPicaRoundResult[]): PicaPica
         existing.scoreA += d.scoreA
         existing.scoreB += d.scoreB
       } else {
-        totals[i] = { aName: d.aName, bName: d.bName, scoreA: d.scoreA, scoreB: d.scoreB }
+        totals[i] = { ...d }
       }
     })
   }

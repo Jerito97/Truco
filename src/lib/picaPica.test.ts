@@ -44,4 +44,15 @@ describe('aggregatePicaPicaRounds', () => {
       { aName: 'Cami', bName: 'Dani', scoreA: 3, scoreB: 3 },
     ])
   })
+
+  it('conserva aId/bId del duelo (partidos modernos)', () => {
+    const rounds = [
+      { duels: [{ aId: 'u1', bId: 'u2', aName: 'Ana', bName: 'Beto', scoreA: 1, scoreB: 0 }] },
+      { duels: [{ aId: 'u1', bId: 'u2', aName: 'Ana', bName: 'Beto', scoreA: 2, scoreB: 1 }] },
+    ]
+
+    expect(aggregatePicaPicaRounds(rounds)).toEqual([
+      { aId: 'u1', bId: 'u2', aName: 'Ana', bName: 'Beto', scoreA: 3, scoreB: 1 },
+    ])
+  })
 })
