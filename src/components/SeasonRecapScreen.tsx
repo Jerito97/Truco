@@ -39,6 +39,30 @@ function SectionLabel({ children }: { children: string }) {
   return <p className="text-xs font-bold uppercase tracking-wide opacity-50 pl-1 mb-2.5">{children}</p>
 }
 
+// Quiebre de "capítulo" (línea-rombo-título-rombo-línea, mismo adorno que
+// ScreenHeader pero con texto en el medio): separa visualmente "de todos"
+// de "lo tuyo" dentro del resumen, que si no quedan todas las tarjetas
+// mezcladas con el mismo peso visual.
+function ChapterDivider({ children }: { children: string }) {
+  return (
+    <div className="flex items-center justify-center gap-2.5 mt-2">
+      <span
+        className="h-px w-8"
+        style={{ backgroundImage: 'linear-gradient(to left, rgba(203, 170, 106, 0.6), transparent)' }}
+      />
+      <span className="w-1.5 h-1.5 rotate-45 shrink-0" style={{ backgroundColor: 'var(--color-ember-500)' }} />
+      <h3 className="font-poster text-lg tracking-wide px-0.5" style={{ color: 'var(--color-ember-500)' }}>
+        {children}
+      </h3>
+      <span className="w-1.5 h-1.5 rotate-45 shrink-0" style={{ backgroundColor: 'var(--color-ember-500)' }} />
+      <span
+        className="h-px w-8"
+        style={{ backgroundImage: 'linear-gradient(to right, rgba(203, 170, 106, 0.6), transparent)' }}
+      />
+    </div>
+  )
+}
+
 function BoltIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -171,6 +195,8 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
               )}
             </div>
           </div>
+
+          <ChapterDivider>Entre todos</ChapterDivider>
 
           <div>
             <SectionLabel>Posición final</SectionLabel>
@@ -398,9 +424,16 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
             </div>
           )}
 
-          {data.myStats && (
-            <div>
-              <SectionLabel>Tu temporada</SectionLabel>
+          {(data.myStats || data.myEvolution.length >= 2) && (
+            <div
+              className="rounded-3xl border p-4 flex flex-col gap-4"
+              style={{
+                borderColor: 'var(--color-ember-600)',
+                background: 'linear-gradient(180deg, rgba(203, 170, 106, 0.1), rgba(203, 170, 106, 0.02))',
+              }}
+            >
+              <ChapterDivider>Tu temporada</ChapterDivider>
+              {data.myStats && (
               <div className="rounded-2xl border p-4" style={CARD_STYLE}>
                 <div className="grid grid-cols-3 gap-2 text-center mb-3">
                   <div>
@@ -459,10 +492,11 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
                   )}
                 </div>
               </div>
+              )}
+
+              {data.myEvolution.length >= 2 && <EloEvolutionChart points={data.myEvolution} />}
             </div>
           )}
-
-          {data.myEvolution.length >= 2 && <EloEvolutionChart points={data.myEvolution} />}
         </div>
       )}
     </div>
