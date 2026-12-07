@@ -108,6 +108,15 @@ async function createSchema(): Promise<void> {
       updated_at timestamptz not null default now()
     )
   `)
+  // Cada toque de "+1" (o la diferencia del pica-pica), igual que
+  // score_events en matches: para poder mostrar la progresión del partido
+  // en vivo (no solo el marcador actual) desde la tarjeta de "en vivo
+  // ahora" en Inicio. started_at es de cuándo arrancó el partido en el
+  // dispositivo que lo juega, no de cuándo se creó esta fila (updated_at ya
+  // cumple ese rol): sirve para que el eje de tiempo del gráfico refleje la
+  // duración real jugada hasta ahora, no solo hasta el último punto.
+  await pool.query("alter table live_matches add column if not exists score_events jsonb not null default '[]'::jsonb")
+  await pool.query('alter table live_matches add column if not exists started_at timestamptz')
 
   await pool.query(`
     create table if not exists tournaments (

@@ -357,7 +357,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // está jugando, solo, cada vez que cambia el resultado (ver
     // useLiveMatchSync) — nadie aprieta un botón aparte para esto.
     const b = req.body ?? {}
-    const { id, teamAName, teamBName, teamAPlayerNames, teamBPlayerNames, scoreA, scoreB } = b
+    const { id, teamAName, teamBName, teamAPlayerNames, teamBPlayerNames, scoreA, scoreB, scoreEvents, startedAt } = b
 
     const valid =
       typeof id === 'string' &&
@@ -378,8 +378,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     await pool.query(
-      `insert into live_matches (id, team_a_name, team_b_name, team_a_player_names, team_b_player_names, score_a, score_b, updated_at)
-       values ($1,$2,$3,$4,$5,$6,$7, now())
+      `insert into live_matches (
+         id, team_a_name, team_b_name, team_a_player_names, team_b_player_names, score_a, score_b,
+         score_events, started_at, updated_at
+       )
+       values ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9, now())
        on conflict (id) do update set
          team_a_name = excluded.team_a_name,
          team_b_name = excluded.team_b_name,
@@ -387,8 +390,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
          team_b_player_names = excluded.team_b_player_names,
          score_a = excluded.score_a,
          score_b = excluded.score_b,
+         score_events = excluded.score_events,
+         started_at = coalesce(excluded.started_at, live_matches.started_at),
          updated_at = now()`,
-      [id, teamAName, teamBName, teamAPlayerNames, teamBPlayerNames, scoreA, scoreB],
+      [
+        id,
+        teamAName,
+        teamBName,
+        teamAPlayerNames,
+        teamBPlayerNames,
+        scoreA,
+        scoreB,
+        JSON.stringify(Array.isArray(scoreEvents) ? scoreEvents : []),
+        typeof startedAt === 'string' ? startedAt : null,
+      ],
     )
     res.status(200).json({ ok: true })
     return
@@ -414,7 +429,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // mismo en vez de necesitar un cron aparte.
       await pool.query("delete from live_matches where updated_at < now() - interval '12 hours'")
       const liveResult = await pool.query(
-        `select id, team_a_name, team_b_name, team_a_player_names, team_b_player_names, score_a, score_b, updated_at
+        `select id, team_a_name, team_b_name, team_a_player_names, team_b_player_names, score_a, score_b,
+                score_events, started_at, updated_at
          from live_matches
          order by updated_at desc`,
       )

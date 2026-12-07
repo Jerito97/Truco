@@ -42,6 +42,8 @@ export function useLiveMatchSync(activeMatch: ActiveMatch | null): void {
           teamBPlayerNames: activeMatch.teamBPlayerNames,
           scoreA: activeMatch.scoreA,
           scoreB: activeMatch.scoreB,
+          scoreEvents: activeMatch.scoreEvents,
+          startedAt: activeMatch.startedAt,
         }),
       }).catch(() => {})
     }, DEBOUNCE_MS)

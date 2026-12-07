@@ -34,11 +34,16 @@ export function MatchProgressionChart({
   teamBName,
   scoreEvents,
   durationSeconds,
+  footerLabel = 'Minutos de partido, hasta que terminó',
 }: {
   teamAName: string
   teamBName: string
   scoreEvents: ScoreEvent[]
   durationSeconds: number | null
+  // Partido ya terminado (resumen/historial) vs. uno ajeno todavía en curso
+  // (la tarjeta de "en vivo ahora" en Inicio): la frase de abajo del gráfico
+  // cambia porque en ese segundo caso el partido no "terminó" todavía.
+  footerLabel?: string
 }) {
   const svgRef = useRef<SVGSVGElement>(null)
   const [hoverT, setHoverT] = useState<number | null>(null)
@@ -205,7 +210,7 @@ export function MatchProgressionChart({
         )}
       </div>
 
-      <p className="text-center text-[10.5px] opacity-50 mt-2">Minutos de partido, hasta que terminó</p>
+      <p className="text-center text-[10.5px] opacity-50 mt-2">{footerLabel}</p>
     </div>
   )
 }
