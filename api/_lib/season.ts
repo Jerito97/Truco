@@ -480,7 +480,6 @@ export interface SeasonFunFacts {
   // le falten los ids para poder decir de quién fue cada margen.
   totalPicaPicaDuels: number
   biggestPicaPicaMargin: SeasonPicaPicaMargin | null
-  closestPicaPicaMargin: SeasonPicaPicaMargin | null
 }
 
 export function computeFunFacts(matches: SeasonMatchRow[], users: { id: string; name: string }[]): SeasonFunFacts {
@@ -593,12 +592,12 @@ export function computeFunFacts(matches: SeasonMatchRow[], users: { id: string; 
     if (!shortestMatch || m.durationSeconds < shortestMatch.durationSeconds) shortestMatch = entry
   }
 
-  // --- Pica-pica: total jugado y los dos extremos de diferencia de
-  // puntos (antes "la paliza del año", acá se suma su espejo: "el más
-  // peleado").
+  // --- Pica-pica: total jugado y la paliza del año (mayor diferencia). Se
+  // descartó el espejo ("el más peleado", menor diferencia): con empates
+  // frecuentes en el pica-pica, esa tarjeta terminaba cayendo en margen 0
+  // demasiado seguido como para decir nada interesante.
   let totalPicaPicaDuels = 0
   let biggestPicaPicaMargin: SeasonPicaPicaMargin | null = null
-  let closestPicaPicaMargin: SeasonPicaPicaMargin | null = null
   for (const m of matches) {
     if (m.picaPicaRounds.length === 0) continue
     for (const d of aggregateMatchPicaPica(m.picaPicaRounds)) {
@@ -619,7 +618,6 @@ export function computeFunFacts(matches: SeasonMatchRow[], users: { id: string; 
         margin,
       }
       if (!biggestPicaPicaMargin || margin > biggestPicaPicaMargin.margin) biggestPicaPicaMargin = entry
-      if (!closestPicaPicaMargin || margin < closestPicaPicaMargin.margin) closestPicaPicaMargin = entry
     }
   }
 
@@ -636,6 +634,5 @@ export function computeFunFacts(matches: SeasonMatchRow[], users: { id: string; 
     shortestMatch,
     totalPicaPicaDuels,
     biggestPicaPicaMargin,
-    closestPicaPicaMargin,
   }
 }

@@ -366,14 +366,14 @@ describe('computeFunFacts', () => {
     expect(facts.shortestMatch?.durationSeconds).toBe(300)
   })
 
-  it('pica-pica: total jugado (ignorando 0 a 0) y los dos extremos de diferencia', () => {
+  it('pica-pica: total jugado (ignorando 0 a 0) y la paliza (mayor diferencia)', () => {
     const rounds = (aId: string, bId: string, scoreA: number, scoreB: number) => [
       { duels: [{ aId, bId, aName: 'x', bName: 'y', scoreA, scoreB }] },
     ]
     const matches: SeasonMatchRow[] = [
       match({ id: 'm1', playedAt: '2026-01-01', picaPicaRounds: rounds('a', 'b', 12, 10) }), // margen 2
       match({ id: 'm2', playedAt: '2026-01-02', picaPicaRounds: rounds('c', 'd', 20, 2) }), // margen 18
-      // 0 a 0: no se llegó a jugar, no cuenta para el total ni para los márgenes.
+      // 0 a 0: no se llegó a jugar, no cuenta para el total ni para el margen.
       match({ id: 'm3', playedAt: '2026-01-03', picaPicaRounds: rounds('a', 'c', 0, 0) }),
     ]
     const facts = computeFunFacts(matches, USERS)
@@ -388,17 +388,6 @@ describe('computeFunFacts', () => {
       scoreWinner: 20,
       scoreLoser: 2,
       margin: 18,
-    })
-    expect(facts.closestPicaPicaMargin).toEqual({
-      matchId: 'm1',
-      playedAt: '2026-01-01',
-      winnerId: 'a',
-      winnerName: 'Ana',
-      loserId: 'b',
-      loserName: 'Beto',
-      scoreWinner: 12,
-      scoreLoser: 10,
-      margin: 2,
     })
   })
 
@@ -416,6 +405,5 @@ describe('computeFunFacts', () => {
     expect(facts.shortestMatch).toBeNull()
     expect(facts.totalPicaPicaDuels).toBe(0)
     expect(facts.biggestPicaPicaMargin).toBeNull()
-    expect(facts.closestPicaPicaMargin).toBeNull()
   })
 })

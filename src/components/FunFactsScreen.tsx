@@ -256,14 +256,6 @@ export function FunFactsScreen({ year, onBack }: { year: number; onBack: () => v
                     onClick={() => setMatchIdToLoad(f.biggestPicaPicaMargin!.matchId)}
                   />
                 )}
-                {f.closestPicaPicaMargin && (
-                  <FactCard
-                    icon={<DuelIcon className={ICON_CLASS} style={ICON_STYLE} />}
-                    stat={`Diferencia de ${f.closestPicaPicaMargin.margin}`}
-                    detail={`El pica-pica más peleado del año: ${f.closestPicaPicaMargin.winnerName} contra ${f.closestPicaPicaMargin.loserName}, el ${formatDate(f.closestPicaPicaMargin.playedAt)}.`}
-                    onClick={() => setMatchIdToLoad(f.closestPicaPicaMargin!.matchId)}
-                  />
-                )}
               </div>
             </div>
           )}
