@@ -10,11 +10,17 @@ export interface SeasonMatchRow {
   id: string
   teamAPlayerIds: string[]
   teamBPlayerIds: string[]
+  teamAPlayerNames: string[]
+  teamBPlayerNames: string[]
   winner: 'A' | 'B'
   scoreA: number
   scoreB: number
   picaPicaRounds: EloRound[]
   playedAt: string
+  // Nulo en los partidos guardados antes de este campo (no hay forma de
+  // reconstruirlo después del hecho) — "partido maratón" simplemente los
+  // ignora, igual que myEvolution ignora partidos sin datos de Elo.
+  durationSeconds: number | null
 }
 
 export interface SeasonEloRow {
@@ -73,6 +79,60 @@ export interface SeasonPicaPicaBlowout {
   margin: number
 }
 
+// El más activo: no mide qué tan bien le fue a alguien, solo que jugó más
+// partidos que cualquier otro en la temporada.
+export interface SeasonMostActive {
+  userId: string
+  name: string
+  played: number
+}
+
+// El que más mejoró: distinto del pico de Elo (que puede ser de alguien que
+// llegó arriba temprano y no volvió a jugar) — esto es el Elo con el que
+// terminó la temporada menos el que tenía ANTES de su primer partido del
+// año, para premiar progreso real a lo largo de la temporada.
+export interface SeasonMostImproved {
+  userId: string
+  name: string
+  eloGain: number
+}
+
+// Mejor dupla: el par de jugadores (sin importar de qué lado hayan jugado
+// cada vez, ni si siempre fueron "pareja fija") con mejor rendimiento
+// jugando EN EL MISMO EQUIPO durante la temporada. Con mínimo de partidos
+// juntos para no premiar un 1-0 de pura suerte.
+export interface SeasonBestDuo {
+  playerAId: string
+  playerAName: string
+  playerBId: string
+  playerBName: string
+  played: number
+  won: number
+  winRate: number
+}
+
+// Tu verdugo / tu víctima favorita: el rival con el que peor/mejor te fue
+// esta temporada (solo para quien pide el resumen, no es un dato del
+// grupo). Con mínimo de partidos enfrentados, mismo motivo que la dupla.
+export interface SeasonRivalStat {
+  rivalId: string
+  rivalName: string
+  played: number
+  won: number
+  lost: number
+}
+
+// Partido maratón: el más largo de la temporada (duration_seconds es nulo
+// en partidos de antes de que se empezara a guardar, así que puede no
+// haber ninguno que calificar).
+export interface SeasonMarathon {
+  matchId: string
+  playedAt: string
+  teamANames: string[]
+  teamBNames: string[]
+  durationSeconds: number
+}
+
 // Los números personales de quien pide el resumen (no de todo el grupo):
 // partidos jugados/ganados/perdidos, efectividad, y con cuántos compañeros
 // y rivales distintos jugó en la temporada.
@@ -90,11 +150,23 @@ export interface SeasonSummary {
   champion: SeasonStanding | null
   peakElo: SeasonPeak | null
   bestStreak: SeasonPeak | null
+  mostActive: SeasonMostActive | null
+  mostImproved: SeasonMostImproved | null
+  bestDuo: SeasonBestDuo | null
   biggestUpset: SeasonUpset | null
   biggestPicaPicaBlowout: SeasonPicaPicaBlowout | null
+  marathon: SeasonMarathon | null
   myEvolution: { playedAt: string; eloAfter: number }[]
   myStats: SeasonPersonalStats | null
+  myNemesis: SeasonRivalStat | null
+  myFavoriteVictim: SeasonRivalStat | null
 }
+
+// Mínimo de partidos juntos/enfrentados para que la dupla o el rival
+// cuenten: sin esto, un 1-0 de pura casualidad podría ganarle a una
+// racha de verdad con una sola muestra.
+const MIN_DUO_GAMES = 3
+const MIN_RIVAL_GAMES = 2
 
 // El llamador garantiza que matches venga ordenado cronológicamente
 // ascendente (mismo contrato que recomputeEloHistory): varios cálculos de
@@ -235,6 +307,86 @@ export function computeSeasonSummary(
     }
   }
 
+  // --- El más activo: quién jugó más partidos en la temporada, sin
+  // importar el resultado.
+  let mostActive: SeasonMostActive | null = null
+  for (const [userId, rows] of matchesByPlayer) {
+    if (!mostActive || rows.length > mostActive.played) {
+      mostActive = { userId, name: nameOf.get(userId) ?? '???', played: rows.length }
+    }
+  }
+
+  // --- El que más mejoró: Elo con el que terminó menos el que tenía ANTES
+  // de su primer partido del año (no el pico, que puede ser de alguien que
+  // llegó arriba temprano y no volvió a jugar).
+  const firstEloBeforeByUser = new Map<string, number>()
+  const lastEloAfterByUser = new Map<string, number>()
+  for (const row of eloRows) {
+    if (!firstEloBeforeByUser.has(row.userId)) firstEloBeforeByUser.set(row.userId, row.eloBefore)
+    lastEloAfterByUser.set(row.userId, row.eloAfter)
+  }
+  let mostImproved: SeasonMostImproved | null = null
+  for (const [userId, firstBefore] of firstEloBeforeByUser) {
+    const lastAfter = lastEloAfterByUser.get(userId) ?? firstBefore
+    const gain = roundElo(lastAfter - firstBefore)
+    if (!mostImproved || gain > mostImproved.eloGain) {
+      mostImproved = { userId, name: nameOf.get(userId) ?? '???', eloGain: gain }
+    }
+  }
+
+  // --- Mejor dupla: cada vez que dos jugadores compartieron equipo (sin
+  // importar con quién más, ni de qué lado) suma a su cuenta conjunta — en
+  // 3v3 un mismo partido aporta a las 3 parejas posibles de ese equipo.
+  const duoKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`)
+  const duoStats = new Map<string, { aId: string; bId: string; played: number; won: number }>()
+  for (const m of matches) {
+    for (const team of [m.teamAPlayerIds, m.teamBPlayerIds]) {
+      if (team.length < 2) continue
+      const teamWon = team === m.teamAPlayerIds ? m.winner === 'A' : m.winner === 'B'
+      for (let i = 0; i < team.length; i++) {
+        for (let j = i + 1; j < team.length; j++) {
+          const key = duoKey(team[i], team[j])
+          const entry = duoStats.get(key) ?? { aId: team[i], bId: team[j], played: 0, won: 0 }
+          entry.played += 1
+          if (teamWon) entry.won += 1
+          duoStats.set(key, entry)
+        }
+      }
+    }
+  }
+  let bestDuo: SeasonBestDuo | null = null
+  for (const d of duoStats.values()) {
+    if (d.played < MIN_DUO_GAMES) continue
+    const winRate = d.won / d.played
+    if (!bestDuo || winRate > bestDuo.winRate || (winRate === bestDuo.winRate && d.played > bestDuo.played)) {
+      bestDuo = {
+        playerAId: d.aId,
+        playerAName: nameOf.get(d.aId) ?? '???',
+        playerBId: d.bId,
+        playerBName: nameOf.get(d.bId) ?? '???',
+        played: d.played,
+        won: d.won,
+        winRate,
+      }
+    }
+  }
+
+  // --- Partido maratón: el más largo de la temporada (ver
+  // SeasonMarathon más arriba sobre por qué puede no haber ninguno).
+  let marathon: SeasonMarathon | null = null
+  for (const m of matches) {
+    if (!m.durationSeconds || m.durationSeconds <= 0) continue
+    if (!marathon || m.durationSeconds > marathon.durationSeconds) {
+      marathon = {
+        matchId: m.id,
+        playedAt: m.playedAt,
+        teamANames: m.teamAPlayerNames,
+        teamBNames: m.teamBPlayerNames,
+        durationSeconds: m.durationSeconds,
+      }
+    }
+  }
+
   // --- Mi evolución: el Elo de quien pide el resumen después de cada uno
   // de sus partidos de la temporada, en orden (para el gráfico).
   const myEvolution = requestingUserId
@@ -247,6 +399,8 @@ export function computeSeasonSummary(
   // --- Tus números de la temporada: null si no jugó ningún partido (en vez
   // de mostrar un 0% de efectividad que no significaría nada).
   let myStats: SeasonPersonalStats | null = null
+  let myNemesis: SeasonRivalStat | null = null
+  let myFavoriteVictim: SeasonRivalStat | null = null
   if (requestingUserId) {
     const myMatches = matches.filter(
       (m) => m.teamAPlayerIds.includes(requestingUserId) || m.teamBPlayerIds.includes(requestingUserId),
@@ -254,14 +408,22 @@ export function computeSeasonSummary(
     if (myMatches.length > 0) {
       const teammateIds = new Set<string>()
       const rivalIds = new Set<string>()
+      const rivalStats = new Map<string, { played: number; won: number }>()
       let won = 0
       for (const m of myMatches) {
         const onA = m.teamAPlayerIds.includes(requestingUserId)
         const myTeam = onA ? m.teamAPlayerIds : m.teamBPlayerIds
         const rivalTeam = onA ? m.teamBPlayerIds : m.teamAPlayerIds
+        const iWon = (onA && m.winner === 'A') || (!onA && m.winner === 'B')
         for (const id of myTeam) if (id !== requestingUserId) teammateIds.add(id)
-        for (const id of rivalTeam) rivalIds.add(id)
-        if ((onA && m.winner === 'A') || (!onA && m.winner === 'B')) won++
+        for (const id of rivalTeam) {
+          rivalIds.add(id)
+          const entry = rivalStats.get(id) ?? { played: 0, won: 0 }
+          entry.played += 1
+          if (iWon) entry.won += 1
+          rivalStats.set(id, entry)
+        }
+        if (iWon) won++
       }
       const played = myMatches.length
       myStats = {
@@ -272,8 +434,43 @@ export function computeSeasonSummary(
         teammatesCount: teammateIds.size,
         rivalsCount: rivalIds.size,
       }
+
+      // --- Tu verdugo (peor record tuyo) y tu víctima favorita (mejor
+      // record tuyo), entre los rivales que enfrentaste suficientes veces
+      // esta temporada como para que no sea solo un partido suelto.
+      for (const [rivalId, s] of rivalStats) {
+        if (s.played < MIN_RIVAL_GAMES) continue
+        const lost = s.played - s.won
+        const stat: SeasonRivalStat = { rivalId, rivalName: nameOf.get(rivalId) ?? '???', played: s.played, won: s.won, lost }
+        const winRate = s.won / s.played
+        if (!myNemesis || winRate < myNemesis.won / myNemesis.played || (winRate === myNemesis.won / myNemesis.played && s.played > myNemesis.played)) {
+          myNemesis = stat
+        }
+        if (
+          !myFavoriteVictim ||
+          winRate > myFavoriteVictim.won / myFavoriteVictim.played ||
+          (winRate === myFavoriteVictim.won / myFavoriteVictim.played && s.played > myFavoriteVictim.played)
+        ) {
+          myFavoriteVictim = stat
+        }
+      }
     }
   }
 
-  return { standings, champion, peakElo, bestStreak, biggestUpset, biggestPicaPicaBlowout, myEvolution, myStats }
+  return {
+    standings,
+    champion,
+    peakElo,
+    bestStreak,
+    mostActive,
+    mostImproved,
+    bestDuo,
+    biggestUpset,
+    biggestPicaPicaBlowout,
+    marathon,
+    myEvolution,
+    myStats,
+    myNemesis,
+    myFavoriteVictim,
+  }
 }
