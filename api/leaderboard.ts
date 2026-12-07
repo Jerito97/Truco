@@ -135,7 +135,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // traídos acá: ni una consulta nueva a la base, ni un endpoint nuevo
     // (Vercel Hobby limita a 12 funciones serverless — ver el comentario de
     // arriba sobre api/matches.ts/api/streaks.ts).
-    const funFacts = computeFunFacts(matches, usersResult.rows)
+    const funFacts = computeFunFacts(matches, eloRows, usersResult.rows)
     const now = new Date()
     res.status(200).json({
       year,

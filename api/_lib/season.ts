@@ -94,6 +94,25 @@ export interface SeasonBestTeam {
   winRate: number
 }
 
+// Mejor rendimiento: el % de victorias más alto de la temporada, con un
+// mínimo de partidos jugados (mismo umbral que "calibrando" en standings)
+// para no premiar un 2-0 de pura suerte.
+export interface SeasonBestRecord {
+  userId: string
+  name: string
+  played: number
+  won: number
+  winRate: number
+}
+
+// Más victorias: quién ganó más partidos en total (no quién jugó más —
+// eso ya lo cubre mostActive).
+export interface SeasonMostWins {
+  userId: string
+  name: string
+  won: number
+}
+
 // Tu verdugo / tu víctima favorita: el rival con el que peor/mejor te fue
 // esta temporada (solo para quien pide el resumen, no es un dato del
 // grupo). Con mínimo de partidos enfrentados, mismo motivo que la dupla.
@@ -124,8 +143,8 @@ export interface SeasonSummary {
   bestStreak: SeasonPeak | null
   mostActive: SeasonMostActive | null
   mostImproved: SeasonMostImproved | null
-  bestTeam: SeasonBestTeam | null
-  biggestUpset: SeasonUpset | null
+  bestWinRate: SeasonBestRecord | null
+  mostWins: SeasonMostWins | null
   myEvolution: { playedAt: string; eloAfter: number }[]
   myStats: SeasonPersonalStats | null
   myNemesis: SeasonRivalStat | null
@@ -222,34 +241,6 @@ export function computeSeasonSummary(
     if (!bestStreak || best > bestStreak.value) bestStreak = { userId, name: nameOf.get(userId) ?? '???', value: best }
   }
 
-  // --- Batacazo del año: el mayor salto de Elo que le tocó a alguien en un
-  // solo partido ganado (ver api/_lib/elo.ts: solo el bando que ganó puede
-  // tener delta positivo, así que el máximo ya identifica al "sorprendido
-  // para bien" sin hacer falta reconstruir el expected score).
-  let biggestUpset: SeasonUpset | null = null
-  let biggestDelta = 0
-  for (const row of eloRows) {
-    if (row.eloTeamDelta <= biggestDelta) continue
-    const match = matchById.get(row.matchId)
-    if (!match) continue
-    biggestDelta = row.eloTeamDelta
-    const winnerIds = match.winner === 'A' ? match.teamAPlayerIds : match.teamBPlayerIds
-    const loserIds = match.winner === 'A' ? match.teamBPlayerIds : match.teamAPlayerIds
-    const eloBeforeOf = new Map((eloRowsByMatch.get(match.id) ?? []).map((r) => [r.userId, r.eloBefore]))
-    const avg = (ids: string[]) => ids.reduce((sum, id) => sum + (eloBeforeOf.get(id) ?? 1000), 0) / ids.length
-    biggestUpset = {
-      matchId: match.id,
-      playedAt: match.playedAt,
-      winnerNames: winnerIds.map((id) => nameOf.get(id) ?? '???'),
-      winnerTier: eloTierFromRating(avg(winnerIds)),
-      loserNames: loserIds.map((id) => nameOf.get(id) ?? '???'),
-      loserTier: eloTierFromRating(avg(loserIds)),
-      scoreWinner: match.winner === 'A' ? match.scoreA : match.scoreB,
-      scoreLoser: match.winner === 'A' ? match.scoreB : match.scoreA,
-      eloSwing: roundElo(row.eloTeamDelta),
-    }
-  }
-
   // --- El más activo: quién jugó más partidos en la temporada, sin
   // importar el resultado.
   let mostActive: SeasonMostActive | null = null
@@ -277,40 +268,30 @@ export function computeSeasonSummary(
     }
   }
 
-  // --- Mejor equipo: el grupo EXACTO que compartió lado (todo el equipo,
-  // no cada par de 2 por separado — en un grupo que juega 3v3 eso
-  // mezclaría tríos que en los hechos nunca jugaron juntos como tales). Se
-  // identifica por el conjunto de ids sin importar el orden, así un mismo
-  // trío cuenta junto aunque haya quedado guardado como team_a una vez y
-  // team_b otra.
-  const teamStats = new Map<string, { ids: string[]; played: number; won: number }>()
-  for (const m of matches) {
-    const sides: { ids: string[]; won: boolean }[] = [
-      { ids: m.teamAPlayerIds, won: m.winner === 'A' },
-      { ids: m.teamBPlayerIds, won: m.winner === 'B' },
-    ]
-    for (const side of sides) {
-      if (side.ids.length < 2) continue
-      const sortedIds = [...side.ids].sort()
-      const key = sortedIds.join('|')
-      const entry = teamStats.get(key) ?? { ids: sortedIds, played: 0, won: 0 }
-      entry.played += 1
-      if (side.won) entry.won += 1
-      teamStats.set(key, entry)
+  // --- Mejor rendimiento y más victorias: una sola pasada contando cuántos
+  // ganó cada uno, de la que salen las dos tarjetas (una es tasa con
+  // mínimo de muestra, la otra es un máximo liso y llano, no necesita
+  // mínimo).
+  const winsByPlayer = new Map<string, number>()
+  for (const [userId, rows] of matchesByPlayer) {
+    let won = 0
+    for (const r of rows) {
+      const onA = r.teamAPlayerIds.includes(userId)
+      if ((onA && r.winner === 'A') || (!onA && r.winner === 'B')) won++
     }
+    winsByPlayer.set(userId, won)
   }
-  let bestTeam: SeasonBestTeam | null = null
-  for (const t of teamStats.values()) {
-    if (t.played < MIN_TEAM_GAMES) continue
-    const winRate = t.won / t.played
-    if (!bestTeam || winRate > bestTeam.winRate || (winRate === bestTeam.winRate && t.played > bestTeam.played)) {
-      bestTeam = {
-        playerIds: t.ids,
-        playerNames: t.ids.map((id) => nameOf.get(id) ?? '???'),
-        played: t.played,
-        won: t.won,
-        winRate,
-      }
+  let bestWinRate: SeasonBestRecord | null = null
+  let mostWins: SeasonMostWins | null = null
+  for (const [userId, rows] of matchesByPlayer) {
+    const won = winsByPlayer.get(userId) ?? 0
+    if (!mostWins || won > mostWins.won) {
+      mostWins = { userId, name: nameOf.get(userId) ?? '???', won }
+    }
+    if (rows.length < CALIBRATION_GAMES) continue
+    const winRate = won / rows.length
+    if (!bestWinRate || winRate > bestWinRate.winRate || (winRate === bestWinRate.winRate && rows.length > bestWinRate.played)) {
+      bestWinRate = { userId, name: nameOf.get(userId) ?? '???', played: rows.length, won, winRate }
     }
   }
 
@@ -391,8 +372,8 @@ export function computeSeasonSummary(
     bestStreak,
     mostActive,
     mostImproved,
-    bestTeam,
-    biggestUpset,
+    bestWinRate,
+    mostWins,
     myEvolution,
     myStats,
     myNemesis,
@@ -422,8 +403,8 @@ export interface SeasonClasico {
 }
 
 // El equipo que más veces jugó junto, sea cual sea su récord — a
-// diferencia de "mejor equipo" (bestTeam) en el resumen de temporada,
-// que mide victorias, no frecuencia.
+// diferencia de "mejor equipo" (bestTeam, acá abajo), que mide
+// victorias, no frecuencia.
 export interface SeasonMostPlayedTeam {
   playerIds: string[]
   playerNames: string[]
@@ -473,18 +454,30 @@ export interface SeasonFunFacts {
   clasico: SeasonClasico | null
   mostPlayedTeam: SeasonMostPlayedTeam | null
   mostSocial: SeasonMostSocial | null
+  bestTeam: SeasonBestTeam | null
   longestMatch: SeasonMatchDuration | null
   shortestMatch: SeasonMatchDuration | null
+  biggestUpset: SeasonUpset | null
   // Aproximado a propósito (ver el comentario de aggregateMatchPicaPica
   // más abajo): cuenta cualquier duelo que no haya quedado en 0-0, aunque
   // le falten los ids para poder decir de quién fue cada margen.
   totalPicaPicaDuels: number
   biggestPicaPicaMargin: SeasonPicaPicaMargin | null
-  closestPicaPicaMargin: SeasonPicaPicaMargin | null
 }
 
-export function computeFunFacts(matches: SeasonMatchRow[], users: { id: string; name: string }[]): SeasonFunFacts {
+export function computeFunFacts(
+  matches: SeasonMatchRow[],
+  eloRows: SeasonEloRow[],
+  users: { id: string; name: string }[],
+): SeasonFunFacts {
   const nameOf = new Map(users.map((u) => [u.id, u.name]))
+  const matchById = new Map(matches.map((m) => [m.id, m]))
+  const eloRowsByMatch = new Map<string, SeasonEloRow[]>()
+  for (const row of eloRows) {
+    const list = eloRowsByMatch.get(row.matchId)
+    if (list) list.push(row)
+    else eloRowsByMatch.set(row.matchId, [row])
+  }
 
   const totalMatches = matches.length
   const totalPoints = matches.reduce((sum, m) => sum + m.scoreA + m.scoreB, 0)
@@ -577,6 +570,44 @@ export function computeFunFacts(matches: SeasonMatchRow[], users: { id: string; 
     }
   }
 
+  // --- Mejor equipo: el grupo EXACTO que compartió lado (todo el equipo,
+  // no cada par de 2 por separado — en un grupo que juega 3v3 eso
+  // mezclaría tríos que en los hechos nunca jugaron juntos como tales). Se
+  // identifica por el conjunto de ids sin importar el orden, así un mismo
+  // trío cuenta junto aunque haya quedado guardado como team_a una vez y
+  // team_b otra. Con mínimo de partidos juntos para no premiar un 1-0 de
+  // pura suerte (a diferencia de mostPlayedTeam, que es frecuencia pura).
+  const teamStats = new Map<string, { ids: string[]; played: number; won: number }>()
+  for (const m of matches) {
+    const sides: { ids: string[]; won: boolean }[] = [
+      { ids: m.teamAPlayerIds, won: m.winner === 'A' },
+      { ids: m.teamBPlayerIds, won: m.winner === 'B' },
+    ]
+    for (const side of sides) {
+      if (side.ids.length < 2) continue
+      const sortedIds = [...side.ids].sort()
+      const key = sortedIds.join('|')
+      const entry = teamStats.get(key) ?? { ids: sortedIds, played: 0, won: 0 }
+      entry.played += 1
+      if (side.won) entry.won += 1
+      teamStats.set(key, entry)
+    }
+  }
+  let bestTeam: SeasonBestTeam | null = null
+  for (const t of teamStats.values()) {
+    if (t.played < MIN_TEAM_GAMES) continue
+    const winRate = t.won / t.played
+    if (!bestTeam || winRate > bestTeam.winRate || (winRate === bestTeam.winRate && t.played > bestTeam.played)) {
+      bestTeam = {
+        playerIds: t.ids,
+        playerNames: t.ids.map((id) => nameOf.get(id) ?? '???'),
+        played: t.played,
+        won: t.won,
+        winRate,
+      }
+    }
+  }
+
   // --- Partido más largo / más corto.
   let longestMatch: SeasonMatchDuration | null = null
   let shortestMatch: SeasonMatchDuration | null = null
@@ -593,12 +624,40 @@ export function computeFunFacts(matches: SeasonMatchRow[], users: { id: string; 
     if (!shortestMatch || m.durationSeconds < shortestMatch.durationSeconds) shortestMatch = entry
   }
 
-  // --- Pica-pica: total jugado y los dos extremos de diferencia de
-  // puntos (antes "la paliza del año", acá se suma su espejo: "el más
-  // peleado").
+  // --- Batacazo del año: el mayor salto de Elo que le tocó a alguien en un
+  // solo partido ganado (ver api/_lib/elo.ts: solo el bando que ganó puede
+  // tener delta positivo, así que el máximo ya identifica al "sorprendido
+  // para bien" sin hacer falta reconstruir el expected score).
+  let biggestUpset: SeasonUpset | null = null
+  let biggestDelta = 0
+  for (const row of eloRows) {
+    if (row.eloTeamDelta <= biggestDelta) continue
+    const match = matchById.get(row.matchId)
+    if (!match) continue
+    biggestDelta = row.eloTeamDelta
+    const winnerIds = match.winner === 'A' ? match.teamAPlayerIds : match.teamBPlayerIds
+    const loserIds = match.winner === 'A' ? match.teamBPlayerIds : match.teamAPlayerIds
+    const eloBeforeOf = new Map((eloRowsByMatch.get(match.id) ?? []).map((r) => [r.userId, r.eloBefore]))
+    const avg = (ids: string[]) => ids.reduce((sum, id) => sum + (eloBeforeOf.get(id) ?? 1000), 0) / ids.length
+    biggestUpset = {
+      matchId: match.id,
+      playedAt: match.playedAt,
+      winnerNames: winnerIds.map((id) => nameOf.get(id) ?? '???'),
+      winnerTier: eloTierFromRating(avg(winnerIds)),
+      loserNames: loserIds.map((id) => nameOf.get(id) ?? '???'),
+      loserTier: eloTierFromRating(avg(loserIds)),
+      scoreWinner: match.winner === 'A' ? match.scoreA : match.scoreB,
+      scoreLoser: match.winner === 'A' ? match.scoreB : match.scoreA,
+      eloSwing: roundElo(row.eloTeamDelta),
+    }
+  }
+
+  // --- Pica-pica: total jugado y la paliza del año (mayor diferencia). Se
+  // descartó el espejo ("el más peleado", menor diferencia): con empates
+  // frecuentes en el pica-pica, esa tarjeta terminaba cayendo en margen 0
+  // demasiado seguido como para decir nada interesante.
   let totalPicaPicaDuels = 0
   let biggestPicaPicaMargin: SeasonPicaPicaMargin | null = null
-  let closestPicaPicaMargin: SeasonPicaPicaMargin | null = null
   for (const m of matches) {
     if (m.picaPicaRounds.length === 0) continue
     for (const d of aggregateMatchPicaPica(m.picaPicaRounds)) {
@@ -619,7 +678,6 @@ export function computeFunFacts(matches: SeasonMatchRow[], users: { id: string; 
         margin,
       }
       if (!biggestPicaPicaMargin || margin > biggestPicaPicaMargin.margin) biggestPicaPicaMargin = entry
-      if (!closestPicaPicaMargin || margin < closestPicaPicaMargin.margin) closestPicaPicaMargin = entry
     }
   }
 
@@ -632,10 +690,11 @@ export function computeFunFacts(matches: SeasonMatchRow[], users: { id: string; 
     clasico,
     mostPlayedTeam,
     mostSocial,
+    bestTeam,
     longestMatch,
     shortestMatch,
+    biggestUpset,
     totalPicaPicaDuels,
     biggestPicaPicaMargin,
-    closestPicaPicaMargin,
   }
 }

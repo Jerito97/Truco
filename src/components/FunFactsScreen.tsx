@@ -5,7 +5,18 @@ import type { SeasonFunFacts } from '../../api/_lib/season'
 import { formatDate } from '../lib/formatDate'
 import { formatDuration } from '../lib/formatDuration'
 import { joinNames } from '../lib/joinNames'
-import { CalendarIcon, CardsIcon, ChartIcon, ClockIcon, DuelIcon, MoonIcon, NetworkIcon, PeopleIcon, VersusIcon } from './icons'
+import {
+  BoltIcon,
+  CalendarIcon,
+  CardsIcon,
+  ChartIcon,
+  ClockIcon,
+  DuelIcon,
+  MoonIcon,
+  NetworkIcon,
+  PeopleIcon,
+  VersusIcon,
+} from './icons'
 import { MatchDetailScreen } from './MatchDetailScreen'
 import { ScreenHeader } from './ScreenHeader'
 
@@ -212,13 +223,48 @@ export function FunFactsScreen({ year, onBack }: { year: number; onBack: () => v
                   detail={`Enfrentó a ${f.mostSocial.rivalsCount} rivales distintos: nadie jugó contra tanta gente diferente.`}
                 />
               )}
+              {f.bestTeam && (
+                <FactCard
+                  icon={<PeopleIcon className={ICON_CLASS} style={ICON_STYLE} />}
+                  stat={joinNames(f.bestTeam.playerNames)}
+                  detail={`El mejor equipo de la temporada: jugaron juntos ${f.bestTeam.played} partidos y ganaron ${f.bestTeam.won} (${Math.round(f.bestTeam.winRate * 100)}% de efectividad).`}
+                />
+              )}
             </div>
           </div>
 
-          {(f.longestMatch || f.shortestMatch) && (
+          {(f.biggestUpset || f.longestMatch || f.shortestMatch) && (
             <div>
               <SectionLabel>Partidos</SectionLabel>
               <div className="flex flex-col gap-2.5">
+                {f.biggestUpset && (
+                  <button
+                    type="button"
+                    onClick={() => setMatchIdToLoad(f.biggestUpset!.matchId)}
+                    className="w-full text-left rounded-2xl border p-4"
+                    style={CARD_STYLE}
+                  >
+                    <div className="flex items-center gap-2 mb-2">
+                      <BoltIcon className={ICON_CLASS} style={ICON_STYLE} />
+                      <span className="font-bold text-sm" style={{ color: 'var(--color-paper-50)' }}>
+                        {joinNames(f.biggestUpset.winnerNames)} (Tier {f.biggestUpset.winnerTier}){' '}
+                        {f.biggestUpset.winnerNames.length > 1 ? 'le ganaron' : 'le ganó'} a{' '}
+                        {joinNames(f.biggestUpset.loserNames)} (Tier {f.biggestUpset.loserTier})
+                      </span>
+                    </div>
+                    <p className="text-xs opacity-60 mb-2.5 leading-relaxed">
+                      El batacazo del año: {formatDate(f.biggestUpset.playedAt)} · {f.biggestUpset.scoreWinner} -{' '}
+                      {f.biggestUpset.scoreLoser}. El resultado le{f.biggestUpset.winnerNames.length > 1 ? 's' : ''} valió a{' '}
+                      {joinNames(f.biggestUpset.winnerNames)} el mayor salto de Elo de la temporada.
+                    </p>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-num font-bold text-base" style={{ color: 'var(--color-ember-500)' }}>
+                        +{f.biggestUpset.eloSwing}
+                      </span>
+                      <span className="text-[11px] opacity-50">de Elo en un solo partido</span>
+                    </div>
+                  </button>
+                )}
                 {f.longestMatch && (
                   <FactCard
                     icon={<ClockIcon className={ICON_CLASS} style={ICON_STYLE} />}
@@ -254,14 +300,6 @@ export function FunFactsScreen({ year, onBack }: { year: number; onBack: () => v
                     stat={`Paliza de ${f.biggestPicaPicaMargin.margin}`}
                     detail={`${f.biggestPicaPicaMargin.winnerName} le sacó esa diferencia a ${f.biggestPicaPicaMargin.loserName}, el ${formatDate(f.biggestPicaPicaMargin.playedAt)}.`}
                     onClick={() => setMatchIdToLoad(f.biggestPicaPicaMargin!.matchId)}
-                  />
-                )}
-                {f.closestPicaPicaMargin && (
-                  <FactCard
-                    icon={<DuelIcon className={ICON_CLASS} style={ICON_STYLE} />}
-                    stat={`Diferencia de ${f.closestPicaPicaMargin.margin}`}
-                    detail={`El pica-pica más peleado del año: ${f.closestPicaPicaMargin.winnerName} contra ${f.closestPicaPicaMargin.loserName}, el ${formatDate(f.closestPicaPicaMargin.playedAt)}.`}
-                    onClick={() => setMatchIdToLoad(f.closestPicaPicaMargin!.matchId)}
                   />
                 )}
               </div>
