@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getPool } from './_lib/db.js'
 import { roundElo } from './_lib/elo.js'
 import { ensureSchema } from './_lib/ensureSchema.js'
-import { computeSeasonSummary, type SeasonEloRow, type SeasonMatchRow } from './_lib/season.js'
+import { computeFunFacts, computeSeasonSummary, type SeasonEloRow, type SeasonMatchRow } from './_lib/season.js'
 import { UUID_RE } from './_lib/validation.js'
 import { computeStreaks } from './streaks.js'
 
@@ -131,6 +131,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }))
 
     const summary = computeSeasonSummary(matches, eloRows, usersResult.rows, seasonUserId)
+    // Los datos curiosos (pantalla aparte) salen de los mismos partidos ya
+    // traídos acá: ni una consulta nueva a la base, ni un endpoint nuevo
+    // (Vercel Hobby limita a 12 funciones serverless — ver el comentario de
+    // arriba sobre api/matches.ts/api/streaks.ts).
+    const funFacts = computeFunFacts(matches, usersResult.rows)
     const now = new Date()
     res.status(200).json({
       year,
@@ -141,6 +146,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // fija para siempre.
       closed: now >= new Date(end),
       ...summary,
+      funFacts,
     })
     return
   }

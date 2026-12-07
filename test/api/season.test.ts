@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeSeasonSummary, type SeasonEloRow, type SeasonMatchRow } from '../../api/_lib/season.js'
+import { computeFunFacts, computeSeasonSummary, type SeasonEloRow, type SeasonMatchRow } from '../../api/_lib/season.js'
 
 const USERS = [
   { id: 'a', name: 'Ana' },
@@ -118,47 +118,6 @@ describe('computeSeasonSummary', () => {
     })
   })
 
-  it('la paliza del año es el duelo con mayor diferencia de puntos, no quien más Elo sumó', () => {
-    const rounds = (aId: string, bId: string, scoreA: number, scoreB: number) => [
-      { duels: [{ aId, bId, aName: 'x', bName: 'y', scoreA, scoreB }] },
-    ]
-    const matches: SeasonMatchRow[] = [
-      // a le gana a b por 2 (margen chico), pero con mucho Elo en juego.
-      match({ id: 'm1', playedAt: '2026-01-01', picaPicaRounds: rounds('a', 'b', 12, 10) }),
-      // c le gana a d por 18 (la paliza real), con poco Elo en juego.
-      match({ id: 'm2', playedAt: '2026-01-02', picaPicaRounds: rounds('c', 'd', 20, 2) }),
-    ]
-    const eloRows: SeasonEloRow[] = [
-      { matchId: 'm1', userId: 'a', eloBefore: 1000, eloTeamDelta: 0, eloPicaDelta: 40, eloAfter: 1040 },
-      { matchId: 'm1', userId: 'b', eloBefore: 1000, eloTeamDelta: 0, eloPicaDelta: -40, eloAfter: 960 },
-      { matchId: 'm2', userId: 'c', eloBefore: 1000, eloTeamDelta: 0, eloPicaDelta: 15, eloAfter: 1015 },
-      { matchId: 'm2', userId: 'd', eloBefore: 1000, eloTeamDelta: 0, eloPicaDelta: -15, eloAfter: 985 },
-    ]
-    const summary = computeSeasonSummary(matches, eloRows, USERS)
-    expect(summary.biggestPicaPicaBlowout).toEqual({
-      matchId: 'm2',
-      playedAt: '2026-01-02',
-      winnerId: 'c',
-      winnerName: 'Cata',
-      loserId: 'd',
-      loserName: 'Dani',
-      scoreWinner: 20,
-      scoreLoser: 2,
-      margin: 18,
-    })
-  })
-
-  it('ignora duelos 0 a 0 (no se llegaron a jugar) para la paliza del año', () => {
-    const rounds = [{ duels: [{ aId: 'a', bId: 'b', aName: 'x', bName: 'y', scoreA: 0, scoreB: 0 }] }]
-    const matches: SeasonMatchRow[] = [match({ id: 'm1', playedAt: '2026-01-01', picaPicaRounds: rounds })]
-    const eloRows: SeasonEloRow[] = [
-      { matchId: 'm1', userId: 'a', eloBefore: 1000, eloTeamDelta: 15, eloPicaDelta: 0, eloAfter: 1015 },
-      { matchId: 'm1', userId: 'b', eloBefore: 1000, eloTeamDelta: -15, eloPicaDelta: 0, eloAfter: 985 },
-    ]
-    const summary = computeSeasonSummary(matches, eloRows, USERS)
-    expect(summary.biggestPicaPicaBlowout).toBeNull()
-  })
-
   it('mi evolución son solo mis propias filas de Elo, en orden', () => {
     const matches: SeasonMatchRow[] = [
       match({ id: 'm1', playedAt: '2026-01-01' }),
@@ -187,8 +146,6 @@ describe('computeSeasonSummary', () => {
     expect(summary.mostImproved).toBeNull()
     expect(summary.bestTeam).toBeNull()
     expect(summary.biggestUpset).toBeNull()
-    expect(summary.biggestPicaPicaBlowout).toBeNull()
-    expect(summary.marathon).toBeNull()
     expect(summary.myEvolution).toEqual([])
     expect(summary.myStats).toBeNull()
     expect(summary.myNemesis).toBeNull()
@@ -266,22 +223,6 @@ describe('computeSeasonSummary', () => {
     })
   })
 
-  it('partido maratón es el de mayor duration_seconds, ignorando los que no lo tienen', () => {
-    const matches: SeasonMatchRow[] = [
-      match({ id: 'm1', playedAt: '2026-01-01', durationSeconds: null }),
-      match({ id: 'm2', playedAt: '2026-01-02', durationSeconds: 1800 }),
-      match({ id: 'm3', playedAt: '2026-01-03', durationSeconds: 4500, teamAPlayerNames: ['Cata'], teamBPlayerNames: ['Dani'] }),
-    ]
-    const summary = computeSeasonSummary(matches, [], USERS)
-    expect(summary.marathon).toEqual({
-      matchId: 'm3',
-      playedAt: '2026-01-03',
-      teamANames: ['Cata'],
-      teamBNames: ['Dani'],
-      durationSeconds: 4500,
-    })
-  })
-
   describe('tu verdugo / tu víctima favorita', () => {
     it('el verdugo es el rival con peor rendimiento tuyo, la víctima el de mejor, con mínimo de enfrentamientos', () => {
       const matches: SeasonMatchRow[] = [
@@ -335,5 +276,146 @@ describe('computeSeasonSummary', () => {
       const summary = computeSeasonSummary(matches, [], USERS, 'a')
       expect(summary.myStats).toBeNull()
     })
+  })
+})
+
+describe('computeFunFacts', () => {
+  it('totales de puntos, horas y partidos entre todos', () => {
+    const matches: SeasonMatchRow[] = [
+      match({ id: 'm1', playedAt: '2026-01-01', scoreA: 15, scoreB: 10, durationSeconds: 600 }),
+      match({ id: 'm2', playedAt: '2026-01-02', scoreA: 15, scoreB: 7, durationSeconds: 900 }),
+    ]
+    const facts = computeFunFacts(matches, USERS)
+    expect(facts.totalMatches).toBe(2)
+    expect(facts.totalPoints).toBe(47) // 15+10+15+7
+    expect(facts.totalDurationSeconds).toBe(1500)
+  })
+
+  it('el mes con más partidos y la noche con más partidos de una sola tanda', () => {
+    const matches: SeasonMatchRow[] = [
+      match({ id: 'm1', playedAt: '2026-01-05T20:00:00Z' }),
+      match({ id: 'm2', playedAt: '2026-01-05T21:00:00Z' }),
+      match({ id: 'm3', playedAt: '2026-01-20T20:00:00Z' }),
+      match({ id: 'm4', playedAt: '2026-03-01T20:00:00Z' }),
+    ]
+    const facts = computeFunFacts(matches, USERS)
+    // Enero (mes 0, getUTCMonth) tiene 3 partidos contra 1 de marzo.
+    expect(facts.busiestMonth).toEqual({ month: 0, count: 3 })
+    // El 5 de enero tiene 2 partidos el mismo día, más que cualquier otro.
+    expect(facts.busiestDay).toEqual({ date: '2026-01-05', count: 2 })
+  })
+
+  it('el clásico del año es el cruce más repetido entre dos personas puntuales', () => {
+    const matches: SeasonMatchRow[] = [
+      match({ id: 'm1', playedAt: '2026-01-01', teamAPlayerIds: ['a'], teamBPlayerIds: ['b'] }),
+      match({ id: 'm2', playedAt: '2026-01-02', teamAPlayerIds: ['a'], teamBPlayerIds: ['b'] }),
+      match({ id: 'm3', playedAt: '2026-01-03', teamAPlayerIds: ['a'], teamBPlayerIds: ['b'] }),
+      match({ id: 'm4', playedAt: '2026-01-04', teamAPlayerIds: ['c'], teamBPlayerIds: ['d'] }),
+    ]
+    const facts = computeFunFacts(matches, USERS)
+    expect(facts.clasico).toEqual({ playerAId: 'a', playerAName: 'Ana', playerBId: 'b', playerBName: 'Beto', timesFaced: 3 })
+  })
+
+  it('el clásico en 3v3 cuenta cada cruce de lados opuestos, no el partido entero', () => {
+    const matches: SeasonMatchRow[] = [
+      // a vs b se cruzan acá (y también a-d, c-b, c-d), pero a-b es el único repetido.
+      match({ id: 'm1', playedAt: '2026-01-01', teamAPlayerIds: ['a', 'c'], teamBPlayerIds: ['b', 'd'] }),
+      match({ id: 'm2', playedAt: '2026-01-02', teamAPlayerIds: ['a'], teamBPlayerIds: ['b'] }),
+    ]
+    const facts = computeFunFacts(matches, USERS)
+    expect(facts.clasico).toEqual({ playerAId: 'a', playerAName: 'Ana', playerBId: 'b', playerBName: 'Beto', timesFaced: 2 })
+  })
+
+  it('el equipo que más jugó junto es por frecuencia, no por rendimiento', () => {
+    const matches: SeasonMatchRow[] = [
+      // a+b juegan juntos 2 veces y pierden las 2 (no importa: es frecuencia, no récord).
+      match({ id: 'm1', playedAt: '2026-01-01', teamAPlayerIds: ['a', 'b'], teamBPlayerIds: ['c'], winner: 'B' }),
+      match({ id: 'm2', playedAt: '2026-01-02', teamAPlayerIds: ['a', 'b'], teamBPlayerIds: ['c'], winner: 'B' }),
+      // c+d juegan juntos una sola vez.
+      match({ id: 'm3', playedAt: '2026-01-03', teamAPlayerIds: ['c', 'd'], teamBPlayerIds: ['a'], winner: 'A' }),
+    ]
+    const facts = computeFunFacts(matches, USERS)
+    expect(facts.mostPlayedTeam).toEqual({ playerIds: ['a', 'b'], playerNames: ['Ana', 'Beto'], played: 2 })
+  })
+
+  it('el más social es quien enfrentó a más rivales DISTINTOS, no quien más jugó', () => {
+    const matches: SeasonMatchRow[] = [
+      // "a" juega 3 veces, pero siempre contra "b": un solo rival distinto.
+      match({ id: 'm1', playedAt: '2026-01-01', teamAPlayerIds: ['a'], teamBPlayerIds: ['b'] }),
+      match({ id: 'm2', playedAt: '2026-01-02', teamAPlayerIds: ['a'], teamBPlayerIds: ['b'] }),
+      match({ id: 'm3', playedAt: '2026-01-03', teamAPlayerIds: ['a'], teamBPlayerIds: ['b'] }),
+      // "c" juega 2 veces, contra 2 rivales distintos.
+      match({ id: 'm4', playedAt: '2026-01-04', teamAPlayerIds: ['c'], teamBPlayerIds: ['d'] }),
+      match({ id: 'm5', playedAt: '2026-01-05', teamAPlayerIds: ['c'], teamBPlayerIds: ['e'] }),
+    ]
+    const facts = computeFunFacts(matches, [...USERS, { id: 'e', name: 'Emi' }])
+    expect(facts.mostSocial).toEqual({ userId: 'c', name: 'Cata', rivalsCount: 2 })
+  })
+
+  it('partido más largo y más corto, ignorando los que no tienen duración', () => {
+    const matches: SeasonMatchRow[] = [
+      match({ id: 'm1', playedAt: '2026-01-01', durationSeconds: null }),
+      match({ id: 'm2', playedAt: '2026-01-02', durationSeconds: 1800, teamAPlayerNames: ['Medio'] }),
+      match({ id: 'm3', playedAt: '2026-01-03', durationSeconds: 4500, teamAPlayerNames: ['Largo'] }),
+      match({ id: 'm4', playedAt: '2026-01-04', durationSeconds: 300, teamAPlayerNames: ['Corto'] }),
+    ]
+    const facts = computeFunFacts(matches, USERS)
+    expect(facts.longestMatch?.matchId).toBe('m3')
+    expect(facts.longestMatch?.durationSeconds).toBe(4500)
+    expect(facts.shortestMatch?.matchId).toBe('m4')
+    expect(facts.shortestMatch?.durationSeconds).toBe(300)
+  })
+
+  it('pica-pica: total jugado (ignorando 0 a 0) y los dos extremos de diferencia', () => {
+    const rounds = (aId: string, bId: string, scoreA: number, scoreB: number) => [
+      { duels: [{ aId, bId, aName: 'x', bName: 'y', scoreA, scoreB }] },
+    ]
+    const matches: SeasonMatchRow[] = [
+      match({ id: 'm1', playedAt: '2026-01-01', picaPicaRounds: rounds('a', 'b', 12, 10) }), // margen 2
+      match({ id: 'm2', playedAt: '2026-01-02', picaPicaRounds: rounds('c', 'd', 20, 2) }), // margen 18
+      // 0 a 0: no se llegó a jugar, no cuenta para el total ni para los márgenes.
+      match({ id: 'm3', playedAt: '2026-01-03', picaPicaRounds: rounds('a', 'c', 0, 0) }),
+    ]
+    const facts = computeFunFacts(matches, USERS)
+    expect(facts.totalPicaPicaDuels).toBe(2)
+    expect(facts.biggestPicaPicaMargin).toEqual({
+      matchId: 'm2',
+      playedAt: '2026-01-02',
+      winnerId: 'c',
+      winnerName: 'Cata',
+      loserId: 'd',
+      loserName: 'Dani',
+      scoreWinner: 20,
+      scoreLoser: 2,
+      margin: 18,
+    })
+    expect(facts.closestPicaPicaMargin).toEqual({
+      matchId: 'm1',
+      playedAt: '2026-01-01',
+      winnerId: 'a',
+      winnerName: 'Ana',
+      loserId: 'b',
+      loserName: 'Beto',
+      scoreWinner: 12,
+      scoreLoser: 10,
+      margin: 2,
+    })
+  })
+
+  it('sin partidos, todo queda vacío/null/0 sin explotar', () => {
+    const facts = computeFunFacts([], USERS)
+    expect(facts.totalMatches).toBe(0)
+    expect(facts.totalPoints).toBe(0)
+    expect(facts.totalDurationSeconds).toBe(0)
+    expect(facts.busiestMonth).toBeNull()
+    expect(facts.busiestDay).toBeNull()
+    expect(facts.clasico).toBeNull()
+    expect(facts.mostPlayedTeam).toBeNull()
+    expect(facts.mostSocial).toBeNull()
+    expect(facts.longestMatch).toBeNull()
+    expect(facts.shortestMatch).toBeNull()
+    expect(facts.totalPicaPicaDuels).toBe(0)
+    expect(facts.biggestPicaPicaMargin).toBeNull()
+    expect(facts.closestPicaPicaMargin).toBeNull()
   })
 })
