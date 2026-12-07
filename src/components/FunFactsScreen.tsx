@@ -238,32 +238,12 @@ export function FunFactsScreen({ year, onBack }: { year: number; onBack: () => v
               <SectionLabel>Partidos</SectionLabel>
               <div className="flex flex-col gap-2.5">
                 {f.biggestUpset && (
-                  <button
-                    type="button"
+                  <FactCard
+                    icon={<BoltIcon className={ICON_CLASS} style={ICON_STYLE} />}
+                    stat={`+${f.biggestUpset.eloSwing} Elo`}
+                    detail={`El batacazo del año: ${joinNames(f.biggestUpset.winnerNames)} (Tier ${f.biggestUpset.winnerTier}) le ${f.biggestUpset.winnerNames.length > 1 ? 'ganaron' : 'ganó'} a ${joinNames(f.biggestUpset.loserNames)} (Tier ${f.biggestUpset.loserTier}), ${f.biggestUpset.scoreWinner}-${f.biggestUpset.scoreLoser} el ${formatDate(f.biggestUpset.playedAt)}: el mayor salto de Elo de la temporada en un solo partido.`}
                     onClick={() => setMatchIdToLoad(f.biggestUpset!.matchId)}
-                    className="w-full text-left rounded-2xl border p-4"
-                    style={CARD_STYLE}
-                  >
-                    <div className="flex items-center gap-2 mb-2">
-                      <BoltIcon className={ICON_CLASS} style={ICON_STYLE} />
-                      <span className="font-bold text-sm" style={{ color: 'var(--color-paper-50)' }}>
-                        {joinNames(f.biggestUpset.winnerNames)} (Tier {f.biggestUpset.winnerTier}){' '}
-                        {f.biggestUpset.winnerNames.length > 1 ? 'le ganaron' : 'le ganó'} a{' '}
-                        {joinNames(f.biggestUpset.loserNames)} (Tier {f.biggestUpset.loserTier})
-                      </span>
-                    </div>
-                    <p className="text-xs opacity-60 mb-2.5 leading-relaxed">
-                      El batacazo del año: {formatDate(f.biggestUpset.playedAt)} · {f.biggestUpset.scoreWinner} -{' '}
-                      {f.biggestUpset.scoreLoser}. El resultado le{f.biggestUpset.winnerNames.length > 1 ? 's' : ''} valió a{' '}
-                      {joinNames(f.biggestUpset.winnerNames)} el mayor salto de Elo de la temporada.
-                    </p>
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-num font-bold text-base" style={{ color: 'var(--color-ember-500)' }}>
-                        +{f.biggestUpset.eloSwing}
-                      </span>
-                      <span className="text-[11px] opacity-50">de Elo en un solo partido</span>
-                    </div>
-                  </button>
+                  />
                 )}
                 {f.longestMatch && (
                   <FactCard
