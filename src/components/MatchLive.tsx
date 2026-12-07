@@ -2,7 +2,7 @@ import type { ActiveMatch } from '../types'
 import { TARGET_SCORE } from '../types'
 import { Scoreboard } from './Scoreboard'
 import { ManoBadge } from './ManoBadge'
-import { ChatIcon } from './icons'
+import { ChatIcon, PencilIcon } from './icons'
 import { ConfirmDialog } from './Dialog'
 import { useElapsedSeconds } from '../state/useElapsedSeconds'
 import { formatDuration } from '../lib/formatDuration'
@@ -96,9 +96,10 @@ export function MatchLive({
         <button
           type="button"
           onClick={onEditLastPicaPica}
-          className="w-full py-2 text-sm font-semibold"
-          style={{ color: 'var(--color-paper-400)' }}
+          className="w-full flex items-center justify-center gap-1.5 py-2 mt-2 text-xs font-semibold rounded-full border"
+          style={{ color: 'var(--color-paper-200)', borderColor: 'rgba(203, 170, 106, 0.25)' }}
         >
+          <PencilIcon className="w-3 h-3 opacity-70" />
           Corregir último pica-pica
         </button>
       )}
