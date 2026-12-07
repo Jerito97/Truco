@@ -36,7 +36,15 @@ function CircleButton({
             }
       }
     >
-      {variant === 'add' ? '+' : '−'}
+      {variant === 'add' ? (
+        '+'
+      ) : (
+        // El glifo del signo menos de la fuente del sistema no queda perfectamente
+        // centrado a media altura como el "+" (se nota solo mirando de muy cerca,
+        // un par de px): se corrige con un empujoncito propio, sin tocar el
+        // active:translate-y-[1px] del botón (ese es para el efecto de "apretado").
+        <span className="inline-block -translate-y-px">−</span>
+      )}
     </button>
   )
 }
