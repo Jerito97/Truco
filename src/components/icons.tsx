@@ -284,13 +284,23 @@ export function NetworkIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
-// Una "X" lisa: duelo de pica-pica (se usa para las 3 tarjetas de esa
-// sección — total jugado, mayor y menor diferencia — porque el encabezado
-// de sección ya dice de qué se trata cada una).
+// Una "X" lisa: duelo de pica-pica (se usa para las 2 tarjetas de esa
+// sección — total jugado y la paliza — porque el encabezado de sección ya
+// dice de qué se trata cada una).
 export function DuelIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon {...props}>
       <path d="M5 19L19 5M5 5l14 14" />
+    </Icon>
+  )
+}
+
+// Un rayo: el batacazo del año (el mayor salto de Elo en una sola
+// victoria, un desfavorecido que le ganó a uno mejor).
+export function BoltIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" />
     </Icon>
   )
 }

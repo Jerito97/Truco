@@ -1,12 +1,9 @@
 import { useEffect, useState } from 'react'
-import type { FinishedMatch, User } from '../types'
+import type { User } from '../types'
 import type { SeasonSummary } from '../../api/_lib/season'
-import { formatDate } from '../lib/formatDate'
-import { joinNames } from '../lib/joinNames'
-import { ChevronRightIcon, CrownIcon, PeopleIcon } from './icons'
+import { ChevronRightIcon, CrownIcon } from './icons'
 import { EloEvolutionChart } from './EloEvolutionChart'
 import { FunFactsScreen } from './FunFactsScreen'
-import { MatchDetailScreen } from './MatchDetailScreen'
 import { TierTag } from './PlayerStats'
 import { ScreenHeader } from './ScreenHeader'
 
@@ -63,14 +60,6 @@ function ChapterDivider({ children }: { children: string }) {
   )
 }
 
-function BoltIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" fill="var(--color-ember-500)" />
-    </svg>
-  )
-}
-
 export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number; currentUser: User; onBack: () => void }) {
   const [data, setData] = useState<SeasonResponse | null>(null)
   const [error, setError] = useState(false)
@@ -90,51 +79,7 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
   const myIndex = data?.standings.findIndex((s) => s.userId === currentUser.id) ?? -1
   const myStanding = myIndex >= 5 ? data?.standings[myIndex] : undefined
 
-  // Al tocar "el batacazo del año" solo tenemos el matchId (el resumen de
-  // temporada no manda el partido entero): se busca acá, igual que
-  // MatchDetailScreen lo pide en cualquier otro lado de la app.
-  const [matchIdToLoad, setMatchIdToLoad] = useState<string | null>(null)
-  const [loadedMatch, setLoadedMatch] = useState<FinishedMatch | null>(null)
-  const [matchLoadError, setMatchLoadError] = useState(false)
   const [showFunFacts, setShowFunFacts] = useState(false)
-
-  useEffect(() => {
-    if (!matchIdToLoad) return
-    setLoadedMatch(null)
-    setMatchLoadError(false)
-    fetch(`/api/matches?id=${matchIdToLoad}`)
-      .then((r) => {
-        if (!r.ok) throw new Error()
-        return r.json() as Promise<FinishedMatch>
-      })
-      .then(setLoadedMatch)
-      .catch(() => setMatchLoadError(true))
-  }, [matchIdToLoad])
-
-  function closeMatch() {
-    setMatchIdToLoad(null)
-    setLoadedMatch(null)
-    setMatchLoadError(false)
-  }
-
-  if (loadedMatch) {
-    return <MatchDetailScreen match={loadedMatch} onBack={closeMatch} />
-  }
-
-  if (matchIdToLoad) {
-    return (
-      <div className="screen-fill flex flex-col">
-        <ScreenHeader title="Partido" onBack={closeMatch} />
-        {matchLoadError ? (
-          <p className="text-sm text-center py-4" style={{ color: '#d9695f' }}>
-            No se pudo cargar el partido.
-          </p>
-        ) : (
-          <p className="text-center opacity-60 py-6">Cargando...</p>
-        )}
-      </div>
-    )
-  }
 
   if (showFunFacts) {
     return <FunFactsScreen year={year} onBack={() => setShowFunFacts(false)} />
@@ -248,7 +193,7 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
             )}
           </div>
 
-          {(data.peakElo || data.bestStreak || data.mostActive || data.mostImproved) && (
+          {(data.peakElo || data.bestStreak || data.mostActive || data.mostImproved || data.bestWinRate || data.mostWins) && (
             <div>
               <SectionLabel>Destacados de la temporada</SectionLabel>
               <div className="grid grid-cols-2 gap-2.5">
@@ -296,64 +241,29 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
                     </p>
                   </div>
                 )}
+                {data.bestWinRate && (
+                  <div className="rounded-2xl border text-center px-2 py-4" style={CARD_STYLE}>
+                    <p className="text-[10px] uppercase tracking-wide opacity-55 mb-2">Mejor rendimiento</p>
+                    <p className="font-bold mb-0.5 truncate" style={{ color: 'var(--color-paper-50)' }}>
+                      {data.bestWinRate.name}
+                    </p>
+                    <p className="font-num font-bold text-xl" style={{ color: 'var(--color-ember-500)' }}>
+                      {Math.round(data.bestWinRate.winRate * 100)}%
+                    </p>
+                  </div>
+                )}
+                {data.mostWins && (
+                  <div className="rounded-2xl border text-center px-2 py-4" style={CARD_STYLE}>
+                    <p className="text-[10px] uppercase tracking-wide opacity-55 mb-2">Más victorias</p>
+                    <p className="font-bold mb-0.5 truncate" style={{ color: 'var(--color-paper-50)' }}>
+                      {data.mostWins.name}
+                    </p>
+                    <p className="font-num font-bold text-xl" style={{ color: 'var(--color-ember-500)' }}>
+                      {data.mostWins.won}
+                    </p>
+                  </div>
+                )}
               </div>
-            </div>
-          )}
-
-          {data.bestTeam && (
-            <div>
-              <SectionLabel>Mejor equipo</SectionLabel>
-              <div className="rounded-2xl border p-4" style={CARD_STYLE}>
-                <div className="flex items-center gap-2 mb-2">
-                  <PeopleIcon className="w-4 h-4" style={{ color: 'var(--color-ember-500)' }} />
-                  <span className="font-bold text-sm" style={{ color: 'var(--color-paper-50)' }}>
-                    {joinNames(data.bestTeam.playerNames)}
-                  </span>
-                </div>
-                <p className="text-xs opacity-60 mb-2.5">
-                  Jugaron {data.bestTeam.played} partidos juntos y ganaron {data.bestTeam.won}.
-                </p>
-                <div
-                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5"
-                  style={{ backgroundColor: 'rgba(203, 170, 106, 0.1)' }}
-                >
-                  <span className="font-num font-bold text-sm" style={{ color: 'var(--color-ember-500)' }}>
-                    {Math.round(data.bestTeam.winRate * 100)}% de efectividad
-                  </span>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {data.biggestUpset && (
-            <div>
-              <SectionLabel>El batacazo del año</SectionLabel>
-              <button
-                type="button"
-                onClick={() => setMatchIdToLoad(data.biggestUpset!.matchId)}
-                className="w-full text-left rounded-2xl border p-4"
-                style={CARD_STYLE}
-              >
-                <div className="flex items-center gap-2 mb-2">
-                  <BoltIcon />
-                  <span className="font-bold text-sm" style={{ color: 'var(--color-paper-50)' }}>
-                    {joinNames(data.biggestUpset.winnerNames)} (Tier {data.biggestUpset.winnerTier}){' '}
-                    {data.biggestUpset.winnerNames.length > 1 ? 'le ganaron' : 'le ganó'} a{' '}
-                    {joinNames(data.biggestUpset.loserNames)} (Tier {data.biggestUpset.loserTier})
-                  </span>
-                </div>
-                <p className="text-xs opacity-60 mb-2.5 leading-relaxed">
-                  {formatDate(data.biggestUpset.playedAt)} · {data.biggestUpset.scoreWinner} - {data.biggestUpset.scoreLoser}. El
-                  resultado le{data.biggestUpset.winnerNames.length > 1 ? 's' : ''} valió a{' '}
-                  {joinNames(data.biggestUpset.winnerNames)} el mayor salto de Elo de la temporada.
-                </p>
-                <div className="flex items-center gap-1.5">
-                  <span className="font-num font-bold text-base" style={{ color: 'var(--color-ember-500)' }}>
-                    +{data.biggestUpset.eloSwing}
-                  </span>
-                  <span className="text-[11px] opacity-50">de Elo en un solo partido</span>
-                </div>
-              </button>
             </div>
           )}
 
