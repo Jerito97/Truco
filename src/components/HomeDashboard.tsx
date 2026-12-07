@@ -4,6 +4,7 @@ import { ChevronRightIcon, PeopleIcon, PlusIcon, TrophyIcon } from './icons'
 import { ConfirmDialog, Overlay } from './Dialog'
 import { useLiveMatches } from '../state/useLiveMatches'
 import { MatchProgressionChart } from './MatchProgressionChart'
+import { SunEmblem } from './SunEmblem'
 
 export function HomeDashboard({
   activeMatch,
@@ -145,9 +146,27 @@ export function HomeDashboard({
             {viewingLive.team_a_player_names.join(', ')} <span className="opacity-60">vs</span>{' '}
             {viewingLive.team_b_player_names.join(', ')}
           </p>
-          <p className="text-center text-sm mb-3" style={{ color: 'var(--color-paper-100)' }}>
-            {viewingLive.team_a_name} {viewingLive.score_a} – {viewingLive.score_b} {viewingLive.team_b_name}
-          </p>
+          <div className="flex items-center justify-center gap-2 mb-3">
+            <span
+              className="font-poster truncate rounded-full border px-2.5 text-sm max-w-[30%]"
+              style={{ color: 'var(--color-paper-50)', backgroundColor: 'var(--color-wood-700)', borderColor: 'var(--color-ember-600)' }}
+            >
+              {viewingLive.team_a_name}
+            </span>
+            <span className="font-num text-xl font-bold shrink-0" style={{ color: 'var(--color-ember-500)' }}>
+              {viewingLive.score_a}
+            </span>
+            <SunEmblem className="w-5 h-5 shrink-0" />
+            <span className="font-num text-xl font-bold shrink-0" style={{ color: 'var(--color-ember-500)' }}>
+              {viewingLive.score_b}
+            </span>
+            <span
+              className="font-poster truncate rounded-full border px-2.5 text-sm max-w-[30%]"
+              style={{ color: 'var(--color-paper-50)', backgroundColor: 'var(--color-wood-700)', borderColor: 'var(--color-ember-600)' }}
+            >
+              {viewingLive.team_b_name}
+            </span>
+          </div>
           {viewingLive.score_events.length > 0 ? (
             <MatchProgressionChart
               teamAName={viewingLive.team_a_name}
