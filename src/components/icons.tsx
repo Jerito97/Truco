@@ -251,3 +251,46 @@ export function InfoIcon(props: SVGProps<SVGSVGElement>) {
     </Icon>
   )
 }
+
+export function MoonIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z" />
+    </Icon>
+  )
+}
+
+// Dos flechas que se cruzan de frente: el "clásico" (el cruce más repetido
+// entre dos personas puntuales), no una victoria ni una paliza.
+export function VersusIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M3 8h6M9 8L6 5M9 8l-3 3" />
+      <path d="M21 16h-6M15 16l3-3M15 16l3 3" />
+    </Icon>
+  )
+}
+
+// Tres nodos conectados: "el más social" (más rivales distintos
+// enfrentados), no una pareja fija como PeopleIcon.
+export function NetworkIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <circle cx={6} cy={7} r={2.1} />
+      <circle cx={18} cy={7} r={2.1} />
+      <circle cx={12} cy={18} r={2.1} />
+      <path d="M7.7 8.2L10.6 16M16.3 8.2L13.4 16M8.3 7h7.4" />
+    </Icon>
+  )
+}
+
+// Una "X" lisa: duelo de pica-pica (se usa para las 3 tarjetas de esa
+// sección — total jugado, mayor y menor diferencia — porque el encabezado
+// de sección ya dice de qué se trata cada una).
+export function DuelIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M5 19L19 5M5 5l14 14" />
+    </Icon>
+  )
+}
