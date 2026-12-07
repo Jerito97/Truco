@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import type { ActiveMatch } from '../types'
 import { ChevronRightIcon, PeopleIcon, PlusIcon, TrophyIcon } from './icons'
-import { ConfirmDialog } from './Dialog'
+import { ConfirmDialog, Overlay } from './Dialog'
 import { useLiveMatches } from '../state/useLiveMatches'
+import { MatchProgressionChart } from './MatchProgressionChart'
 
 export function HomeDashboard({
   activeMatch,
@@ -18,10 +19,16 @@ export function HomeDashboard({
   onOpenTournaments?: () => void
 }) {
   const [confirmingDiscard, setConfirmingDiscard] = useState(false)
+  const [viewingLiveId, setViewingLiveId] = useState<string | null>(null)
   const liveMatches = useLiveMatches()
   // El partido propio ya tiene su propia tarjeta ("Partido en curso") más
   // arriba: esta lista es para ver el de los demás.
   const othersLive = liveMatches?.filter((m) => m.id !== activeMatch?.id) ?? []
+  // Se deriva de la lista en vez de guardar una copia aparte, para que el
+  // próximo sondeo de useLiveMatches (cada 15s) actualice solo el gráfico
+  // mientras el modal sigue abierto — "en vivo" de verdad, no una foto fija
+  // de cuando se tocó la tarjeta.
+  const viewingLive = othersLive.find((m) => m.id === viewingLiveId) ?? null
 
   return (
     // Espaciadores en vez de centrar todo junto: así el logo queda un poco
@@ -98,9 +105,11 @@ export function HomeDashboard({
               En vivo ahora
             </p>
             {othersLive.map((m) => (
-              <div
+              <button
                 key={m.id}
-                className="rounded-2xl border px-4 py-3"
+                type="button"
+                onClick={() => setViewingLiveId(m.id)}
+                className="w-full rounded-2xl border px-4 py-3 text-left"
                 style={{ borderColor: 'rgba(203, 170, 106, 0.2)' }}
               >
                 <p className="text-sm truncate" style={{ color: 'var(--color-paper-100)' }}>
@@ -110,7 +119,7 @@ export function HomeDashboard({
                 <p className="font-num text-lg font-bold mt-0.5" style={{ color: 'var(--color-ember-500)' }}>
                   {m.team_a_name} {m.score_a} – {m.score_b} {m.team_b_name}
                 </p>
-              </div>
+              </button>
             ))}
           </div>
         )}
@@ -129,6 +138,29 @@ export function HomeDashboard({
         }}
         onCancel={() => setConfirmingDiscard(false)}
       />
+
+      {viewingLive && (
+        <Overlay onDismiss={() => setViewingLiveId(null)}>
+          <p className="text-center text-sm mb-3" style={{ color: 'var(--color-paper-100)' }}>
+            {viewingLive.team_a_name} {viewingLive.score_a} – {viewingLive.score_b} {viewingLive.team_b_name}
+          </p>
+          {viewingLive.score_events.length > 0 ? (
+            <MatchProgressionChart
+              teamAName={viewingLive.team_a_name}
+              teamBName={viewingLive.team_b_name}
+              scoreEvents={viewingLive.score_events}
+              durationSeconds={
+                viewingLive.started_at
+                  ? Math.max(1, Math.round((Date.now() - new Date(viewingLive.started_at).getTime()) / 1000))
+                  : null
+              }
+              footerLabel="Minutos de partido, hasta ahora"
+            />
+          ) : (
+            <p className="text-sm text-center opacity-60 py-6">Todavía no hay puntos para graficar.</p>
+          )}
+        </Overlay>
+      )}
     </div>
   )
 }

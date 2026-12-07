@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { ScoreEvent } from '../types'
 
 export interface LiveMatch {
   id: string
@@ -8,6 +9,10 @@ export interface LiveMatch {
   team_b_player_names: string[]
   score_a: number
   score_b: number
+  // Vacío en los partidos en vivo que empezaron antes de este campo (no se
+  // puede reconstruir después del hecho): ver api/_lib/ensureSchema.ts.
+  score_events: ScoreEvent[]
+  started_at: string | null
   updated_at: string
 }
 
