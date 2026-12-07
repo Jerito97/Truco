@@ -185,7 +185,7 @@ describe('computeSeasonSummary', () => {
     expect(summary.bestStreak).toBeNull()
     expect(summary.mostActive).toBeNull()
     expect(summary.mostImproved).toBeNull()
-    expect(summary.bestDuo).toBeNull()
+    expect(summary.bestTeam).toBeNull()
     expect(summary.biggestUpset).toBeNull()
     expect(summary.biggestPicaPicaBlowout).toBeNull()
     expect(summary.marathon).toBeNull()
@@ -224,7 +224,7 @@ describe('computeSeasonSummary', () => {
     expect(summary.mostImproved).toEqual({ userId: 'a', name: 'Ana', eloGain: 40 })
   })
 
-  it('mejor dupla: compañeros de equipo con mejor rendimiento, con mínimo de partidos juntos', () => {
+  it('mejor equipo: grupo exacto de compañeros con mejor rendimiento, con mínimo de partidos juntos', () => {
     const matches: SeasonMatchRow[] = [
       // a+b juegan juntos 3 veces y ganan las 3.
       match({ id: 'm1', playedAt: '2026-01-01', teamAPlayerIds: ['a', 'b'], teamBPlayerIds: ['c'], winner: 'A' }),
@@ -234,11 +234,32 @@ describe('computeSeasonSummary', () => {
       match({ id: 'm4', playedAt: '2026-01-04', teamAPlayerIds: ['c', 'd'], teamBPlayerIds: ['a'], winner: 'A' }),
     ]
     const summary = computeSeasonSummary(matches, [], USERS)
-    expect(summary.bestDuo).toEqual({
-      playerAId: 'a',
-      playerAName: 'Ana',
-      playerBId: 'b',
-      playerBName: 'Beto',
+    expect(summary.bestTeam).toEqual({
+      playerIds: ['a', 'b'],
+      playerNames: ['Ana', 'Beto'],
+      played: 3,
+      won: 3,
+      winRate: 1,
+    })
+  })
+
+  it('mejor equipo en 3v3 cuenta el trío entero, no cada par de 2 por separado', () => {
+    const matches: SeasonMatchRow[] = [
+      // a+b+c juegan juntos (como trío) 3 veces y ganan las 3.
+      match({ id: 'm1', playedAt: '2026-01-01', teamAPlayerIds: ['a', 'b', 'c'], teamBPlayerIds: ['d'], winner: 'A' }),
+      match({ id: 'm2', playedAt: '2026-01-02', teamAPlayerIds: ['a', 'b', 'c'], teamBPlayerIds: ['d'], winner: 'A' }),
+      // Se guarda como team_b esta vez (mismo trío, orden de ids distinto): tiene que seguir sumando al mismo grupo.
+      match({ id: 'm3', playedAt: '2026-01-03', teamAPlayerIds: ['d'], teamBPlayerIds: ['c', 'a', 'b'], winner: 'B' }),
+      // a+b (sin c) juegan 3 veces y pierden las 3: un par de ese trío no
+      // alcanza para que el trío cuente como si fuera "a+b" sueltos.
+      match({ id: 'm4', playedAt: '2026-01-04', teamAPlayerIds: ['a', 'b'], teamBPlayerIds: ['d'], winner: 'B' }),
+      match({ id: 'm5', playedAt: '2026-01-05', teamAPlayerIds: ['a', 'b'], teamBPlayerIds: ['d'], winner: 'B' }),
+      match({ id: 'm6', playedAt: '2026-01-06', teamAPlayerIds: ['a', 'b'], teamBPlayerIds: ['d'], winner: 'B' }),
+    ]
+    const summary = computeSeasonSummary(matches, [], USERS)
+    expect(summary.bestTeam).toEqual({
+      playerIds: ['a', 'b', 'c'],
+      playerNames: ['Ana', 'Beto', 'Cata'],
       played: 3,
       won: 3,
       winRate: 1,

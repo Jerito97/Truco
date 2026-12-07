@@ -97,15 +97,14 @@ export interface SeasonMostImproved {
   eloGain: number
 }
 
-// Mejor dupla: el par de jugadores (sin importar de qué lado hayan jugado
-// cada vez, ni si siempre fueron "pareja fija") con mejor rendimiento
-// jugando EN EL MISMO EQUIPO durante la temporada. Con mínimo de partidos
+// Mejor equipo: el grupo EXACTO de compañeros (todo el equipo tal cual
+// jugó, no cada par de 2 por separado — en un grupo que juega 3v3, contar
+// pares mezclaría tríos que en los hechos nunca existieron) con mejor
+// rendimiento jugando juntos durante la temporada. Con mínimo de partidos
 // juntos para no premiar un 1-0 de pura suerte.
-export interface SeasonBestDuo {
-  playerAId: string
-  playerAName: string
-  playerBId: string
-  playerBName: string
+export interface SeasonBestTeam {
+  playerIds: string[]
+  playerNames: string[]
   played: number
   won: number
   winRate: number
@@ -152,7 +151,7 @@ export interface SeasonSummary {
   bestStreak: SeasonPeak | null
   mostActive: SeasonMostActive | null
   mostImproved: SeasonMostImproved | null
-  bestDuo: SeasonBestDuo | null
+  bestTeam: SeasonBestTeam | null
   biggestUpset: SeasonUpset | null
   biggestPicaPicaBlowout: SeasonPicaPicaBlowout | null
   marathon: SeasonMarathon | null
@@ -162,10 +161,10 @@ export interface SeasonSummary {
   myFavoriteVictim: SeasonRivalStat | null
 }
 
-// Mínimo de partidos juntos/enfrentados para que la dupla o el rival
+// Mínimo de partidos juntos/enfrentados para que el equipo o el rival
 // cuenten: sin esto, un 1-0 de pura casualidad podría ganarle a una
 // racha de verdad con una sola muestra.
-const MIN_DUO_GAMES = 3
+const MIN_TEAM_GAMES = 3
 const MIN_RIVAL_GAMES = 2
 
 // El llamador garantiza que matches venga ordenado cronológicamente
@@ -334,38 +333,38 @@ export function computeSeasonSummary(
     }
   }
 
-  // --- Mejor dupla: cada vez que dos jugadores compartieron equipo (sin
-  // importar con quién más, ni de qué lado) suma a su cuenta conjunta — en
-  // 3v3 un mismo partido aporta a las 3 parejas posibles de ese equipo.
-  const duoKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`)
-  const duoStats = new Map<string, { aId: string; bId: string; played: number; won: number }>()
+  // --- Mejor equipo: el grupo EXACTO que compartió lado (todo el equipo,
+  // no cada par de 2 por separado — en un grupo que juega 3v3 eso
+  // mezclaría tríos que en los hechos nunca jugaron juntos como tales). Se
+  // identifica por el conjunto de ids sin importar el orden, así un mismo
+  // trío cuenta junto aunque haya quedado guardado como team_a una vez y
+  // team_b otra.
+  const teamStats = new Map<string, { ids: string[]; played: number; won: number }>()
   for (const m of matches) {
-    for (const team of [m.teamAPlayerIds, m.teamBPlayerIds]) {
-      if (team.length < 2) continue
-      const teamWon = team === m.teamAPlayerIds ? m.winner === 'A' : m.winner === 'B'
-      for (let i = 0; i < team.length; i++) {
-        for (let j = i + 1; j < team.length; j++) {
-          const key = duoKey(team[i], team[j])
-          const entry = duoStats.get(key) ?? { aId: team[i], bId: team[j], played: 0, won: 0 }
-          entry.played += 1
-          if (teamWon) entry.won += 1
-          duoStats.set(key, entry)
-        }
-      }
+    const sides: { ids: string[]; won: boolean }[] = [
+      { ids: m.teamAPlayerIds, won: m.winner === 'A' },
+      { ids: m.teamBPlayerIds, won: m.winner === 'B' },
+    ]
+    for (const side of sides) {
+      if (side.ids.length < 2) continue
+      const sortedIds = [...side.ids].sort()
+      const key = sortedIds.join('|')
+      const entry = teamStats.get(key) ?? { ids: sortedIds, played: 0, won: 0 }
+      entry.played += 1
+      if (side.won) entry.won += 1
+      teamStats.set(key, entry)
     }
   }
-  let bestDuo: SeasonBestDuo | null = null
-  for (const d of duoStats.values()) {
-    if (d.played < MIN_DUO_GAMES) continue
-    const winRate = d.won / d.played
-    if (!bestDuo || winRate > bestDuo.winRate || (winRate === bestDuo.winRate && d.played > bestDuo.played)) {
-      bestDuo = {
-        playerAId: d.aId,
-        playerAName: nameOf.get(d.aId) ?? '???',
-        playerBId: d.bId,
-        playerBName: nameOf.get(d.bId) ?? '???',
-        played: d.played,
-        won: d.won,
+  let bestTeam: SeasonBestTeam | null = null
+  for (const t of teamStats.values()) {
+    if (t.played < MIN_TEAM_GAMES) continue
+    const winRate = t.won / t.played
+    if (!bestTeam || winRate > bestTeam.winRate || (winRate === bestTeam.winRate && t.played > bestTeam.played)) {
+      bestTeam = {
+        playerIds: t.ids,
+        playerNames: t.ids.map((id) => nameOf.get(id) ?? '???'),
+        played: t.played,
+        won: t.won,
         winRate,
       }
     }
@@ -464,7 +463,7 @@ export function computeSeasonSummary(
     bestStreak,
     mostActive,
     mostImproved,
-    bestDuo,
+    bestTeam,
     biggestUpset,
     biggestPicaPicaBlowout,
     marathon,

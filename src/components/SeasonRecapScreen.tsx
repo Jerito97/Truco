@@ -307,25 +307,25 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
             </div>
           )}
 
-          {data.bestDuo && (
+          {data.bestTeam && (
             <div>
-              <SectionLabel>Mejor dupla</SectionLabel>
+              <SectionLabel>Mejor equipo</SectionLabel>
               <div className="rounded-2xl border p-4" style={CARD_STYLE}>
                 <div className="flex items-center gap-2 mb-2">
                   <PeopleIcon className="w-4 h-4" style={{ color: 'var(--color-ember-500)' }} />
                   <span className="font-bold text-sm" style={{ color: 'var(--color-paper-50)' }}>
-                    {data.bestDuo.playerAName} y {data.bestDuo.playerBName}
+                    {joinNames(data.bestTeam.playerNames)}
                   </span>
                 </div>
                 <p className="text-xs opacity-60 mb-2.5">
-                  Jugaron {data.bestDuo.played} partidos juntos y ganaron {data.bestDuo.won}.
+                  Jugaron {data.bestTeam.played} partidos juntos y ganaron {data.bestTeam.won}.
                 </p>
                 <div
                   className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5"
                   style={{ backgroundColor: 'rgba(203, 170, 106, 0.1)' }}
                 >
                   <span className="font-num font-bold text-sm" style={{ color: 'var(--color-ember-500)' }}>
-                    {Math.round(data.bestDuo.winRate * 100)}% de efectividad
+                    {Math.round(data.bestTeam.winRate * 100)}% de efectividad
                   </span>
                 </div>
               </div>
