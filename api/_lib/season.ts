@@ -63,22 +63,6 @@ export interface SeasonUpset {
   eloSwing: number
 }
 
-// "La paliza del año" del pica-pica: a diferencia del batacazo (que mide
-// sorpresa — un desfavorecido que ganó), esto mide paliza — la mayor
-// diferencia de puntos en un solo duelo, sin importar quién era favorito.
-// Son dos cosas distintas a propósito, no una duplicada de la otra.
-export interface SeasonPicaPicaBlowout {
-  matchId: string
-  playedAt: string
-  winnerId: string
-  winnerName: string
-  loserId: string
-  loserName: string
-  scoreWinner: number
-  scoreLoser: number
-  margin: number
-}
-
 // El más activo: no mide qué tan bien le fue a alguien, solo que jugó más
 // partidos que cualquier otro en la temporada.
 export interface SeasonMostActive {
@@ -121,17 +105,6 @@ export interface SeasonRivalStat {
   lost: number
 }
 
-// Partido maratón: el más largo de la temporada (duration_seconds es nulo
-// en partidos de antes de que se empezara a guardar, así que puede no
-// haber ninguno que calificar).
-export interface SeasonMarathon {
-  matchId: string
-  playedAt: string
-  teamANames: string[]
-  teamBNames: string[]
-  durationSeconds: number
-}
-
 // Los números personales de quien pide el resumen (no de todo el grupo):
 // partidos jugados/ganados/perdidos, efectividad, y con cuántos compañeros
 // y rivales distintos jugó en la temporada.
@@ -153,8 +126,6 @@ export interface SeasonSummary {
   mostImproved: SeasonMostImproved | null
   bestTeam: SeasonBestTeam | null
   biggestUpset: SeasonUpset | null
-  biggestPicaPicaBlowout: SeasonPicaPicaBlowout | null
-  marathon: SeasonMarathon | null
   myEvolution: { playedAt: string; eloAfter: number }[]
   myStats: SeasonPersonalStats | null
   myNemesis: SeasonRivalStat | null
@@ -279,33 +250,6 @@ export function computeSeasonSummary(
     }
   }
 
-  // --- La paliza del año (pica-pica): el duelo con la mayor diferencia de
-  // puntos de toda la temporada. Un empate exacto (que no sea 0-0, un
-  // duelo que ni se llegó a jugar) nunca puede ganar esta comparación —
-  // tiene margen 0 — así que no hace falta desempatarlo con cuidado.
-  let biggestPicaPicaBlowout: SeasonPicaPicaBlowout | null = null
-  for (const m of matches) {
-    if (m.picaPicaRounds.length === 0) continue
-    for (const d of aggregateMatchPicaPica(m.picaPicaRounds)) {
-      if (!d.aId || !d.bId) continue
-      if (d.scoreA === 0 && d.scoreB === 0) continue
-      const margin = Math.abs(d.scoreA - d.scoreB)
-      if (biggestPicaPicaBlowout && margin <= biggestPicaPicaBlowout.margin) continue
-      const aWon = d.scoreA >= d.scoreB
-      biggestPicaPicaBlowout = {
-        matchId: m.id,
-        playedAt: m.playedAt,
-        winnerId: aWon ? d.aId : d.bId,
-        winnerName: nameOf.get(aWon ? d.aId : d.bId) ?? '???',
-        loserId: aWon ? d.bId : d.aId,
-        loserName: nameOf.get(aWon ? d.bId : d.aId) ?? '???',
-        scoreWinner: aWon ? d.scoreA : d.scoreB,
-        scoreLoser: aWon ? d.scoreB : d.scoreA,
-        margin,
-      }
-    }
-  }
-
   // --- El más activo: quién jugó más partidos en la temporada, sin
   // importar el resultado.
   let mostActive: SeasonMostActive | null = null
@@ -366,22 +310,6 @@ export function computeSeasonSummary(
         played: t.played,
         won: t.won,
         winRate,
-      }
-    }
-  }
-
-  // --- Partido maratón: el más largo de la temporada (ver
-  // SeasonMarathon más arriba sobre por qué puede no haber ninguno).
-  let marathon: SeasonMarathon | null = null
-  for (const m of matches) {
-    if (!m.durationSeconds || m.durationSeconds <= 0) continue
-    if (!marathon || m.durationSeconds > marathon.durationSeconds) {
-      marathon = {
-        matchId: m.id,
-        playedAt: m.playedAt,
-        teamANames: m.teamAPlayerNames,
-        teamBNames: m.teamBPlayerNames,
-        durationSeconds: m.durationSeconds,
       }
     }
   }
@@ -465,11 +393,249 @@ export function computeSeasonSummary(
     mostImproved,
     bestTeam,
     biggestUpset,
-    biggestPicaPicaBlowout,
-    marathon,
     myEvolution,
     myStats,
     myNemesis,
     myFavoriteVictim,
+  }
+}
+
+// ===== Datos curiosos (pantalla aparte, no el resumen "serio" de arriba) =====
+//
+// Todo lo de acá representa al GRUPO entero, nunca a una persona puntual
+// (a diferencia de myStats/myNemesis/myFavoriteVictim de arriba): son
+// datos para pasar el rato, tipo "resumen del año" de una app de música,
+// no para juzgar el desempeño de nadie. Por eso tampoco llevan un mínimo
+// de muestra como bestTeam/myNemesis — acá "el más X" es siempre un
+// máximo o mínimo liso y llano, no una tasa que un solo partido pueda
+// falsear.
+
+// El cruce más repetido entre dos personas puntuales de lados opuestos.
+// En 3v3 un mismo partido aporta a varios cruces (uno por cada par de
+// rivales de lados distintos), igual que "rivalsCount" en myStats.
+export interface SeasonClasico {
+  playerAId: string
+  playerAName: string
+  playerBId: string
+  playerBName: string
+  timesFaced: number
+}
+
+// El equipo que más veces jugó junto, sea cual sea su récord — a
+// diferencia de "mejor equipo" (bestTeam) en el resumen de temporada,
+// que mide victorias, no frecuencia.
+export interface SeasonMostPlayedTeam {
+  playerIds: string[]
+  playerNames: string[]
+  played: number
+}
+
+// El más social: quién enfrentó a más rivales DISTINTOS (no el que más
+// jugó, sino el que jugó contra más gente distinta).
+export interface SeasonMostSocial {
+  userId: string
+  name: string
+  rivalsCount: number
+}
+
+// Partido más largo / más corto: duration_seconds es nulo en partidos de
+// antes de que se empezara a guardar, así que puede no haber ninguno que
+// califique para cualquiera de los dos.
+export interface SeasonMatchDuration {
+  matchId: string
+  playedAt: string
+  teamANames: string[]
+  teamBNames: string[]
+  durationSeconds: number
+}
+
+// El pica-pica con mayor/menor diferencia de puntos de toda la
+// temporada (antes vivía en el resumen de temporada como "la paliza del
+// año"; se mudó acá por ser un dato curioso, no uno importante).
+export interface SeasonPicaPicaMargin {
+  matchId: string
+  playedAt: string
+  winnerId: string
+  winnerName: string
+  loserId: string
+  loserName: string
+  scoreWinner: number
+  scoreLoser: number
+  margin: number
+}
+
+export interface SeasonFunFacts {
+  totalMatches: number
+  totalPoints: number
+  totalDurationSeconds: number
+  busiestMonth: { month: number; count: number } | null
+  busiestDay: { date: string; count: number } | null
+  clasico: SeasonClasico | null
+  mostPlayedTeam: SeasonMostPlayedTeam | null
+  mostSocial: SeasonMostSocial | null
+  longestMatch: SeasonMatchDuration | null
+  shortestMatch: SeasonMatchDuration | null
+  // Aproximado a propósito (ver el comentario de aggregateMatchPicaPica
+  // más abajo): cuenta cualquier duelo que no haya quedado en 0-0, aunque
+  // le falten los ids para poder decir de quién fue cada margen.
+  totalPicaPicaDuels: number
+  biggestPicaPicaMargin: SeasonPicaPicaMargin | null
+  closestPicaPicaMargin: SeasonPicaPicaMargin | null
+}
+
+export function computeFunFacts(matches: SeasonMatchRow[], users: { id: string; name: string }[]): SeasonFunFacts {
+  const nameOf = new Map(users.map((u) => [u.id, u.name]))
+
+  const totalMatches = matches.length
+  const totalPoints = matches.reduce((sum, m) => sum + m.scoreA + m.scoreB, 0)
+  const totalDurationSeconds = matches.reduce((sum, m) => sum + (m.durationSeconds ?? 0), 0)
+
+  // --- El mes con más partidos y la noche (fecha puntual) con más
+  // partidos jugados de una sola tanda.
+  const byMonth = new Map<number, number>()
+  const byDay = new Map<string, number>()
+  for (const m of matches) {
+    const month = new Date(m.playedAt).getUTCMonth()
+    byMonth.set(month, (byMonth.get(month) ?? 0) + 1)
+    const day = m.playedAt.slice(0, 10)
+    byDay.set(day, (byDay.get(day) ?? 0) + 1)
+  }
+  let busiestMonth: { month: number; count: number } | null = null
+  for (const [month, count] of byMonth) {
+    if (!busiestMonth || count > busiestMonth.count) busiestMonth = { month, count }
+  }
+  let busiestDay: { date: string; count: number } | null = null
+  for (const [date, count] of byDay) {
+    if (!busiestDay || count > busiestDay.count) busiestDay = { date, count }
+  }
+
+  // --- El clásico del año.
+  const clasicoKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`)
+  const clasicoStats = new Map<string, { aId: string; bId: string; timesFaced: number }>()
+  for (const m of matches) {
+    for (const a of m.teamAPlayerIds) {
+      for (const b of m.teamBPlayerIds) {
+        const key = clasicoKey(a, b)
+        const entry = clasicoStats.get(key) ?? { aId: a, bId: b, timesFaced: 0 }
+        entry.timesFaced += 1
+        clasicoStats.set(key, entry)
+      }
+    }
+  }
+  let clasico: SeasonClasico | null = null
+  for (const c of clasicoStats.values()) {
+    if (!clasico || c.timesFaced > clasico.timesFaced) {
+      clasico = {
+        playerAId: c.aId,
+        playerAName: nameOf.get(c.aId) ?? '???',
+        playerBId: c.bId,
+        playerBName: nameOf.get(c.bId) ?? '???',
+        timesFaced: c.timesFaced,
+      }
+    }
+  }
+
+  // --- El equipo que más jugó junto (misma noción de "grupo exacto" que
+  // bestTeam en computeSeasonSummary, pero ordenando por partidos jugados
+  // en vez de por rendimiento).
+  const teamFreq = new Map<string, { ids: string[]; played: number }>()
+  for (const m of matches) {
+    for (const ids of [m.teamAPlayerIds, m.teamBPlayerIds]) {
+      if (ids.length < 2) continue
+      const sortedIds = [...ids].sort()
+      const key = sortedIds.join('|')
+      const entry = teamFreq.get(key) ?? { ids: sortedIds, played: 0 }
+      entry.played += 1
+      teamFreq.set(key, entry)
+    }
+  }
+  let mostPlayedTeam: SeasonMostPlayedTeam | null = null
+  for (const t of teamFreq.values()) {
+    if (!mostPlayedTeam || t.played > mostPlayedTeam.played) {
+      mostPlayedTeam = { playerIds: t.ids, playerNames: t.ids.map((id) => nameOf.get(id) ?? '???'), played: t.played }
+    }
+  }
+
+  // --- El más social.
+  const rivalsByPlayer = new Map<string, Set<string>>()
+  for (const m of matches) {
+    for (const a of m.teamAPlayerIds) {
+      const set = rivalsByPlayer.get(a) ?? new Set<string>()
+      for (const b of m.teamBPlayerIds) set.add(b)
+      rivalsByPlayer.set(a, set)
+    }
+    for (const b of m.teamBPlayerIds) {
+      const set = rivalsByPlayer.get(b) ?? new Set<string>()
+      for (const a of m.teamAPlayerIds) set.add(a)
+      rivalsByPlayer.set(b, set)
+    }
+  }
+  let mostSocial: SeasonMostSocial | null = null
+  for (const [userId, rivals] of rivalsByPlayer) {
+    if (!mostSocial || rivals.size > mostSocial.rivalsCount) {
+      mostSocial = { userId, name: nameOf.get(userId) ?? '???', rivalsCount: rivals.size }
+    }
+  }
+
+  // --- Partido más largo / más corto.
+  let longestMatch: SeasonMatchDuration | null = null
+  let shortestMatch: SeasonMatchDuration | null = null
+  for (const m of matches) {
+    if (!m.durationSeconds || m.durationSeconds <= 0) continue
+    const entry: SeasonMatchDuration = {
+      matchId: m.id,
+      playedAt: m.playedAt,
+      teamANames: m.teamAPlayerNames,
+      teamBNames: m.teamBPlayerNames,
+      durationSeconds: m.durationSeconds,
+    }
+    if (!longestMatch || m.durationSeconds > longestMatch.durationSeconds) longestMatch = entry
+    if (!shortestMatch || m.durationSeconds < shortestMatch.durationSeconds) shortestMatch = entry
+  }
+
+  // --- Pica-pica: total jugado y los dos extremos de diferencia de
+  // puntos (antes "la paliza del año", acá se suma su espejo: "el más
+  // peleado").
+  let totalPicaPicaDuels = 0
+  let biggestPicaPicaMargin: SeasonPicaPicaMargin | null = null
+  let closestPicaPicaMargin: SeasonPicaPicaMargin | null = null
+  for (const m of matches) {
+    if (m.picaPicaRounds.length === 0) continue
+    for (const d of aggregateMatchPicaPica(m.picaPicaRounds)) {
+      if (d.scoreA === 0 && d.scoreB === 0) continue
+      totalPicaPicaDuels += 1
+      if (!d.aId || !d.bId) continue
+      const margin = Math.abs(d.scoreA - d.scoreB)
+      const aWon = d.scoreA >= d.scoreB
+      const entry: SeasonPicaPicaMargin = {
+        matchId: m.id,
+        playedAt: m.playedAt,
+        winnerId: aWon ? d.aId : d.bId,
+        winnerName: nameOf.get(aWon ? d.aId : d.bId) ?? '???',
+        loserId: aWon ? d.bId : d.aId,
+        loserName: nameOf.get(aWon ? d.bId : d.aId) ?? '???',
+        scoreWinner: aWon ? d.scoreA : d.scoreB,
+        scoreLoser: aWon ? d.scoreB : d.scoreA,
+        margin,
+      }
+      if (!biggestPicaPicaMargin || margin > biggestPicaPicaMargin.margin) biggestPicaPicaMargin = entry
+      if (!closestPicaPicaMargin || margin < closestPicaPicaMargin.margin) closestPicaPicaMargin = entry
+    }
+  }
+
+  return {
+    totalMatches,
+    totalPoints,
+    totalDurationSeconds,
+    busiestMonth,
+    busiestDay,
+    clasico,
+    mostPlayedTeam,
+    mostSocial,
+    longestMatch,
+    shortestMatch,
+    totalPicaPicaDuels,
+    biggestPicaPicaMargin,
+    closestPicaPicaMargin,
   }
 }

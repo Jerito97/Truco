@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react'
 import type { FinishedMatch, User } from '../types'
 import type { SeasonSummary } from '../../api/_lib/season'
 import { formatDate } from '../lib/formatDate'
-import { formatDuration } from '../lib/formatDuration'
 import { joinNames } from '../lib/joinNames'
-import { ClockIcon, CrownIcon, PeopleIcon } from './icons'
+import { ChevronRightIcon, CrownIcon, PeopleIcon } from './icons'
 import { EloEvolutionChart } from './EloEvolutionChart'
+import { FunFactsScreen } from './FunFactsScreen'
 import { MatchDetailScreen } from './MatchDetailScreen'
 import { TierTag } from './PlayerStats'
 import { ScreenHeader } from './ScreenHeader'
@@ -71,18 +71,6 @@ function BoltIcon() {
   )
 }
 
-// Distinto del rayo del batacazo a propósito: el batacazo es sorpresa (un
-// desfavorecido que ganó), esto es paliza (la mayor diferencia de puntos,
-// sin importar quién era favorito) — dos cosas distintas, no la misma idea
-// con otro nombre.
-function ClashIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M4 20L20 4M4 4l16 16" stroke="var(--color-ember-500)" strokeWidth="2.2" strokeLinecap="round" />
-    </svg>
-  )
-}
-
 export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number; currentUser: User; onBack: () => void }) {
   const [data, setData] = useState<SeasonResponse | null>(null)
   const [error, setError] = useState(false)
@@ -102,12 +90,13 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
   const myIndex = data?.standings.findIndex((s) => s.userId === currentUser.id) ?? -1
   const myStanding = myIndex >= 5 ? data?.standings[myIndex] : undefined
 
-  // Al tocar "el batacazo del año" o "la paliza del año" solo tenemos el
-  // matchId (el resumen de temporada no manda el partido entero): se busca
-  // acá, igual que MatchDetailScreen lo pide en cualquier otro lado de la app.
+  // Al tocar "el batacazo del año" solo tenemos el matchId (el resumen de
+  // temporada no manda el partido entero): se busca acá, igual que
+  // MatchDetailScreen lo pide en cualquier otro lado de la app.
   const [matchIdToLoad, setMatchIdToLoad] = useState<string | null>(null)
   const [loadedMatch, setLoadedMatch] = useState<FinishedMatch | null>(null)
   const [matchLoadError, setMatchLoadError] = useState(false)
+  const [showFunFacts, setShowFunFacts] = useState(false)
 
   useEffect(() => {
     if (!matchIdToLoad) return
@@ -145,6 +134,10 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
         )}
       </div>
     )
+  }
+
+  if (showFunFacts) {
+    return <FunFactsScreen year={year} onBack={() => setShowFunFacts(false)} />
   }
 
   return (
@@ -332,34 +325,6 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
             </div>
           )}
 
-          {data.marathon && (
-            <div>
-              <SectionLabel>Partido maratón</SectionLabel>
-              <button
-                type="button"
-                onClick={() => setMatchIdToLoad(data.marathon!.matchId)}
-                className="w-full text-left rounded-2xl border p-4"
-                style={CARD_STYLE}
-              >
-                <div className="flex items-center gap-2 mb-2">
-                  <ClockIcon className="w-4 h-4" style={{ color: 'var(--color-ember-500)' }} />
-                  <span className="font-bold text-sm" style={{ color: 'var(--color-paper-50)' }}>
-                    {joinNames(data.marathon.teamANames)} vs {joinNames(data.marathon.teamBNames)}
-                  </span>
-                </div>
-                <p className="text-xs opacity-60 mb-2.5">{formatDate(data.marathon.playedAt)}</p>
-                <div
-                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5"
-                  style={{ backgroundColor: 'rgba(203, 170, 106, 0.1)' }}
-                >
-                  <span className="font-num font-bold text-sm" style={{ color: 'var(--color-ember-500)' }}>
-                    {formatDuration(data.marathon.durationSeconds)} de partido
-                  </span>
-                </div>
-              </button>
-            </div>
-          )}
-
           {data.biggestUpset && (
             <div>
               <SectionLabel>El batacazo del año</SectionLabel>
@@ -387,38 +352,6 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
                     +{data.biggestUpset.eloSwing}
                   </span>
                   <span className="text-[11px] opacity-50">de Elo en un solo partido</span>
-                </div>
-              </button>
-            </div>
-          )}
-
-          {data.biggestPicaPicaBlowout && (
-            <div>
-              <SectionLabel>La paliza del año (pica-pica)</SectionLabel>
-              <button
-                type="button"
-                onClick={() => setMatchIdToLoad(data.biggestPicaPicaBlowout!.matchId)}
-                className="w-full text-left rounded-2xl border p-4"
-                style={CARD_STYLE}
-              >
-                <div className="flex items-center gap-2 mb-2">
-                  <ClashIcon />
-                  <span className="font-bold text-sm" style={{ color: 'var(--color-paper-50)' }}>
-                    {data.biggestPicaPicaBlowout.winnerName} le sacó {data.biggestPicaPicaBlowout.margin} de diferencia a{' '}
-                    {data.biggestPicaPicaBlowout.loserName}
-                  </span>
-                </div>
-                <p className="text-xs opacity-60 mb-2.5">
-                  {formatDate(data.biggestPicaPicaBlowout.playedAt)} · {data.biggestPicaPicaBlowout.scoreWinner} -{' '}
-                  {data.biggestPicaPicaBlowout.scoreLoser}
-                </p>
-                <div
-                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5"
-                  style={{ backgroundColor: 'rgba(203, 170, 106, 0.1)' }}
-                >
-                  <span className="font-num font-bold text-sm" style={{ color: 'var(--color-ember-500)' }}>
-                    Paliza de {data.biggestPicaPicaBlowout.margin}
-                  </span>
                 </div>
               </button>
             </div>
@@ -497,6 +430,16 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
               {data.myEvolution.length >= 2 && <EloEvolutionChart points={data.myEvolution} />}
             </div>
           )}
+
+          <button
+            type="button"
+            onClick={() => setShowFunFacts(true)}
+            className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl border"
+            style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+          >
+            <span className="text-sm font-bold">Ver datos curiosos del año</span>
+            <ChevronRightIcon className="w-4 h-4 opacity-60" />
+          </button>
         </div>
       )}
     </div>
