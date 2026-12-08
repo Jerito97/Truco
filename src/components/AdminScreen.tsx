@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { User } from '../types'
 import { formatDate } from '../lib/formatDate'
+import { BetaBadge } from './BetaBadge'
 import { ConfirmDialog, DialogButtons, Overlay } from './Dialog'
 import { SeasonRecapScreen } from './SeasonRecapScreen'
 import { useScrollToTop } from '../state/useScrollToTop'
@@ -1338,6 +1339,7 @@ export function AdminScreen({
             >
               <ChatIcon className="w-4 h-4" />
               Probar Kak
+              <BetaBadge />
             </button>
           )}
         </div>

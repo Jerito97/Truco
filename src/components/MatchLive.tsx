@@ -3,6 +3,7 @@ import { TARGET_SCORE } from '../types'
 import { Scoreboard } from './Scoreboard'
 import { ManoBadge } from './ManoBadge'
 import { ChatIcon, PencilIcon } from './icons'
+import { BetaBadge } from './BetaBadge'
 import { ConfirmDialog } from './Dialog'
 import { useElapsedSeconds } from '../state/useElapsedSeconds'
 import { formatDuration } from '../lib/formatDuration'
@@ -57,6 +58,7 @@ export function MatchLive({
               <span className="text-xs font-bold whitespace-nowrap" style={{ color: 'var(--color-paper-50)' }}>
                 Kak
               </span>
+              <BetaBadge />
             </button>
           )
         }

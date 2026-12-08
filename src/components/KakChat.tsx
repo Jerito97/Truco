@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useKakChat } from '../state/useKakChat'
 import { useVisualViewportMetrics } from '../state/useVisualViewportMetrics'
+import { BetaBadge } from './BetaBadge'
 import { ChatIcon } from './icons'
 import { ScreenHeader } from './ScreenHeader'
 
@@ -48,7 +49,15 @@ export function KakChat({ onBack }: { onBack: () => void }) {
     // teclado sin huecos — como en cualquier app de chat (WhatsApp y demás).
     <div className="fixed left-0 right-0 flex flex-col" style={{ top, height, paddingTop: 'env(safe-area-inset-top, 0px)' }}>
       <div className="max-w-md mx-auto w-full px-4 flex-1 flex flex-col gap-4 min-h-0">
-        <ScreenHeader title="Kak" onBack={onBack} />
+        <ScreenHeader
+          title={
+            <span className="inline-flex items-center gap-2">
+              Kak
+              <BetaBadge />
+            </span>
+          }
+          onBack={onBack}
+        />
 
         {/* "justify-end" en vez de centrar: en un chat los mensajes se leen
             pegados a la barra de escribir, no flotando a mitad de pantalla.

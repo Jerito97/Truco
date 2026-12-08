@@ -14,7 +14,7 @@ export function ScreenHeader({
   action,
   onBack,
 }: {
-  title: string
+  title: ReactNode
   kicker?: string
   subtitle?: string
   action?: ReactNode
