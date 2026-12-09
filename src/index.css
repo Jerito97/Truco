@@ -56,17 +56,6 @@ body,
   height: 100dvh;
 }
 
-html,
-body {
-  /* Sin esto, en iOS (sobre todo instalada como ícono) el rebote elástico
-     al final del scroll deja ver un instante el fondo nativo del sistema
-     detrás del contenido — el mismo "espacio de más" que empuja todo hacia
-     arriba hasta que algo (un toque, un scroll) fuerza a recalcular. No hay
-     pull-to-refresh ni scroll horizontal en esta app, así que no se pierde
-     ningún gesto real al sacarlo. */
-  overscroll-behavior: none;
-}
-
 /* Recién abierta (sobre todo instalada como ícono en el celular), a veces
    iOS tarda un instante en terminar de calcular el alto real de la
    pantalla contra este 100dvh, y mientras tanto se asoma por abajo (o por
