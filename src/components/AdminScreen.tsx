@@ -298,6 +298,14 @@ function UsersPanel({ currentUser }: { currentUser: User }) {
     return users.filter((u) => u.name.toLowerCase().includes(q))
   }, [users, query])
 
+  // Para poder ver de un vistazo si se registró alguien que no reconocés
+  // (hoy cualquiera puede crear un usuario, no hay invitación ni nada que
+  // lo filtre): los 5 más nuevos, sin importar la búsqueda de abajo.
+  const recentUsers = useMemo(() => {
+    if (!users) return []
+    return [...users].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5)
+  }, [users])
+
   return (
     <div>
       {error && (
@@ -310,6 +318,34 @@ function UsersPanel({ currentUser }: { currentUser: User }) {
 
       {users && users.length > 0 && (
         <>
+          {recentUsers.length > 0 && (
+            <div className="mb-4">
+              <p className="text-xs font-bold uppercase tracking-wide opacity-50 pl-1 mb-2.5">Últimos registrados</p>
+              <div
+                className="rounded-xl border divide-y"
+                style={{ borderColor: 'rgba(203, 170, 106, 0.15)' }}
+              >
+                {recentUsers.map((u) => (
+                  <div
+                    key={u.id}
+                    className="flex items-center gap-2 px-3 py-2 text-sm"
+                    style={{ borderColor: 'rgba(203, 170, 106, 0.15)' }}
+                  >
+                    <span className="flex-1 truncate" style={{ color: 'var(--color-paper-100)' }}>
+                      {u.name}
+                      {u.is_admin && (
+                        <span className="ml-2 text-xs" style={{ color: 'var(--color-ember-500)' }}>
+                          admin
+                        </span>
+                      )}
+                    </span>
+                    <span className="text-xs opacity-60 shrink-0">{formatDate(u.created_at)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="relative mb-2">
             <SearchIcon
               className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 opacity-50 pointer-events-none"
