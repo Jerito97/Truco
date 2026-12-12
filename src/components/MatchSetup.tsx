@@ -15,7 +15,10 @@ function TeamCard({
   nameOf,
   onOpen,
 }: {
-  name: string
+  // null: 1 vs 1 no tiene "nombre de equipo" propio (es un jugador solo,
+  // ver el comentario en MatchSetup más abajo) — se oculta el campo en vez
+  // de mostrar un input editable que no representa nada real.
+  name: string | null
   onNameChange: (v: string) => void
   placeholder: string
   ids: string[]
@@ -25,20 +28,22 @@ function TeamCard({
 }) {
   return (
     <div className="rounded-2xl border px-4 py-4" style={{ borderColor: 'rgba(203, 170, 106, 0.3)' }}>
-      <input
-        value={name}
-        onChange={(e) => onNameChange(e.target.value)}
-        placeholder={placeholder}
-        className="font-poster text-lg bg-transparent outline-none w-full mb-3"
-        style={{ color: 'var(--color-paper-50)' }}
-      />
+      {name !== null && (
+        <input
+          value={name}
+          onChange={(e) => onNameChange(e.target.value)}
+          placeholder={placeholder}
+          className="font-poster text-lg bg-transparent outline-none w-full mb-3"
+          style={{ color: 'var(--color-paper-50)' }}
+        />
+      )}
       <button type="button" onClick={onOpen} className="w-full flex items-center gap-3 text-left">
         <PeopleIcon className="w-6 h-6 shrink-0" style={{ color: 'var(--color-ember-500)' }} />
         <div className="flex-1 min-w-0">
           <p className="text-sm truncate" style={{ color: 'var(--color-paper-100)' }}>
-            {ids.length === 0 ? 'Elegir jugadores' : ids.map(nameOf).join(', ')}
+            {ids.length === 0 ? (teamSize === 1 ? 'Elegir jugador' : 'Elegir jugadores') : ids.map(nameOf).join(', ')}
           </p>
-          <p className="text-xs opacity-50">{ids.length}/{teamSize} seleccionados</p>
+          {teamSize > 1 && <p className="text-xs opacity-50">{ids.length}/{teamSize} seleccionados</p>}
         </div>
         <ChevronRightIcon className="w-5 h-5 shrink-0 opacity-40" style={{ color: 'var(--color-paper-100)' }} />
       </button>
@@ -83,6 +88,12 @@ export function MatchSetup({
   const nameOf = (id: string) => known[id] ?? '?'
   const ready = teamAIds.length === teamSize && teamBIds.length === teamSize
 
+  // En 1 vs 1 no hay "equipo": es un jugador solo contra otro, así que
+  // "Nosotros"/"Ellos" (o cualquier nombre inventado) no representa nada
+  // real — el nombre que de verdad importa ahí es el del jugador elegido.
+  const effectiveTeamAName = teamSize === 1 ? (teamAIds[0] ? nameOf(teamAIds[0]) : '') : teamAName
+  const effectiveTeamBName = teamSize === 1 ? (teamBIds[0] ? nameOf(teamBIds[0]) : '') : teamBName
+
   const effectivePairing = useMemo(() => {
     if (!ready) return []
     if (pairing.length === teamSize && pairing.every((id) => teamBIds.includes(id))) return pairing
@@ -98,7 +109,7 @@ export function MatchSetup({
     setPairing(current)
   }
 
-  const canStart = ready && teamAName.trim() && teamBName.trim()
+  const canStart = ready && effectiveTeamAName.trim() && effectiveTeamBName.trim()
 
   const handleStart = () => {
     if (!canStart) return
@@ -109,8 +120,8 @@ export function MatchSetup({
       teamBPlayerName: nameOf(effectivePairing[i]),
     }))
     onStart({
-      teamAName,
-      teamBName,
+      teamAName: effectiveTeamAName,
+      teamBName: effectiveTeamBName,
       teamAPlayerIds: teamAIds,
       teamBPlayerIds: teamBIds,
       teamAPlayerNames: teamAIds.map(nameOf),
@@ -122,7 +133,7 @@ export function MatchSetup({
   if (view === 'pickA') {
     return (
       <TeamPicker
-        title={teamAName || 'Nosotros'}
+        title={teamSize === 1 ? 'Elegir jugador' : teamAName || 'Nosotros'}
         teamSize={teamSize}
         initialSelectedIds={teamAIds}
         excludeIds={teamBIds}
@@ -140,7 +151,7 @@ export function MatchSetup({
   if (view === 'pickB') {
     return (
       <TeamPicker
-        title={teamBName || 'Ellos'}
+        title={teamSize === 1 ? 'Elegir rival' : teamBName || 'Ellos'}
         teamSize={teamSize}
         initialSelectedIds={teamBIds}
         excludeIds={teamAIds}
@@ -179,7 +190,7 @@ export function MatchSetup({
 
         <div className="space-y-3">
           <TeamCard
-            name={teamAName}
+            name={teamSize === 1 ? null : teamAName}
             onNameChange={setTeamAName}
             placeholder="Nosotros"
             ids={teamAIds}
@@ -188,7 +199,7 @@ export function MatchSetup({
             onOpen={() => setView('pickA')}
           />
           <TeamCard
-            name={teamBName}
+            name={teamSize === 1 ? null : teamBName}
             onNameChange={setTeamBName}
             placeholder="Ellos"
             ids={teamBIds}
