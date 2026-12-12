@@ -35,6 +35,17 @@ export function TabBar({ active, onChange }: { active: Tab; onChange: (t: Tab) =
         backgroundColor: 'var(--color-wood-900)',
         borderTop: '1px solid rgba(203, 170, 106, 0.2)',
         boxShadow: '0 -8px 20px rgba(0,0,0,0.35)',
+        // Bug viejo y conocido de WebKit/iOS: un position:fixed se puede
+        // "despegar" un instante durante un scroll rápido/con inercia y
+        // aparecer como si scrolleara junto con el contenido (en vez de
+        // quedar anclado al viewport) — se vio justo acá, en el Ranking,
+        // una lista larga. Forzar que este nav tenga su propia capa de
+        // composición en GPU (en vez de que WebKit lo repinte como parte
+        // del documento en cada frame de scroll) es el mitigante estándar
+        // para ese glitch puntual de Safari.
+        transform: 'translateZ(0)',
+        WebkitTransform: 'translateZ(0)',
+        WebkitBackfaceVisibility: 'hidden',
       }}
     >
       <div className="max-w-md mx-auto grid grid-cols-4 px-2 py-3">
