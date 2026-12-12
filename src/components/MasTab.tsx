@@ -6,7 +6,6 @@ import {
   CalendarIcon,
   CardsIcon,
   ChartIcon,
-  ChatIcon,
   ChevronRightIcon,
   CrownIcon,
   FlameIcon,
@@ -17,7 +16,6 @@ import {
   TrophyIcon,
 } from './icons'
 import { AdminScreen } from './AdminScreen'
-import { BetaBadge } from './BetaBadge'
 import { StatsScreen } from './StatsScreen'
 import { PicaPicaStatsScreen } from './PicaPicaStatsScreen'
 import { RankingScreen, sortRows, type LeaderboardEntry } from './RankingScreen'
@@ -321,15 +319,6 @@ export function MasTab({
               )
             }
             onClick={onOpenTournaments}
-          />
-        )}
-        {onOpenKak && (
-          <MenuCard
-            icon={<ChatIcon className="w-5 h-5" style={{ color: 'var(--color-ember-500)' }} />}
-            label="Llamar a Kak"
-            subtitle="Preguntale cualquier duda de truco"
-            badge={<BetaBadge />}
-            onClick={onOpenKak}
           />
         )}
         <MenuCard
