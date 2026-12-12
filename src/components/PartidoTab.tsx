@@ -73,6 +73,7 @@ export function PartidoTab({
         onNewMatch={() => setView('setup')}
         onResumeMatch={() => setView('setup')}
         onOpenTournaments={onOpenTournaments}
+        onOpenKak={onOpenKak}
       />
     )
   }
@@ -119,6 +120,7 @@ export function PartidoTab({
           setView('setup')
         }}
         onOpenTournaments={onOpenTournaments}
+        onOpenKak={onOpenKak}
       />
     )
   }
