@@ -425,9 +425,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (req.query.live === '1') {
       // Limpieza oportunista: un partido abandonado sin terminar (se cerró
       // la app a mitad de partida) no debería quedar "en vivo" para
-      // siempre, así que lo que no se actualiza en 12hs se descarta acá
+      // siempre, así que lo que no se actualiza en 6hs se descarta acá
       // mismo en vez de necesitar un cron aparte.
-      await pool.query("delete from live_matches where updated_at < now() - interval '12 hours'")
+      await pool.query("delete from live_matches where updated_at < now() - interval '6 hours'")
       const liveResult = await pool.query(
         `select id, team_a_name, team_b_name, team_a_player_names, team_b_player_names, score_a, score_b,
                 score_events, started_at, updated_at
