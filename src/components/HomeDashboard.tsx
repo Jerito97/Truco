@@ -129,10 +129,15 @@ export function HomeDashboard({
                 className="w-full rounded-2xl border px-4 py-3 text-left"
                 style={{ borderColor: 'rgba(203, 170, 106, 0.2)' }}
               >
-                <p className="text-sm truncate" style={{ color: 'var(--color-paper-100)' }}>
-                  {m.team_a_player_names.join(', ')} <span className="opacity-40">vs</span>{' '}
-                  {m.team_b_player_names.join(', ')}
-                </p>
+                {/* En 1 vs 1 el nombre de "equipo" ya es el del jugador (ver
+                    MatchSetup): esta línea de arriba mostraría los mismos
+                    dos nombres que la de abajo, repetidos sin necesidad. */}
+                {(m.team_a_player_names.length > 1 || m.team_b_player_names.length > 1) && (
+                  <p className="text-sm truncate" style={{ color: 'var(--color-paper-100)' }}>
+                    {m.team_a_player_names.join(', ')} <span className="opacity-40">vs</span>{' '}
+                    {m.team_b_player_names.join(', ')}
+                  </p>
+                )}
                 <p className="font-num text-lg font-bold mt-0.5" style={{ color: 'var(--color-ember-500)' }}>
                   {m.team_a_name} {m.score_a} – {m.score_b} {m.team_b_name}
                 </p>
@@ -158,10 +163,12 @@ export function HomeDashboard({
 
       {viewingLive && (
         <Overlay onDismiss={() => setViewingLiveId(null)}>
-          <p className="text-center text-xs opacity-60 mb-1" style={{ color: 'var(--color-paper-100)' }}>
-            {viewingLive.team_a_player_names.join(', ')} <span className="opacity-60">vs</span>{' '}
-            {viewingLive.team_b_player_names.join(', ')}
-          </p>
+          {(viewingLive.team_a_player_names.length > 1 || viewingLive.team_b_player_names.length > 1) && (
+            <p className="text-center text-xs opacity-60 mb-1" style={{ color: 'var(--color-paper-100)' }}>
+              {viewingLive.team_a_player_names.join(', ')} <span className="opacity-60">vs</span>{' '}
+              {viewingLive.team_b_player_names.join(', ')}
+            </p>
+          )}
           <div className="flex items-center justify-center gap-2 mb-3">
             <span
               className="font-poster truncate rounded-full border px-2.5 text-sm max-w-[30%]"
