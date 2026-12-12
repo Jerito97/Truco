@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ActiveMatch } from '../types'
-import { ChevronRightIcon, PeopleIcon, PlusIcon, TrophyIcon } from './icons'
+import { ChatIcon, ChevronRightIcon, PeopleIcon, PlusIcon, TrophyIcon } from './icons'
+import { BetaBadge } from './BetaBadge'
 import { ConfirmDialog, Overlay } from './Dialog'
 import { useLiveMatches } from '../state/useLiveMatches'
 import { MatchProgressionChart } from './MatchProgressionChart'
@@ -12,12 +13,14 @@ export function HomeDashboard({
   onResumeMatch,
   onDiscardAndNew,
   onOpenTournaments,
+  onOpenKak,
 }: {
   activeMatch: ActiveMatch | null
   onNewMatch: () => void
   onResumeMatch: () => void
   onDiscardAndNew?: () => void
   onOpenTournaments?: () => void
+  onOpenKak?: () => void
 }) {
   const [confirmingDiscard, setConfirmingDiscard] = useState(false)
   const [viewingLiveId, setViewingLiveId] = useState<string | null>(null)
@@ -93,6 +96,19 @@ export function HomeDashboard({
               </p>
             </div>
             <ChevronRightIcon className="w-5 h-5 shrink-0 opacity-50" style={{ color: 'var(--color-paper-100)' }} />
+          </button>
+        )}
+
+        {onOpenKak && (
+          <button
+            type="button"
+            onClick={onOpenKak}
+            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border font-bold text-sm"
+            style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+          >
+            <ChatIcon className="w-4 h-4" />
+            Llamar a Kak
+            <BetaBadge />
           </button>
         )}
 
