@@ -51,47 +51,45 @@ export function MatchLive({
         title="Anotador"
         onBack={onBack}
         subtitle={formatDuration(elapsed)}
+        leading={
+          onOpenMatchChat && (
+            <button
+              type="button"
+              onClick={onOpenMatchChat}
+              aria-label="Chat del partido"
+              className="relative flex items-center justify-center w-9 h-9 shrink-0 rounded-full border"
+              style={{ borderColor: 'var(--color-ember-600)', backgroundColor: 'var(--color-wood-700)' }}
+            >
+              <ChatIcon className="w-4 h-4" style={{ color: 'var(--color-ember-500)' }} />
+              {!!unreadMatchChat && (
+                <span
+                  className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold flex items-center justify-center"
+                  style={{ backgroundColor: 'var(--color-rojo-600)', color: 'var(--color-paper-50)' }}
+                >
+                  {unreadMatchChat > 9 ? '9+' : unreadMatchChat}
+                </span>
+              )}
+            </button>
+          )
+        }
         action={
-          (onOpenKak || onOpenMatchChat) && (
-            <div className="flex items-center gap-2 shrink-0">
-              {onOpenMatchChat && (
-                <button
-                  type="button"
-                  onClick={onOpenMatchChat}
-                  aria-label="Chat del partido"
-                  className="relative flex items-center justify-center w-9 h-9 shrink-0 rounded-full border"
-                  style={{ borderColor: 'var(--color-ember-600)', backgroundColor: 'var(--color-wood-700)' }}
-                >
-                  <ChatIcon className="w-4 h-4" style={{ color: 'var(--color-ember-500)' }} />
-                  {!!unreadMatchChat && (
-                    <span
-                      className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold flex items-center justify-center"
-                      style={{ backgroundColor: 'var(--color-rojo-600)', color: 'var(--color-paper-50)' }}
-                    >
-                      {unreadMatchChat > 9 ? '9+' : unreadMatchChat}
-                    </span>
-                  )}
-                </button>
-              )}
-              {onOpenKak && (
-                <button
-                  type="button"
-                  onClick={onOpenKak}
-                  className="flex items-center gap-1.5 shrink-0 rounded-full border px-3 py-1.5"
-                  style={{
-                    borderColor: 'var(--color-ember-600)',
-                    backgroundColor: 'var(--color-wood-700)',
-                    color: 'var(--color-ember-500)',
-                  }}
-                >
-                  <ChatIcon className="w-3.5 h-3.5" />
-                  <span className="text-xs font-bold whitespace-nowrap" style={{ color: 'var(--color-paper-50)' }}>
-                    Kak
-                  </span>
-                  <BetaBadge />
-                </button>
-              )}
-            </div>
+          onOpenKak && (
+            <button
+              type="button"
+              onClick={onOpenKak}
+              className="flex items-center gap-1.5 shrink-0 rounded-full border px-3 py-1.5"
+              style={{
+                borderColor: 'var(--color-ember-600)',
+                backgroundColor: 'var(--color-wood-700)',
+                color: 'var(--color-ember-500)',
+              }}
+            >
+              <ChatIcon className="w-3.5 h-3.5" />
+              <span className="text-xs font-bold whitespace-nowrap" style={{ color: 'var(--color-paper-50)' }}>
+                Kak
+              </span>
+              <BetaBadge />
+            </button>
           )
         }
       />

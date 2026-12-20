@@ -14,8 +14,7 @@ export function GroupHeaderButton({ group, onClick }: { group: Group; onClick: (
       onClick={onClick}
       className="w-full flex items-center justify-center gap-1.5 py-1.5 -mt-2 mb-1"
     >
-      <span className="text-sm">{group.emoji}</span>
-      <span className="text-xs font-bold uppercase tracking-wide opacity-70" style={{ color: 'var(--color-paper-100)' }}>
+      <span className="font-poster text-sm" style={{ color: 'var(--color-paper-100)' }}>
         {group.name}
       </span>
       <ChevronRightIcon className="w-3 h-3 rotate-90 opacity-50" style={{ color: 'var(--color-paper-100)' }} />

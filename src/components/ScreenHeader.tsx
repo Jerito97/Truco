@@ -12,26 +12,31 @@ export function ScreenHeader({
   kicker = 'OSOBUCO',
   subtitle,
   action,
+  leading,
   onBack,
 }: {
   title: ReactNode
   kicker?: string
   subtitle?: string
   action?: ReactNode
+  // Contenido extra del lado izquierdo, junto a la flecha de volver (para
+  // algo que no tiene que competir por espacio con lo que vaya en `action`,
+  // a la derecha).
+  leading?: ReactNode
   onBack?: () => void
 }) {
   return (
     <div className="relative -mx-4 px-4 pt-2 pb-1 text-center">
       <div className="relative">
-        {onBack && (
-          <button
-            type="button"
-            onClick={onBack}
-            aria-label="Volver"
-            className="absolute left-0 top-1/2 -translate-y-1/2"
-          >
-            <BackIcon className="w-5 h-5" style={{ color: 'var(--color-paper-100)' }} />
-          </button>
+        {(onBack || leading) && (
+          <div className="absolute left-0 top-1/2 -translate-y-1/2 flex items-center gap-2">
+            {onBack && (
+              <button type="button" onClick={onBack} aria-label="Volver">
+                <BackIcon className="w-5 h-5" style={{ color: 'var(--color-paper-100)' }} />
+              </button>
+            )}
+            {leading}
+          </div>
         )}
         {kicker && (
           <p
