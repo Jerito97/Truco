@@ -1,65 +1,236 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { User } from '../types'
+import type { Group, GroupMembership, User } from '../types'
 
-const SESSION_KEY = 'la-mesa-session-v1'
+// Pre multi-grupo: un solo usuario por dispositivo. Se sigue leyendo (nunca
+// escribiendo) para migrar solo, sin pedirle nada a nadie, a quien ya tenía
+// una sesión de antes de que existieran los grupos.
+const LEGACY_SESSION_KEY = 'la-mesa-session-v1'
 
-function loadSession(): User | null {
+const MEMBERSHIPS_KEY = 'la-mesa-memberships-v1'
+const CURRENT_GROUP_KEY = 'la-mesa-current-group-v1'
+
+function loadLegacyUser(): User | null {
   try {
-    const raw = localStorage.getItem(SESSION_KEY)
+    const raw = localStorage.getItem(LEGACY_SESSION_KEY)
     return raw ? (JSON.parse(raw) as User) : null
   } catch {
     return null
   }
 }
 
+function loadMemberships(): GroupMembership[] {
+  try {
+    const raw = localStorage.getItem(MEMBERSHIPS_KEY)
+    return raw ? (JSON.parse(raw) as GroupMembership[]) : []
+  } catch {
+    return []
+  }
+}
+
+function loadCurrentGroupId(): string | null {
+  try {
+    return localStorage.getItem(CURRENT_GROUP_KEY)
+  } catch {
+    return null
+  }
+}
+
+async function readJsonOrThrow<T>(res: Response): Promise<T> {
+  const data = (await res.json().catch(() => null)) as (T & { error?: string }) | null
+  if (!res.ok) throw new Error(data?.error ?? 'No se pudo conectar. Probá de nuevo.')
+  return data as T
+}
+
 export function useSession() {
-  const [user, setUser] = useState<User | null>(() => loadSession())
+  const [memberships, setMemberships] = useState<GroupMembership[]>(() => loadMemberships())
+  const [currentGroupId, setCurrentGroupId] = useState<string | null>(() => loadCurrentGroupId())
+  const [migratingLegacy, setMigratingLegacy] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [pendingName, setPendingName] = useState<string | null>(null)
 
+  // Migración automática de una sesión de antes de que existieran los
+  // grupos: ese dispositivo solo tenía un User guardado, sin saber de
+  // ningún grupo. Se resuelve a qué grupo pertenece (hoy, siempre
+  // "Google", ver la migración en ensureSchema.ts) y se arma la membership
+  // sola, sin pedirle nada a quien ya estaba usando la app.
   useEffect(() => {
-    if (user) localStorage.setItem(SESSION_KEY, JSON.stringify(user))
-    else localStorage.removeItem(SESSION_KEY)
-  }, [user])
-
-  const register = useCallback(async (name: string, confirm = false) => {
-    setLoading(true)
-    setError(null)
-    try {
-      const res = await fetch('/api/users/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, confirm }),
+    if (memberships.length > 0) return
+    const legacyUser = loadLegacyUser()
+    if (!legacyUser) return
+    setMigratingLegacy(true)
+    fetch(`/api/groups?userId=${legacyUser.id}`)
+      .then((r) => (r.ok ? (r.json() as Promise<Group>) : Promise.reject()))
+      .then((group) => {
+        setMemberships([{ group, user: legacyUser }])
+        setCurrentGroupId(group.id)
       })
-      if (!res.ok) throw new Error('No se pudo entrar. Probá de nuevo.')
-      const data = (await res.json()) as {
-        exists: boolean
-        id?: string
-        name: string
-        created_at?: string
-        is_admin?: boolean
-      }
-      if (data.exists) {
-        setPendingName(data.name)
-        return
-      }
-      setPendingName(null)
-      setUser({ id: data.id as string, name: data.name, created_at: data.created_at, is_admin: data.is_admin })
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Error desconocido')
-    } finally {
-      setLoading(false)
-    }
+      .catch(() => {
+        // Si falla (por ejemplo el usuario ya no existe), no migra nada: la
+        // pantalla de entrada vuelve a pedir crear o unirse a un grupo.
+      })
+      .finally(() => setMigratingLegacy(false))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const confirmPending = useCallback(() => {
-    if (pendingName) register(pendingName, true)
-  }, [pendingName, register])
+  useEffect(() => {
+    try {
+      localStorage.setItem(MEMBERSHIPS_KEY, JSON.stringify(memberships))
+    } catch {
+      // localStorage lleno o bloqueado: nada que hacer, la sesión sigue en
+      // memoria para esta pestaña.
+    }
+  }, [memberships])
 
-  const cancelPending = useCallback(() => setPendingName(null), [])
+  useEffect(() => {
+    try {
+      if (currentGroupId) localStorage.setItem(CURRENT_GROUP_KEY, currentGroupId)
+      else localStorage.removeItem(CURRENT_GROUP_KEY)
+    } catch {
+      // ídem arriba.
+    }
+  }, [currentGroupId])
 
-  const logout = useCallback(() => setUser(null), [])
+  const currentMembership = memberships.find((m) => m.group.id === currentGroupId) ?? memberships[0] ?? null
+  const user = currentMembership?.user ?? null
+  const currentGroup = currentMembership?.group ?? null
+
+  // Si el puntero a "grupo actual" queda apuntando a algo que ya no está
+  // (se salió/lo echaron), cae solo al primero que quede.
+  useEffect(() => {
+    if (memberships.length === 0) {
+      if (currentGroupId !== null) setCurrentGroupId(null)
+      return
+    }
+    if (!memberships.some((m) => m.group.id === currentGroupId)) {
+      setCurrentGroupId(memberships[0].group.id)
+    }
+  }, [memberships, currentGroupId])
+
+  const addMembership = useCallback((membership: GroupMembership) => {
+    setMemberships((prev) => [...prev.filter((m) => m.group.id !== membership.group.id), membership])
+    setCurrentGroupId(membership.group.id)
+  }, [])
+
+  const createGroup = useCallback(
+    async (
+      groupName: string,
+      emoji: string,
+      color: string,
+      creatorName: string,
+    ): Promise<{ error: string | null; inviteCode?: string; inviteCodeExpiresAt?: string }> => {
+      setLoading(true)
+      setError(null)
+      try {
+        const res = await fetch('/api/groups', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'create', name: groupName, emoji, color, creatorName }),
+        })
+        const data = await readJsonOrThrow<{
+          group: Group & { inviteCode: string; inviteCodeExpiresAt: string }
+          user: User
+        }>(res)
+        addMembership({ group: data.group, user: data.user })
+        return { error: null, inviteCode: data.group.inviteCode, inviteCodeExpiresAt: data.group.inviteCodeExpiresAt }
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : 'Error desconocido'
+        setError(msg)
+        return { error: msg }
+      } finally {
+        setLoading(false)
+      }
+    },
+    [addMembership],
+  )
+
+  // Paso 1 de "unirme": solo mira el código (sin crear ni elegir nada
+  // todavía), para la pantalla de confirmación ("Te estás uniendo a...").
+  const lookupInviteCode = useCallback(
+    async (code: string): Promise<{ group: Group; createdByName: string | null; members: { id: string; name: string }[] } | string> => {
+      try {
+        const res = await fetch(`/api/groups?code=${encodeURIComponent(code.trim().toUpperCase())}`)
+        const data = await readJsonOrThrow<{
+          id: string
+          name: string
+          emoji: string | null
+          color: string | null
+          createdByName: string | null
+          members: { id: string; name: string }[]
+        }>(res)
+        return {
+          group: { id: data.id, name: data.name, emoji: data.emoji, color: data.color },
+          createdByName: data.createdByName,
+          members: data.members,
+        }
+      } catch (e) {
+        return e instanceof Error ? e.message : 'Error desconocido'
+      }
+    },
+    [],
+  )
+
+  // Paso 2: ya confirmada la pantalla anterior, unirse de verdad eligiendo
+  // un usuario existente del grupo o creando uno nuevo.
+  const joinGroup = useCallback(
+    async (code: string, pick: { existingUserId: string } | { newUserName: string }): Promise<string | null> => {
+      setLoading(true)
+      setError(null)
+      try {
+        const res = await fetch('/api/groups', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'join', code: code.trim().toUpperCase(), ...pick }),
+        })
+        const data = await readJsonOrThrow<{ group: Group; user: User }>(res)
+        addMembership({ group: data.group, user: data.user })
+        return null
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : 'Error desconocido'
+        setError(msg)
+        return msg
+      } finally {
+        setLoading(false)
+      }
+    },
+    [addMembership],
+  )
+
+  const switchGroup = useCallback((groupId: string) => {
+    setCurrentGroupId(groupId)
+  }, [])
+
+  // Salir de este grupo puntual (no cierra sesión en los demás). El propio
+  // servidor rechaza esto si sos el único admin (ver api/groups.ts).
+  const leaveCurrentGroup = useCallback(async (): Promise<string | null> => {
+    if (!user || !currentGroup) return 'No hay sesión activa'
+    try {
+      const res = await fetch('/api/groups', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'leave', requesterId: user.id }),
+      })
+      if (!res.ok) {
+        const data = (await res.json().catch(() => null)) as { error?: string } | null
+        return data?.error ?? 'No se pudo salir del grupo'
+      }
+      setMemberships((prev) => prev.filter((m) => m.group.id !== currentGroup.id))
+      return null
+    } catch {
+      return 'No se pudo conectar. Revisá la conexión.'
+    }
+  }, [user, currentGroup])
+
+  // Cierra sesión del dispositivo entero (todos los grupos), igual que el
+  // logout de antes de que existieran los grupos.
+  const logout = useCallback(() => {
+    setMemberships([])
+    setCurrentGroupId(null)
+    try {
+      localStorage.removeItem(LEGACY_SESSION_KEY)
+    } catch {
+      // nada que hacer.
+    }
+  }, [])
 
   const unlockAdmin = useCallback(
     async (code: string): Promise<string | null> => {
@@ -72,13 +243,15 @@ export function useSession() {
         })
         const data = (await res.json()) as { error?: string; is_admin?: boolean }
         if (!res.ok) return data.error ?? 'No se pudo desbloquear'
-        setUser({ ...user, is_admin: true })
+        setMemberships((prev) =>
+          prev.map((m) => (m.group.id === currentGroupId ? { ...m, user: { ...m.user, is_admin: true } } : m)),
+        )
         return null
       } catch {
         return 'No se pudo conectar. Revisá la conexión.'
       }
     },
-    [user],
+    [user, currentGroupId],
   )
 
   const renameSelf = useCallback(
@@ -92,14 +265,31 @@ export function useSession() {
         })
         const data = (await res.json()) as { error?: string; name?: string }
         if (!res.ok) return data.error ?? 'No se pudo renombrar'
-        setUser({ ...user, name: data.name ?? name })
+        setMemberships((prev) =>
+          prev.map((m) => (m.group.id === currentGroupId ? { ...m, user: { ...m.user, name: data.name ?? name } } : m)),
+        )
         return null
       } catch {
         return 'No se pudo conectar. Revisá la conexión.'
       }
     },
-    [user],
+    [user, currentGroupId],
   )
 
-  return { user, loading, error, pendingName, register, confirmPending, cancelPending, logout, unlockAdmin, renameSelf }
+  return {
+    user,
+    currentGroup,
+    memberships,
+    loading,
+    migratingLegacy,
+    error,
+    createGroup,
+    lookupInviteCode,
+    joinGroup,
+    switchGroup,
+    leaveCurrentGroup,
+    logout,
+    unlockAdmin,
+    renameSelf,
+  }
 }

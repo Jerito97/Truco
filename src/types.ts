@@ -19,6 +19,18 @@ export interface User {
   calibrating?: boolean
 }
 
+export interface Group {
+  id: string
+  name: string
+  emoji: string | null
+  color: string | null
+}
+
+export interface GroupMembership {
+  group: Group
+  user: User
+}
+
 export interface Pairing {
   teamAPlayerId: string
   teamAPlayerName: string

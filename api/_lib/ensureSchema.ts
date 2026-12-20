@@ -20,7 +20,11 @@ async function createSchema(): Promise<void> {
       created_at timestamptz not null default now()
     )
   `)
-  await pool.query('create unique index if not exists users_name_lower_idx on users (name_lower)')
+  // El índice único por nombre ya no es global sino por grupo (ver
+  // users_group_name_lower_idx más abajo): no se crea acá el global porque en
+  // un reinicio en frío, con la migración de grupos ya corrida antes, volver
+  // a crearlo falla apenas dos grupos distintos tengan un jugador con el
+  // mismo nombre (algo esperable, no un error).
   await pool.query('alter table users add column if not exists is_admin boolean not null default false')
   await pool.query('alter table users add column if not exists elo_rating int not null default 1000')
   // El Elo se guarda sin redondear (double precision) para que el error de

@@ -22,13 +22,13 @@ const POLL_MS = 15000
 // useLiveMatchSync). Sondea en vez de algo más elaborado porque el Inicio es
 // la única pantalla que lo necesita y un grupo de amigos no genera tráfico
 // como para justificar más que eso.
-export function useLiveMatches(): LiveMatch[] | null {
+export function useLiveMatches(userId: string): LiveMatch[] | null {
   const [matches, setMatches] = useState<LiveMatch[] | null>(null)
 
   useEffect(() => {
     let cancelled = false
     const load = () => {
-      fetch('/api/matches?live=1')
+      fetch(`/api/matches?live=1&userId=${userId}`)
         .then((r) => {
           if (!r.ok) throw new Error()
           return r.json() as Promise<LiveMatch[]>
@@ -47,7 +47,7 @@ export function useLiveMatches(): LiveMatch[] | null {
       cancelled = true
       window.clearInterval(interval)
     }
-  }, [])
+  }, [userId])
 
   return matches
 }

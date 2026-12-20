@@ -144,7 +144,31 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return
     }
 
-    res.status(400).json({ error: 'Falta code o id' })
+    // ?userId=<id>: a qué grupo pertenece ese usuario (info pública básica).
+    // Sirve para migrar sola una sesión de antes de que existieran los
+    // grupos (el dispositivo solo tenía un usuario guardado, sin saber de
+    // ningún grupo) y para refrescar el grupo actual sin tener que guardar
+    // su id aparte.
+    const userId = typeof req.query.userId === 'string' ? req.query.userId : ''
+    if (userId) {
+      if (!UUID_RE.test(userId)) {
+        res.status(400).json({ error: 'Usuario inválido' })
+        return
+      }
+      const ownGroupId = await getUserGroupId(pool, userId)
+      if (!ownGroupId) {
+        res.status(404).json({ error: 'Usuario no encontrado' })
+        return
+      }
+      const result = await pool.query<{ id: string; name: string; emoji: string | null; color: string | null }>(
+        'select id, name, emoji, color from groups where id = $1',
+        [ownGroupId],
+      )
+      res.status(200).json(result.rows[0])
+      return
+    }
+
+    res.status(400).json({ error: 'Falta code, id o userId' })
     return
   }
 
@@ -206,9 +230,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       res.status(400).json({ error: 'Código inválido' })
       return
     }
-    const groupResult = await pool.query<GroupRow>('select id, invite_code_expires_at from groups where invite_code = $1', [
-      code,
-    ])
+    const groupResult = await pool.query<GroupRow>(
+      'select id, name, emoji, color, invite_code_expires_at from groups where invite_code = $1',
+      [code],
+    )
     const group = groupResult.rows[0]
     if (!group) {
       res.status(404).json({ error: 'No existe ningún grupo con ese código' })
@@ -218,6 +243,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       res.status(410).json({ error: 'Este código venció. Pedile uno nuevo al admin del grupo.' })
       return
     }
+    const groupInfo = { id: group.id, name: group.name, emoji: group.emoji, color: group.color }
 
     const existingUserId = req.body?.existingUserId
     const newUserName = req.body?.newUserName
@@ -236,7 +262,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         res.status(404).json({ error: 'Ese usuario no pertenece a este grupo' })
         return
       }
-      res.status(200).json({ group: { id: group.id }, user: member.rows[0] })
+      res.status(200).json({ group: groupInfo, user: member.rows[0] })
       return
     }
 
@@ -260,7 +286,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       group.id,
       created.rows[0].id,
     ])
-    res.status(201).json({ group: { id: group.id }, user: created.rows[0] })
+    res.status(201).json({ group: groupInfo, user: created.rows[0] })
     return
   }
 

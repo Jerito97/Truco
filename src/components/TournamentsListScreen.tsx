@@ -38,16 +38,18 @@ function TournamentRow({ tournament, onSelect }: { tournament: Tournament; onSel
 }
 
 export function TournamentsListScreen({
+  currentUserId,
   onBack,
   onCreateNew,
   onOpen,
 }: {
+  currentUserId: string
   onBack: () => void
   onCreateNew: () => void
   onOpen: (tournament: Tournament) => void
 }) {
   useScrollToTop()
-  const { tournaments, error } = useTournaments(0)
+  const { tournaments, error } = useTournaments(currentUserId, 0)
 
   return (
     <div className="screen-fill flex flex-col gap-5">

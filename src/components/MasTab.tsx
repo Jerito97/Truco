@@ -181,11 +181,11 @@ export function MasTab({
 
   useEffect(() => {
     if (!onOpenTournaments) return
-    fetch('/api/matches?tournaments=1&status=en_curso')
+    fetch(`/api/matches?tournaments=1&status=en_curso&userId=${user.id}`)
       .then((r) => (r.ok ? (r.json() as Promise<unknown[]>) : Promise.reject()))
       .then((rows) => setActiveTournaments(rows.length))
       .catch(() => setActiveTournaments(null))
-  }, [onOpenTournaments])
+  }, [onOpenTournaments, user.id])
 
   useEffect(() => {
     fetch(`/api/users/search?userId=${user.id}`)
@@ -360,7 +360,7 @@ export function MasTab({
       <ConfirmDialog
         open={confirmingLogout}
         title="¿Cerrar sesión?"
-        message="Vas a tener que volver a entrar con tu nombre la próxima vez."
+        message="Vas a salir de todos tus grupos en este dispositivo. La próxima vez vas a tener que crear uno o unirte con un código."
         confirmLabel="Cerrar sesión"
         danger
         onConfirm={() => {

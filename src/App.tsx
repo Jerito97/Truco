@@ -8,7 +8,8 @@ import { PartidoTab } from './components/PartidoTab'
 import { HistorialTab } from './components/HistorialTab'
 import { ProfileTab } from './components/ProfileTab'
 import { MasTab } from './components/MasTab'
-import { LoginGate } from './components/LoginGate'
+import { GroupEntryGate, GroupCreatedStep } from './components/GroupEntryGate'
+import { GroupHeaderButton, GroupSwitcherScreen } from './components/GroupSwitcher'
 import { UpdateToast } from './components/UpdateToast'
 import { TournamentsListScreen } from './components/TournamentsListScreen'
 import { TournamentSetup } from './components/TournamentSetup'
@@ -31,14 +32,35 @@ function OfflineBanner() {
 
 function App() {
   const [tab, setTab] = useState<Tab>('inicio')
-  const { user, loading, error, pendingName, register, confirmPending, cancelPending, logout, unlockAdmin, renameSelf } =
-    useSession()
+  const {
+    user,
+    currentGroup,
+    memberships,
+    loading,
+    migratingLegacy,
+    error,
+    createGroup,
+    lookupInviteCode,
+    joinGroup,
+    switchGroup,
+    logout,
+    unlockAdmin,
+    renameSelf,
+  } = useSession()
   const state = useAppState(user?.id)
   useLiveMatchSync(state.activeMatch)
   const online = useOnlineStatus()
   const [historialRefreshKey, setHistorialRefreshKey] = useState(0)
   const [tournamentRoute, setTournamentRoute] = useState<TournamentRoute | null>(null)
   const [kakOpen, setKakOpen] = useState(false)
+  const [switchingGroup, setSwitchingGroup] = useState(false)
+  const [justCreatedInvite, setJustCreatedInvite] = useState<{ groupName: string; emoji: string; inviteCode: string } | null>(
+    null,
+  )
+
+  // Link de WhatsApp con el código precargado (ver GroupEntryGate): al
+  // abrirlo, el código ya aparece listo en la pantalla de "Unirme".
+  const [joinCodeFromLink] = useState(() => new URLSearchParams(window.location.search).get('join') ?? undefined)
 
   const wasFinished = useRef(false)
   useEffect(() => {
@@ -76,18 +98,38 @@ function App() {
     return () => window.clearTimeout(t)
   }, [])
 
-  if (!user) {
+  if (!user || !currentGroup) {
     return (
       <>
         <UpdateToast />
         {!online && <OfflineBanner />}
-        <LoginGate
+        <GroupEntryGate
           loading={loading}
           error={error}
-          pendingName={pendingName}
-          onSubmit={register}
-          onConfirm={confirmPending}
-          onCancel={cancelPending}
+          migratingLegacy={migratingLegacy}
+          initialCode={joinCodeFromLink}
+          onCreateGroup={createGroup}
+          onLookupCode={lookupInviteCode}
+          onJoinGroup={joinGroup}
+          onGroupCreated={setJustCreatedInvite}
+        />
+      </>
+    )
+  }
+
+  if (justCreatedInvite) {
+    return (
+      <>
+        <UpdateToast />
+        {!online && <OfflineBanner />}
+        <GroupCreatedStep
+          groupName={justCreatedInvite.groupName}
+          emoji={justCreatedInvite.emoji}
+          inviteCode={justCreatedInvite.inviteCode}
+          onDone={() => {
+            setJustCreatedInvite(null)
+            setSwitchingGroup(false)
+          }}
         />
       </>
     )
@@ -115,11 +157,26 @@ function App() {
       <UpdateToast />
       {!online && <OfflineBanner />}
       <main className="max-w-md mx-auto px-4 pt-6">
-        {kakOpen ? (
+        {!switchingGroup && !kakOpen && <GroupHeaderButton group={currentGroup} onClick={() => setSwitchingGroup(true)} />}
+        {switchingGroup ? (
+          <GroupSwitcherScreen
+            memberships={memberships}
+            currentGroupId={currentGroup.id}
+            loading={loading}
+            error={error}
+            onSwitch={switchGroup}
+            onCreateGroup={createGroup}
+            onLookupCode={lookupInviteCode}
+            onJoinGroup={joinGroup}
+            onGroupCreated={setJustCreatedInvite}
+            onBack={() => setSwitchingGroup(false)}
+          />
+        ) : kakOpen ? (
           <KakChat onBack={() => setKakOpen(false)} />
         ) : tournamentRoute ? (
           tournamentRoute.screen === 'list' ? (
             <TournamentsListScreen
+              currentUserId={user.id}
               onBack={() => setTournamentRoute(null)}
               onCreateNew={() => setTournamentRoute({ screen: 'setup' })}
               onOpen={(t: Tournament) => setTournamentRoute({ screen: 'view', id: t.id })}

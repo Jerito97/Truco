@@ -118,14 +118,14 @@ export function FunFactsScreen({
     if (!matchIdToLoad) return
     setLoadedMatch(null)
     setMatchLoadError(false)
-    fetch(`/api/matches?id=${matchIdToLoad}`)
+    fetch(`/api/matches?id=${matchIdToLoad}&userId=${currentUser.id}`)
       .then((r) => {
         if (!r.ok) throw new Error()
         return r.json() as Promise<FinishedMatch>
       })
       .then(setLoadedMatch)
       .catch(() => setMatchLoadError(true))
-  }, [matchIdToLoad])
+  }, [matchIdToLoad, currentUser.id])
 
   function closeMatch() {
     setMatchIdToLoad(null)

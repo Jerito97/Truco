@@ -132,7 +132,7 @@ export function TournamentView({
   onPlayFixture: (setup: MatchSetupPayload, context: TournamentContext) => void
 }) {
   useScrollToTop()
-  const { tournament, error } = useTournament(tournamentId, 0)
+  const { tournament, error } = useTournament(tournamentId, currentUser.id, 0)
 
   if (error) {
     return (

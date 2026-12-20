@@ -69,6 +69,7 @@ export function PartidoTab({
     }
     return (
       <HomeDashboard
+        currentUserId={currentUser.id}
         activeMatch={null}
         onNewMatch={() => setView('setup')}
         onResumeMatch={() => setView('setup')}
@@ -112,6 +113,7 @@ export function PartidoTab({
   if (view === 'dashboard') {
     return (
       <HomeDashboard
+        currentUserId={currentUser.id}
         activeMatch={activeMatch}
         onNewMatch={() => setView('anotador')}
         onResumeMatch={() => setView('anotador')}

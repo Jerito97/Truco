@@ -8,6 +8,7 @@ import { MatchProgressionChart } from './MatchProgressionChart'
 import { SunEmblem } from './SunEmblem'
 
 export function HomeDashboard({
+  currentUserId,
   activeMatch,
   onNewMatch,
   onResumeMatch,
@@ -15,6 +16,7 @@ export function HomeDashboard({
   onOpenTournaments,
   onOpenKak,
 }: {
+  currentUserId: string
   activeMatch: ActiveMatch | null
   onNewMatch: () => void
   onResumeMatch: () => void
@@ -24,7 +26,7 @@ export function HomeDashboard({
 }) {
   const [confirmingDiscard, setConfirmingDiscard] = useState(false)
   const [viewingLiveId, setViewingLiveId] = useState<string | null>(null)
-  const liveMatches = useLiveMatches()
+  const liveMatches = useLiveMatches(currentUserId)
   // El partido propio ya tiene su propia tarjeta ("Partido en curso") más
   // arriba: esta lista es para ver el de los demás.
   const othersLive = liveMatches?.filter((m) => m.id !== activeMatch?.id) ?? []
