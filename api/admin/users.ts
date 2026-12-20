@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getPool } from '../_lib/db.js'
 import { ensureSchema } from '../_lib/ensureSchema.js'
-import { isAdmin } from '../_lib/requireAdmin.js'
+import { requireGroupAdmin } from '../_lib/requireAdmin.js'
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'GET') {
@@ -13,11 +13,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const pool = getPool()
 
   const requesterId = typeof req.query.requesterId === 'string' ? req.query.requesterId : ''
-  if (!(await isAdmin(pool, requesterId))) {
+  const groupId = await requireGroupAdmin(pool, requesterId)
+  if (!groupId) {
     res.status(403).json({ error: 'No autorizado' })
     return
   }
 
-  const result = await pool.query('select id, name, created_at, is_admin from users order by name_lower')
+  const result = await pool.query('select id, name, created_at, is_admin from users where group_id = $1 order by name_lower', [
+    groupId,
+  ])
   res.status(200).json(result.rows)
 }

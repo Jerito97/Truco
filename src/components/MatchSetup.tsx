@@ -138,6 +138,7 @@ export function MatchSetup({
         initialSelectedIds={teamAIds}
         excludeIds={teamBIds}
         knownNames={known}
+        currentUserId={currentUser.id}
         onBack={() => setView('hub')}
         onConfirm={(ids, names) => {
           setTeamAIds(ids)
@@ -156,6 +157,7 @@ export function MatchSetup({
         initialSelectedIds={teamBIds}
         excludeIds={teamAIds}
         knownNames={known}
+        currentUserId={currentUser.id}
         onBack={() => setView('hub')}
         onConfirm={(ids, names) => {
           setTeamBIds(ids)

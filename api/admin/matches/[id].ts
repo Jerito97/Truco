@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getPool } from '../../_lib/db.js'
 import { ensureSchema } from '../../_lib/ensureSchema.js'
 import { recomputeElo } from '../../_lib/eloRecompute.js'
-import { isAdmin } from '../../_lib/requireAdmin.js'
+import { requireGroupAdmin } from '../../_lib/requireAdmin.js'
 import { UUID_RE } from '../../_lib/validation.js'
 import { logAdminAction } from '../../_lib/auditLog.js'
 
@@ -56,7 +56,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   if (req.method === 'PATCH') {
     const requesterId = req.body?.requesterId
-    if (!(await isAdmin(pool, requesterId))) {
+    const groupId = await requireGroupAdmin(pool, requesterId)
+    if (!groupId) {
       res.status(403).json({ error: 'No autorizado' })
       return
     }
@@ -99,7 +100,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return
     }
 
-    const existing = await pool.query('select * from matches where id = $1', [id])
+    const existing = await pool.query('select * from matches where id = $1 and group_id = $2', [id, groupId])
     if (existing.rows.length === 0) {
       res.status(404).json({ error: 'Partido no encontrado' })
       return
@@ -139,7 +140,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     if (hasPlayerEdits) {
       const allIds = [...(teamAIds as string[]), ...(teamBIds as string[])]
-      const known = await pool.query('select count(*)::int as count from users where id = any($1::uuid[])', [allIds])
+      const known = await pool.query('select count(*)::int as count from users where id = any($1::uuid[]) and group_id = $2', [
+        allIds,
+        groupId,
+      ])
       if (known.rows[0].count !== allIds.length) {
         res.status(400).json({ error: 'Hay un jugador desconocido' })
         return
@@ -209,13 +213,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // archivo, sin tocar el Elo en vivo de nadie) si el partido editado es
     // viejo.
     try {
-      await recomputeElo(pool, new Date(updated.rows[0].played_at).getUTCFullYear())
+      await recomputeElo(pool, groupId, new Date(updated.rows[0].played_at).getUTCFullYear())
     } catch (err) {
       console.error('No se pudo recalcular el Elo después de editar el partido', err)
     }
 
     await logAdminAction(pool, {
       actorUserId: requesterId,
+      groupId,
       action: 'edit_match',
       targetId: id,
       details: {
@@ -244,13 +249,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   if (req.method === 'DELETE') {
     const requesterId = typeof req.query.requesterId === 'string' ? req.query.requesterId : ''
-    if (!(await isAdmin(pool, requesterId))) {
+    const groupId = await requireGroupAdmin(pool, requesterId)
+    if (!groupId) {
       res.status(403).json({ error: 'No autorizado' })
       return
     }
     const deleted = await pool.query(
-      'delete from matches where id = $1 returning played_at, team_a_name, team_b_name, score_a, score_b',
-      [id],
+      'delete from matches where id = $1 and group_id = $2 returning played_at, team_a_name, team_b_name, score_a, score_b',
+      [id, groupId],
     )
 
     // match_elo ya perdió sus filas de este partido por el "on delete
@@ -259,12 +265,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // ser una ya cerrada, si el partido borrado era viejo).
     if (deleted.rows.length > 0) {
       try {
-        await recomputeElo(pool, new Date(deleted.rows[0].played_at).getUTCFullYear())
+        await recomputeElo(pool, groupId, new Date(deleted.rows[0].played_at).getUTCFullYear())
       } catch (err) {
         console.error('No se pudo recalcular el Elo después de borrar el partido', err)
       }
       await logAdminAction(pool, {
         actorUserId: requesterId,
+        groupId,
         action: 'delete_match',
         targetId: id,
         details: {

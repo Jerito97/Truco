@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getPool } from '../_lib/db.js'
 import { ensureSchema } from '../_lib/ensureSchema.js'
-import { isAdmin } from '../_lib/requireAdmin.js'
+import { requireGroupAdmin } from '../_lib/requireAdmin.js'
 import { logAdminAction } from '../_lib/auditLog.js'
 import { UUID_RE } from '../_lib/validation.js'
 
@@ -19,7 +19,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const pool = getPool()
 
   const requesterId = typeof req.query.requesterId === 'string' ? req.query.requesterId : ''
-  if (!(await isAdmin(pool, requesterId))) {
+  const groupId = await requireGroupAdmin(pool, requesterId)
+  if (!groupId) {
     res.status(403).json({ error: 'No autorizado' })
     return
   }
@@ -30,10 +31,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       res.status(400).json({ error: 'Torneo inválido' })
       return
     }
-    const deleted = await pool.query('delete from tournaments where id = $1 returning name', [id])
+    const deleted = await pool.query('delete from tournaments where id = $1 and group_id = $2 returning name', [
+      id,
+      groupId,
+    ])
     if (deleted.rows.length > 0) {
       await logAdminAction(pool, {
         actorUserId: requesterId,
+        groupId,
         action: 'delete_tournament',
         targetId: id,
         details: { name: deleted.rows[0].name },
@@ -48,8 +53,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const result = await pool.query(
     `select id, name, format, status, teams, champion_team_index, created_by, created_at, finished_at
      from tournaments
+     where group_id = $1
      order by created_at desc
      limit 100`,
+    [groupId],
   )
   res.status(200).json(result.rows)
 }

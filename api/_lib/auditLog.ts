@@ -18,6 +18,7 @@ export async function logAdminAction(
   pool: Pool,
   params: {
     actorUserId: string
+    groupId: string
     action: AdminAction
     targetId?: string | null
     details?: Record<string, unknown>
@@ -27,9 +28,9 @@ export async function logAdminAction(
   // registrar en el log: eso sería peor que no tener el registro.
   try {
     await pool.query(
-      `insert into admin_audit_log (actor_user_id, action, target_id, details)
-       values ($1, $2, $3, $4::jsonb)`,
-      [params.actorUserId, params.action, params.targetId ?? null, JSON.stringify(params.details ?? {})],
+      `insert into admin_audit_log (actor_user_id, group_id, action, target_id, details)
+       values ($1, $2, $3, $4, $5::jsonb)`,
+      [params.actorUserId, params.groupId, params.action, params.targetId ?? null, JSON.stringify(params.details ?? {})],
     )
   } catch (err) {
     console.error('No se pudo registrar la acción de admin en el log', err)

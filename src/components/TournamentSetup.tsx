@@ -107,6 +107,7 @@ export function TournamentSetup({
         initialSelectedIds={teams[pickingIndex].ids}
         excludeIds={otherIds}
         knownNames={known}
+        currentUserId={currentUser.id}
         onBack={() => setPickingIndex(null)}
         onConfirm={(ids, names) => {
           setTeams((ts) => ts.map((t, i) => (i === pickingIndex ? { ...t, ids } : t)))

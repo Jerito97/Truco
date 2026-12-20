@@ -38,6 +38,8 @@ export function useLiveMatchSync(activeMatch: ActiveMatch | null): void {
           id: activeMatch.id,
           teamAName: activeMatch.teamAName,
           teamBName: activeMatch.teamBName,
+          teamAPlayerIds: activeMatch.teamAPlayerIds,
+          teamBPlayerIds: activeMatch.teamBPlayerIds,
           teamAPlayerNames: activeMatch.teamAPlayerNames,
           teamBPlayerNames: activeMatch.teamBPlayerNames,
           scoreA: activeMatch.scoreA,

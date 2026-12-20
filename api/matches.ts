@@ -3,6 +3,7 @@ import { getPool } from './_lib/db.js'
 import { ensureSchema } from './_lib/ensureSchema.js'
 import { recomputeElo } from './_lib/eloRecompute.js'
 import { roundElo, validateMatchInput, type EloDuel, type EloRound } from './_lib/elo.js'
+import { getUserGroupId } from './_lib/requireAdmin.js'
 import { UUID_RE } from './_lib/validation.js'
 
 // El Elo se guarda sin redondear (ver roundElo en api/_lib/elo.ts); esto
@@ -106,6 +107,24 @@ async function handleCreateTournament(req: VercelRequest, res: VercelResponse) {
     return
   }
 
+  // Resuelve a qué grupo pertenece el torneo (el de quien lo crea) y
+  // confirma que TODOS los jugadores de TODOS los equipos sean de ese mismo
+  // grupo — nunca se confía en un group_id que mande el cliente.
+  const groupId = await getUserGroupId(pool, createdBy)
+  if (!groupId) {
+    res.status(400).json({ error: 'Usuario desconocido' })
+    return
+  }
+  const allPlayerIds: string[] = teams.flatMap((t: { playerIds: string[] }) => t.playerIds)
+  const playerGroups = await pool.query<{ group_id: string }>(
+    'select distinct group_id from users where id = any($1::uuid[])',
+    [allPlayerIds],
+  )
+  if (playerGroups.rows.length !== 1 || playerGroups.rows[0].group_id !== groupId) {
+    res.status(400).json({ error: 'Hay jugadores de otro grupo en este torneo' })
+    return
+  }
+
   // El sorteo de la eliminación directa tiene que ser al azar (quién juega
   // contra quién, y a quién le toca bye), no en el orden en que se cargaron
   // los equipos: se baraja antes de armar el bracket y se guarda ya
@@ -114,21 +133,21 @@ async function handleCreateTournament(req: VercelRequest, res: VercelResponse) {
   const board = format === 'eliminacion' ? buildBracket(orderedTeams.length) : buildRoundRobin(orderedTeams.length)
 
   const result = await pool.query(
-    `insert into tournaments (name, format, teams, board, created_by)
-     values ($1, $2, $3::jsonb, $4::jsonb, $5)
+    `insert into tournaments (name, format, teams, board, created_by, group_id)
+     values ($1, $2, $3::jsonb, $4::jsonb, $5, $6)
      returning *`,
-    [name.trim(), format, JSON.stringify(orderedTeams), JSON.stringify(board), createdBy],
+    [name.trim(), format, JSON.stringify(orderedTeams), JSON.stringify(board), createdBy, groupId],
   )
   res.status(201).json(result.rows[0])
 }
 
-async function handleGetTournament(res: VercelResponse, id: string) {
+async function handleGetTournament(res: VercelResponse, id: string, groupId: string) {
   const pool = getPool()
   if (!UUID_RE.test(id)) {
     res.status(400).json({ error: 'Id inválido' })
     return
   }
-  const result = await pool.query('select * from tournaments where id = $1', [id])
+  const result = await pool.query('select * from tournaments where id = $1 and group_id = $2', [id, groupId])
   if (result.rows.length === 0) {
     res.status(404).json({ error: 'No encontrado' })
     return
@@ -136,12 +155,15 @@ async function handleGetTournament(res: VercelResponse, id: string) {
   res.status(200).json(result.rows[0])
 }
 
-async function handleListTournaments(req: VercelRequest, res: VercelResponse) {
+async function handleListTournaments(req: VercelRequest, res: VercelResponse, groupId: string) {
   const pool = getPool()
   const status = req.query.status === 'en_curso' || req.query.status === 'finalizado' ? req.query.status : null
   const result = status
-    ? await pool.query('select * from tournaments where status = $1 order by created_at desc limit 20', [status])
-    : await pool.query('select * from tournaments order by created_at desc limit 20')
+    ? await pool.query(
+        'select * from tournaments where group_id = $1 and status = $2 order by created_at desc limit 20',
+        [groupId, status],
+      )
+    : await pool.query('select * from tournaments where group_id = $1 order by created_at desc limit 20', [groupId])
   res.status(200).json(result.rows)
 }
 
@@ -155,12 +177,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   if (req.method === 'GET' && typeof req.query.tournamentId === 'string') {
-    await handleGetTournament(res, req.query.tournamentId)
+    const groupId = await getUserGroupId(pool, req.query.userId)
+    if (!groupId) {
+      res.status(400).json({ error: 'Falta userId' })
+      return
+    }
+    await handleGetTournament(res, req.query.tournamentId, groupId)
     return
   }
 
   if (req.method === 'GET' && req.query.tournaments === '1') {
-    await handleListTournaments(req, res)
+    const groupId = await getUserGroupId(pool, req.query.userId)
+    if (!groupId) {
+      res.status(400).json({ error: 'Falta userId' })
+      return
+    }
+    await handleListTournaments(req, res, groupId)
     return
   }
 
@@ -252,12 +284,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return
     }
 
+    // Además de confirmar que todos existen, esto resuelve a qué grupo
+    // pertenece el partido: todos los jugadores tienen que ser del MISMO
+    // grupo (cada jugador vive en uno solo), nunca se confía en un group_id
+    // que mande el cliente.
     const allPlayerIds: string[] = [...teamAPlayerIds, ...teamBPlayerIds]
-    const knownPlayers = await pool.query('select count(*)::int as count from users where id = any($1::uuid[])', [allPlayerIds])
-    if (knownPlayers.rows[0].count !== allPlayerIds.length) {
+    const playerGroups = await pool.query<{ group_id: string; count: string }>(
+      'select group_id, count(*) from users where id = any($1::uuid[]) group by group_id',
+      [allPlayerIds],
+    )
+    const totalKnown = playerGroups.rows.reduce((sum, r) => sum + Number(r.count), 0)
+    if (totalKnown !== allPlayerIds.length) {
       res.status(400).json({ error: 'Hay un jugador desconocido en el partido' })
       return
     }
+    if (playerGroups.rows.length !== 1) {
+      res.status(400).json({ error: 'Los jugadores de este partido son de grupos distintos' })
+      return
+    }
+    const groupId = playerGroups.rows[0].group_id
 
     const result = await pool.query(
       `insert into matches (
@@ -267,8 +312,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         team_a_player_names, team_b_player_names,
         score_a, score_b, winner,
         pica_pica_played, pica_pica_total_a, pica_pica_total_b, pica_pica_rounds,
-        duration_seconds, score_events, recorded_by_user_id
-      ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16::jsonb,$17)
+        duration_seconds, score_events, recorded_by_user_id, group_id
+      ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16::jsonb,$17,$18)
       on conflict (client_id) where client_id is not null
         do update set client_id = excluded.client_id
       returning id, played_at`,
@@ -290,6 +335,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         typeof durationSeconds === 'number' ? durationSeconds : null,
         JSON.stringify(Array.isArray(scoreEvents) ? scoreEvents : []),
         recordedByUserId || null,
+        groupId,
       ],
     )
 
@@ -332,7 +378,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // corregir solo.
     let elo: unknown[] = []
     try {
-      await recomputeElo(pool)
+      await recomputeElo(pool, groupId)
       const eloResult = await pool.query(
         `select user_id, elo_before, elo_team_delta, elo_pica_delta, elo_after
          from match_elo where match_id = $1`,
@@ -357,7 +403,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // está jugando, solo, cada vez que cambia el resultado (ver
     // useLiveMatchSync) — nadie aprieta un botón aparte para esto.
     const b = req.body ?? {}
-    const { id, teamAName, teamBName, teamAPlayerNames, teamBPlayerNames, scoreA, scoreB, scoreEvents, startedAt } = b
+    const {
+      id,
+      teamAName,
+      teamBName,
+      teamAPlayerIds,
+      teamBPlayerIds,
+      teamAPlayerNames,
+      teamBPlayerNames,
+      scoreA,
+      scoreB,
+      scoreEvents,
+      startedAt,
+    } = b
 
     const valid =
       typeof id === 'string' &&
@@ -365,6 +423,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       id.length <= 100 &&
       typeof teamAName === 'string' &&
       typeof teamBName === 'string' &&
+      Array.isArray(teamAPlayerIds) &&
+      teamAPlayerIds.every((pid: unknown) => typeof pid === 'string' && UUID_RE.test(pid)) &&
+      Array.isArray(teamBPlayerIds) &&
+      teamBPlayerIds.every((pid: unknown) => typeof pid === 'string' && UUID_RE.test(pid)) &&
       Array.isArray(teamAPlayerNames) &&
       teamAPlayerNames.every((n: unknown) => typeof n === 'string') &&
       Array.isArray(teamBPlayerNames) &&
@@ -377,12 +439,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return
     }
 
+    // Igual que al guardar un partido terminado: el grupo se resuelve de
+    // quién está jugando, nunca de un group_id que mande el cliente.
+    const groupId = await getUserGroupId(pool, teamAPlayerIds[0])
+    if (!groupId) {
+      res.status(400).json({ error: 'Jugador desconocido' })
+      return
+    }
+
     await pool.query(
       `insert into live_matches (
          id, team_a_name, team_b_name, team_a_player_names, team_b_player_names, score_a, score_b,
-         score_events, started_at, updated_at
+         score_events, started_at, updated_at, group_id
        )
-       values ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9, now())
+       values ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9, now(), $10)
        on conflict (id) do update set
          team_a_name = excluded.team_a_name,
          team_b_name = excluded.team_b_name,
@@ -403,6 +473,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         scoreB,
         JSON.stringify(Array.isArray(scoreEvents) ? scoreEvents : []),
         typeof startedAt === 'string' ? startedAt : null,
+        groupId,
       ],
     )
     res.status(200).json({ ok: true })
@@ -423,6 +494,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   if (req.method === 'GET') {
     if (req.query.live === '1') {
+      const groupId = await getUserGroupId(pool, req.query.userId)
+      if (!groupId) {
+        res.status(400).json({ error: 'Falta userId' })
+        return
+      }
       // Limpieza oportunista: un partido abandonado sin terminar (se cerró
       // la app a mitad de partida) no debería quedar "en vivo" para
       // siempre, así que lo que no se actualiza en 6hs se descarta acá
@@ -432,7 +508,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         `select id, team_a_name, team_b_name, team_a_player_names, team_b_player_names, score_a, score_b,
                 score_events, started_at, updated_at
          from live_matches
+         where group_id = $1
          order by updated_at desc`,
+        [groupId],
       )
       res.status(200).json(liveResult.rows)
       return
@@ -440,14 +518,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     // Detalle de un partido puntual por id (ej. desde las tarjetas de
     // "batacazo"/"paliza" del resumen de temporada, que solo tienen el id):
-    // no depende de userId porque no es un listado filtrado por jugador.
+    // el filtro real no es por jugador, pero sí hace falta resolver el
+    // grupo de quien pregunta para no dejar ver un partido de otro grupo
+    // aunque alguien se consiga su id.
     const singleId = typeof req.query.id === 'string' ? req.query.id : ''
     if (singleId) {
       if (!UUID_RE.test(singleId)) {
         res.status(400).json({ error: 'Id inválido' })
         return
       }
-      const matchResult = await pool.query('select * from matches where id = $1', [singleId])
+      const singleGroupId = await getUserGroupId(pool, req.query.userId)
+      if (!singleGroupId) {
+        res.status(400).json({ error: 'Falta userId' })
+        return
+      }
+      const matchResult = await pool.query('select * from matches where id = $1 and group_id = $2', [
+        singleId,
+        singleGroupId,
+      ])
       if (matchResult.rows.length === 0) {
         res.status(404).json({ error: 'No encontrado' })
         return
@@ -463,6 +551,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const userId = typeof req.query.userId === 'string' ? req.query.userId : ''
     if (!userId || !UUID_RE.test(userId)) {
+      res.status(400).json({ error: 'Falta userId' })
+      return
+    }
+    const groupId = await getUserGroupId(pool, userId)
+    if (!groupId) {
       res.status(400).json({ error: 'Falta userId' })
       return
     }
@@ -485,22 +578,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (player && against) {
       result = await pool.query(
         `select * from matches
-         where ($1 = any(team_a_player_ids) and $2 = any(team_b_player_ids))
-            or ($1 = any(team_b_player_ids) and $2 = any(team_a_player_ids))
+         where group_id = $1
+           and (($2 = any(team_a_player_ids) and $3 = any(team_b_player_ids))
+            or ($2 = any(team_b_player_ids) and $3 = any(team_a_player_ids)))
          order by played_at desc
          limit 50`,
-        [player, against],
+        [groupId, player, against],
       )
     } else if (filterId) {
       result = await pool.query(
         `select * from matches
-         where $1 = any(team_a_player_ids) or $1 = any(team_b_player_ids)
+         where group_id = $1
+           and ($2 = any(team_a_player_ids) or $2 = any(team_b_player_ids))
          order by played_at desc
          limit 50`,
-        [filterId],
+        [groupId, filterId],
       )
     } else {
-      result = await pool.query('select * from matches order by played_at desc limit 50')
+      result = await pool.query('select * from matches where group_id = $1 order by played_at desc limit 50', [
+        groupId,
+      ])
     }
 
     // El Elo de cada partido va aparte (una sola consulta para todos, no

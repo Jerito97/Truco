@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getPool } from '../_lib/db.js'
 import { ensureSchema } from '../_lib/ensureSchema.js'
 import { recomputeElo } from '../_lib/eloRecompute.js'
-import { isAdmin } from '../_lib/requireAdmin.js'
+import { requireGroupAdmin } from '../_lib/requireAdmin.js'
 import { logAdminAction } from '../_lib/auditLog.js'
 
 const MATCHES_PAGE_SIZE = 100
@@ -24,7 +24,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       : typeof req.body?.requesterId === 'string'
         ? req.body.requesterId
         : ''
-  if (!(await isAdmin(pool, requesterId))) {
+  const groupId = await requireGroupAdmin(pool, requesterId)
+  if (!groupId) {
     res.status(403).json({ error: 'No autorizado' })
     return
   }
@@ -34,9 +35,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       res.status(400).json({ error: 'Acción no reconocida' })
       return
     }
-    const summary = await recomputeElo(pool)
+    const summary = await recomputeElo(pool, groupId)
     await logAdminAction(pool, {
       actorUserId: requesterId,
+      groupId,
       action: 'recompute_elo',
       details: { ...summary },
     })
@@ -53,9 +55,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       `select l.*, u.name as actor_name
        from admin_audit_log l
        left join users u on u.id = l.actor_user_id
+       where l.group_id = $1
        order by l.created_at desc
-       limit $1 offset $2`,
-      [MATCHES_PAGE_SIZE + 1, activityOffset],
+       limit $2 offset $3`,
+      [groupId, MATCHES_PAGE_SIZE + 1, activityOffset],
     )
     const activityHasMore = activityResult.rows.length > MATCHES_PAGE_SIZE
     res.status(200).json({ entries: activityResult.rows.slice(0, MATCHES_PAGE_SIZE), hasMore: activityHasMore })
@@ -69,9 +72,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     `select m.*, u.name as recorded_by_name
      from matches m
      left join users u on u.id = m.recorded_by_user_id
+     where m.group_id = $1
      order by m.played_at desc
-     limit $1 offset $2`,
-    [MATCHES_PAGE_SIZE + 1, offset],
+     limit $2 offset $3`,
+    [groupId, MATCHES_PAGE_SIZE + 1, offset],
   )
   const hasMore = result.rows.length > MATCHES_PAGE_SIZE
   res.status(200).json({ matches: result.rows.slice(0, MATCHES_PAGE_SIZE), hasMore })

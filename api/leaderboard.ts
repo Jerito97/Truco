@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getPool } from './_lib/db.js'
 import { roundElo } from './_lib/elo.js'
 import { ensureSchema } from './_lib/ensureSchema.js'
+import { getUserGroupId } from './_lib/requireAdmin.js'
 import { computeFunFacts, computeSeasonSummary, type SeasonEloRow, type SeasonMatchRow } from './_lib/season.js'
 import { UUID_RE } from './_lib/validation.js'
 import { computeStreaks } from './streaks.js'
@@ -43,6 +44,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   await ensureSchema()
   const pool = getPool()
 
+  // Todo el endpoint queda filtrado por el grupo del usuario que consulta:
+  // sin userId no hay forma de saber qué grupo mostrar.
+  const userId = typeof req.query.userId === 'string' ? req.query.userId : ''
+  const groupId = await getUserGroupId(pool, userId)
+  if (!groupId) {
+    res.status(400).json({ error: 'Falta userId' })
+    return
+  }
+
   // ?seasons=1: años YA CERRADOS (el actual todavía puede cambiar hasta el
   // 31 de diciembre, así que mostrarlo como si fuera un resumen final no
   // tiene sentido: recién aparece acá al año siguiente). Para el selector
@@ -52,22 +62,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const result = await pool.query<{ year: number }>(
       `select distinct extract(year from played_at)::int as year
        from matches
-       where played_at < date_trunc('year', now())
+       where group_id = $1 and played_at < date_trunc('year', now())
        order by year desc`,
+      [groupId],
     )
     res.status(200).json(result.rows.map((r) => r.year))
     return
   }
 
   // ?season=<año>: el resumen completo de esa temporada (reseteo anual del
-  // Elo, ver api/_lib/eloRecompute.ts). ?userId= además agrega "mi
-  // evolución" para ese jugador en particular.
+  // Elo, ver api/_lib/eloRecompute.ts). userId además agrega "mi evolución"
+  // para ese jugador en particular.
   const seasonParam = typeof req.query.season === 'string' ? req.query.season : ''
   if (/^\d{4}$/.test(seasonParam)) {
     const year = Number(seasonParam)
     const start = new Date(Date.UTC(year, 0, 1)).toISOString()
     const end = new Date(Date.UTC(year + 1, 0, 1)).toISOString()
-    const seasonUserId = typeof req.query.userId === 'string' && UUID_RE.test(req.query.userId) ? req.query.userId : undefined
+    const seasonUserId = UUID_RE.test(userId) ? userId : undefined
 
     const matchesResult = await pool.query<{
       id: string
@@ -85,9 +96,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       `select id, team_a_player_ids, team_b_player_ids, team_a_player_names, team_b_player_names,
               winner, score_a, score_b, pica_pica_rounds, played_at, duration_seconds
        from matches
-       where played_at >= $1 and played_at < $2
+       where group_id = $1 and played_at >= $2 and played_at < $3
        order by played_at asc, id asc`,
-      [start, end],
+      [groupId, start, end],
     )
     const eloRowsResult = await pool.query<{
       match_id: string
@@ -100,10 +111,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       `select me.match_id, me.user_id, me.elo_before, me.elo_team_delta, me.elo_pica_delta, me.elo_after
        from match_elo me
        join matches m on m.id = me.match_id
-       where m.played_at >= $1 and m.played_at < $2`,
-      [start, end],
+       where m.group_id = $1 and m.played_at >= $2 and m.played_at < $3`,
+      [groupId, start, end],
     )
-    const usersResult = await pool.query<{ id: string; name: string }>('select id, name from users')
+    const usersResult = await pool.query<{ id: string; name: string }>('select id, name from users where group_id = $1', [
+      groupId,
+    ])
 
     const matches: SeasonMatchRow[] = matchesResult.rows.map((m) => ({
       id: m.id,
@@ -168,16 +181,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       select player_id, count(*)::int as played, sum(won)::int as won
       from (
         select unnest(team_a_player_ids) as player_id, (winner = 'A')::int as won
-        from matches where $1::timestamptz is null or played_at >= $1
+        from matches where group_id = $1 and ($2::timestamptz is null or played_at >= $2)
         union all
         select unnest(team_b_player_ids) as player_id, (winner = 'B')::int as won
-        from matches where $1::timestamptz is null or played_at >= $1
+        from matches where group_id = $1 and ($2::timestamptz is null or played_at >= $2)
       ) t
       group by player_id
     ) x on x.player_id = u.id
+    where u.group_id = $1
     order by (x.won::float / x.played) desc, x.played desc, u.name asc
   `,
-    [since],
+    [groupId, since],
   )
 
   // Para la racha actual hace falta el orden cronológico de los partidos de
@@ -187,9 +201,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const matchRowsResult = await pool.query<StreakMatchRow>(
     `select winner, team_a_player_ids, team_b_player_ids
      from matches
-     where $1::timestamptz is null or played_at >= $1
+     where group_id = $1 and ($2::timestamptz is null or played_at >= $2)
      order by played_at asc`,
-    [since],
+    [groupId, since],
   )
   const streaks = computeBestStreaks(
     matchRowsResult.rows,

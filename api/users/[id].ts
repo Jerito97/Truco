@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getPool } from '../_lib/db.js'
 import { ensureSchema } from '../_lib/ensureSchema.js'
 import { UUID_RE } from '../_lib/validation.js'
+import { getUserGroupId } from '../_lib/requireAdmin.js'
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'PATCH') {
@@ -31,7 +32,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return
   }
 
-  const clash = await pool.query('select id from users where name_lower = lower($1) and id <> $2 limit 1', [name, id])
+  const groupId = await getUserGroupId(pool, id)
+  if (!groupId) {
+    res.status(404).json({ error: 'Usuario no encontrado' })
+    return
+  }
+
+  const clash = await pool.query(
+    'select id from users where name_lower = lower($1) and id <> $2 and group_id = $3 limit 1',
+    [name, id, groupId],
+  )
   if (clash.rows.length > 0) {
     res.status(409).json({ error: 'Ya hay otro usuario con ese nombre' })
     return

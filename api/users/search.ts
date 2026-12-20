@@ -3,6 +3,7 @@ import { getPool } from '../_lib/db.js'
 import { ensureSchema } from '../_lib/ensureSchema.js'
 import { UUID_RE } from '../_lib/validation.js'
 import { roundElo } from '../_lib/elo.js'
+import { getUserGroupId } from '../_lib/requireAdmin.js'
 
 // El tier relativo ya viene calculado y guardado en cada usuario (ver
 // api/_lib/tier.ts y api/_lib/eloRecompute.ts): es relativo a todo el
@@ -36,6 +37,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const q = typeof req.query.q === 'string' ? req.query.q.trim() : ''
   const excludeParam = typeof req.query.exclude === 'string' ? req.query.exclude : ''
   const excludeIds = excludeParam.split(',').filter((id) => UUID_RE.test(id))
+  const requesterId = typeof req.query.userId === 'string' ? req.query.userId : ''
+  const groupId = await getUserGroupId(pool, requesterId)
+  if (!groupId) {
+    res.status(400).json({ error: 'Falta userId' })
+    return
+  }
 
   // El exclude se aplica en la consulta (no filtrando la respuesta en JS
   // después), para que el LIMIT 15 no se gaste en filas que van a terminar
@@ -49,15 +56,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const result = q
       ? await pool.query(
           `select id, name, elo_rating, tier, previous_tier from users
-           where name_lower like $1 and not (id = any($2::uuid[]))
+           where group_id = $1 and name_lower like $2 and not (id = any($3::uuid[]))
            order by name_lower limit 15`,
-          ['%' + escapeLike(q.toLowerCase()) + '%', excludeIds],
+          [groupId, '%' + escapeLike(q.toLowerCase()) + '%', excludeIds],
         )
       : await pool.query(
           `select id, name, elo_rating, tier, previous_tier from users
-           where not (id = any($1::uuid[]))
+           where group_id = $1 and not (id = any($2::uuid[]))
            order by name_lower`,
-          [excludeIds],
+          [groupId, excludeIds],
         )
 
     res.status(200).json(attachTiers(result.rows))

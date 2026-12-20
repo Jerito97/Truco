@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
-import type { FinishedMatch } from '../types'
+import type { FinishedMatch, User } from '../types'
 import type { SeasonFunFacts } from '../../api/_lib/season'
 import { formatDate } from '../lib/formatDate'
 import { formatDuration } from '../lib/formatDuration'
@@ -83,21 +83,29 @@ function FactCard({
 const ICON_CLASS = 'w-5 h-5'
 const ICON_STYLE = { color: 'var(--color-ember-500)' }
 
-export function FunFactsScreen({ year, onBack }: { year: number; onBack: () => void }) {
+export function FunFactsScreen({
+  year,
+  currentUser,
+  onBack,
+}: {
+  year: number
+  currentUser: User
+  onBack: () => void
+}) {
   const [data, setData] = useState<FunFactsResponse | null>(null)
   const [error, setError] = useState(false)
 
   useEffect(() => {
     setData(null)
     setError(false)
-    fetch(`/api/leaderboard?season=${year}`)
+    fetch(`/api/leaderboard?season=${year}&userId=${currentUser.id}`)
       .then((r) => {
         if (!r.ok) throw new Error()
         return r.json() as Promise<FunFactsResponse>
       })
       .then(setData)
       .catch(() => setError(true))
-  }, [year])
+  }, [year, currentUser.id])
 
   // Partido más largo/corto y los márgenes de pica-pica solo traen el
   // matchId (este resumen no manda el partido entero): se busca acá, igual

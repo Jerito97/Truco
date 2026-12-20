@@ -52,12 +52,13 @@ export interface EloRecomputeSummary {
   bottom: { userId: string; name: string; rating: number }[]
 }
 
-// Recalcula el Elo de UNA temporada (un año calendario) desde cero y
-// reemplaza lo que había guardado de esos partidos. No se puede actualizar
-// de forma incremental: played_at lo pone el servidor al insertar, y la
-// cola de sincronización offline puede subir un partido viejo después de
-// uno más nuevo, así que solo recorriendo todos los partidos del año en
-// orden cronológico el antes/después de cada fila queda bien.
+// Recalcula el Elo de UNA temporada (un año calendario) de UN grupo desde
+// cero y reemplaza lo que había guardado de esos partidos. No se puede
+// actualizar de forma incremental: played_at lo pone el servidor al
+// insertar, y la cola de sincronización offline puede subir un partido
+// viejo después de uno más nuevo, así que solo recorriendo todos los
+// partidos del año en orden cronológico el antes/después de cada fila
+// queda bien.
 //
 // Temporadas: cada 1° de enero arranca de cero (reseteo duro). Sin año
 // (el caso normal: un partido nuevo, o el botón de recálculo del admin) se
@@ -66,7 +67,12 @@ export interface EloRecomputeSummary {
 // pasado se recalcula aparte — ver abajo quién lo llama y por qué — sin
 // tocar el Elo en vivo de nadie, porque esa temporada ya cerró: ahí lo
 // único que se corrige es su archivo en match_elo.
-export async function recomputeElo(pool: Pool, year?: number): Promise<EloRecomputeSummary> {
+//
+// Cada grupo tiene su propio Elo/tier, totalmente aparte del resto: por
+// eso TODO acá adentro queda filtrado por groupId, incluido el "reseteo a
+// 1000" (si no, un recálculo de un grupo reiniciaría el Elo en vivo de
+// gente de otros grupos que ni jugó nada este año en este grupo).
+export async function recomputeElo(pool: Pool, groupId: string, year?: number): Promise<EloRecomputeSummary> {
   const currentYear = new Date().getUTCFullYear()
   const targetYear = year ?? currentYear
   const isCurrentSeason = targetYear === currentYear
@@ -76,9 +82,9 @@ export async function recomputeElo(pool: Pool, year?: number): Promise<EloRecomp
   const matchesResult = await pool.query<MatchRow>(
     `select id, team_a_player_ids, team_b_player_ids, winner, pica_pica_rounds, played_at
      from matches
-     where played_at >= $1 and played_at < $2
+     where group_id = $1 and played_at >= $2 and played_at < $3
      order by played_at asc, id asc`,
-    [start, end],
+    [groupId, start, end],
   )
 
   const inputs: EloMatchInput[] = matchesResult.rows.map((m) => ({
@@ -98,20 +104,24 @@ export async function recomputeElo(pool: Pool, year?: number): Promise<EloRecomp
     if (isCurrentSeason) {
       // Solo se resetea a 1000 quien jugó o no esta temporada: a alguien con
       // Elo de una temporada vieja que todavía no jugó nada este año también
-      // le corresponde arrancar de nuevo.
-      await client.query('update users set elo_rating = 1000')
+      // le corresponde arrancar de nuevo. Acotado a este grupo: el Elo en
+      // vivo de los demás grupos no tiene nada que ver con este recálculo.
+      await client.query('update users set elo_rating = 1000 where group_id = $1', [groupId])
       for (const [userId, rating] of ratings) {
         await client.query('update users set elo_rating = $1 where id = $2', [rating, userId])
       }
 
-      // --- Tier (ver api/_lib/tier.ts): relativo a TODO el grupo, así que
-      // hace falta recalcularlo con los datos de todos, no solo de quienes
-      // jugaron en este recálculo puntual.
+      // --- Tier (ver api/_lib/tier.ts): relativo a TODO el grupo (no a
+      // todos los usuarios de todos los grupos), así que hace falta
+      // recalcularlo con los datos de todos los de ESTE grupo.
       const matchesById = new Map(matchesResult.rows.map((m) => [m.id, m]))
       const wonByPlayer = countMatchesWon(matchesResult.rows)
       const { peak, reachedAt } = computePeakAndReachedAt(rows, matchesById)
 
-      const allUsers = await client.query<{ id: string; tier: number | null }>('select id, tier from users')
+      const allUsers = await client.query<{ id: string; tier: number | null }>(
+        'select id, tier from users where group_id = $1',
+        [groupId],
+      )
       const previousTierByUser = new Map(allUsers.rows.map((u) => [u.id, u.tier]))
 
       const tierInputs: TierPlayerInput[] = allUsers.rows.map((u) => ({
@@ -150,9 +160,9 @@ export async function recomputeElo(pool: Pool, year?: number): Promise<EloRecomp
     )
     for (const row of rows) {
       await client.query(
-        `insert into match_elo (match_id, user_id, elo_before, elo_team_delta, elo_pica_delta, elo_after)
-         values ($1, $2, $3, $4, $5, $6)`,
-        [row.matchId, row.userId, row.eloBefore, row.eloTeamDelta, row.eloPicaDelta, row.eloAfter],
+        `insert into match_elo (match_id, user_id, elo_before, elo_team_delta, elo_pica_delta, elo_after, group_id)
+         values ($1, $2, $3, $4, $5, $6, $7)`,
+        [row.matchId, row.userId, row.eloBefore, row.eloTeamDelta, row.eloPicaDelta, row.eloAfter, groupId],
       )
     }
 
@@ -167,7 +177,9 @@ export async function recomputeElo(pool: Pool, year?: number): Promise<EloRecomp
   // El ranking del resumen sale de "ratings" (lo que se acaba de calcular),
   // no de users.elo_rating: para un año pasado esa columna ya es la de la
   // temporada actual, no tendría nada que ver con el año que se recalculó.
-  const namesResult = await pool.query<{ id: string; name: string }>('select id, name from users')
+  const namesResult = await pool.query<{ id: string; name: string }>('select id, name from users where group_id = $1', [
+    groupId,
+  ])
   const nameOf = new Map(namesResult.rows.map((u) => [u.id, u.name]))
   const ranked = [...ratings.entries()]
     .map(([userId, rating]) => ({ userId, name: nameOf.get(userId) ?? '???', rating }))

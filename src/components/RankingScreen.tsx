@@ -71,14 +71,14 @@ export function RankingScreen({ currentUser, onBack }: { currentUser: User; onBa
   useEffect(() => {
     setRows(null)
     setError(false)
-    fetch('/api/leaderboard')
+    fetch(`/api/leaderboard?userId=${currentUser.id}`)
       .then((r) => {
         if (!r.ok) throw new Error()
         return r.json() as Promise<LeaderboardEntry[]>
       })
       .then(setRows)
       .catch(() => setError(true))
-  }, [])
+  }, [currentUser.id])
 
   const sortedRows = useMemo(() => (rows ? sortRows(rows, sortMode) : null), [rows, sortMode])
   const myIndex = sortedRows?.findIndex((r) => r.id === currentUser.id) ?? -1

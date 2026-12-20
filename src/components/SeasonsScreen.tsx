@@ -19,14 +19,14 @@ export function SeasonsScreen({ currentUser, onBack }: { currentUser: User; onBa
   const [selectedYear, setSelectedYear] = useState<number | null>(null)
 
   useEffect(() => {
-    fetch('/api/leaderboard?seasons=1')
+    fetch(`/api/leaderboard?seasons=1&userId=${currentUser.id}`)
       .then((r) => {
         if (!r.ok) throw new Error()
         return r.json() as Promise<number[]>
       })
       .then(setYears)
       .catch(() => setError(true))
-  }, [])
+  }, [currentUser.id])
 
   if (selectedYear !== null) {
     return <SeasonRecapScreen year={selectedYear} currentUser={currentUser} onBack={() => setSelectedYear(null)} />

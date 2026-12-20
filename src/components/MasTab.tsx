@@ -170,7 +170,7 @@ export function MasTab({
   const [playerCount, setPlayerCount] = useState<number | null>(null)
 
   useEffect(() => {
-    fetch('/api/leaderboard')
+    fetch(`/api/leaderboard?userId=${user.id}`)
       .then((r) => (r.ok ? (r.json() as Promise<LeaderboardEntry[]>) : Promise.reject()))
       .then((rows) => {
         const idx = sortRows(rows, 'elo').findIndex((r) => r.id === user.id)

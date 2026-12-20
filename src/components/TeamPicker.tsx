@@ -33,6 +33,7 @@ export function TeamPicker({
   initialSelectedIds,
   excludeIds,
   knownNames,
+  currentUserId,
   onConfirm,
   onBack,
 }: {
@@ -41,6 +42,7 @@ export function TeamPicker({
   initialSelectedIds: string[]
   excludeIds: string[]
   knownNames: Record<string, string>
+  currentUserId: string
   onConfirm: (ids: string[], names: Record<string, string>) => void
   onBack: () => void
 }) {
@@ -67,9 +69,10 @@ export function TeamPicker({
     setSearchError(false)
     const controller = new AbortController()
     const t = setTimeout(() => {
-      fetch(`/api/users/search?q=${encodeURIComponent(query)}&exclude=${excludeIds.join(',')}`, {
-        signal: controller.signal,
-      })
+      fetch(
+        `/api/users/search?q=${encodeURIComponent(query)}&exclude=${excludeIds.join(',')}&userId=${currentUserId}`,
+        { signal: controller.signal },
+      )
         .then((r) => {
           if (!r.ok) throw new Error()
           return r.json() as Promise<User[]>
@@ -117,7 +120,7 @@ export function TeamPicker({
       const res = await fetch('/api/users/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, confirm: true }),
+        body: JSON.stringify({ name, confirm: true, requesterId: currentUserId }),
       })
       if (!res.ok) throw new Error()
       const data = (await res.json()) as { id: string; name: string }

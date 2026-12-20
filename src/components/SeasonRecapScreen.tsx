@@ -82,7 +82,7 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
   const [showFunFacts, setShowFunFacts] = useState(false)
 
   if (showFunFacts) {
-    return <FunFactsScreen year={year} onBack={() => setShowFunFacts(false)} />
+    return <FunFactsScreen year={year} currentUser={currentUser} onBack={() => setShowFunFacts(false)} />
   }
 
   return (

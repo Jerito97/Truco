@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getPool } from '../../_lib/db.js'
 import { ensureSchema } from '../../_lib/ensureSchema.js'
 import { recomputeElo } from '../../_lib/eloRecompute.js'
-import { isAdmin } from '../../_lib/requireAdmin.js'
+import { requireGroupAdmin } from '../../_lib/requireAdmin.js'
 import { UUID_RE } from '../../_lib/validation.js'
 import { logAdminAction } from '../../_lib/auditLog.js'
 
@@ -27,7 +27,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   if (req.method === 'PATCH') {
     const requesterId = req.body?.requesterId
-    if (!(await isAdmin(pool, requesterId))) {
+    const groupId = await requireGroupAdmin(pool, requesterId)
+    if (!groupId) {
       res.status(403).json({ error: 'No autorizado' })
       return
     }
@@ -46,10 +47,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         res.status(400).json({ error: 'Nombre inválido' })
         return
       }
-      const clash = await pool.query('select id from users where name_lower = lower($1) and id <> $2 limit 1', [
-        name,
-        id,
-      ])
+      const clash = await pool.query(
+        'select id from users where name_lower = lower($1) and id <> $2 and group_id = $3 limit 1',
+        [name, id, groupId],
+      )
       if (clash.rows.length > 0) {
         res.status(409).json({ error: 'Ya hay otro usuario con ese nombre' })
         return
@@ -65,7 +66,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       isAdminField = req.body.isAdmin
     }
 
-    const before = await pool.query('select name, is_admin from users where id = $1', [id])
+    const before = await pool.query('select name, is_admin from users where id = $1 and group_id = $2', [id, groupId])
     if (before.rows.length === 0) {
       res.status(404).json({ error: 'Usuario no encontrado' })
       return
@@ -75,14 +76,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       `update users set
          name = coalesce($1, name),
          is_admin = coalesce($2, is_admin)
-       where id = $3
+       where id = $3 and group_id = $4
        returning id, name, created_at, is_admin`,
-      [name, isAdminField, id],
+      [name, isAdminField, id, groupId],
     )
+
+    // is_admin en users es solo un espejo para la pantalla de admin: la
+    // autorización real de acá en más vive en group_members.role (ver
+    // requireAdmin.ts), así que hay que mantenerlos sincronizados.
+    if (hasIsAdmin) {
+      await pool.query("update group_members set role = $1 where group_id = $2 and user_id = $3", [
+        isAdminField ? 'admin' : 'miembro',
+        groupId,
+        id,
+      ])
+    }
 
     if (hasName) {
       await logAdminAction(pool, {
         actorUserId: requesterId,
+        groupId,
         action: 'rename_user',
         targetId: id,
         details: { oldName: before.rows[0].name, newName: name },
@@ -91,6 +104,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (hasIsAdmin) {
       await logAdminAction(pool, {
         actorUserId: requesterId,
+        groupId,
         action: 'set_admin',
         targetId: id,
         details: { name: updated.rows[0].name, isAdmin: isAdminField },
@@ -103,14 +117,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   if (req.method === 'DELETE') {
     const requesterId = typeof req.query.requesterId === 'string' ? req.query.requesterId : ''
-    if (!(await isAdmin(pool, requesterId))) {
+    const groupId = await requireGroupAdmin(pool, requesterId)
+    if (!groupId) {
       res.status(403).json({ error: 'No autorizado' })
       return
     }
-    const deleted = await pool.query('delete from users where id = $1 returning name', [id])
+    const deleted = await pool.query('delete from users where id = $1 and group_id = $2 returning name', [id, groupId])
     if (deleted.rows.length > 0) {
       await logAdminAction(pool, {
         actorUserId: requesterId,
+        groupId,
         action: 'delete_user',
         targetId: id,
         details: { name: deleted.rows[0].name },
@@ -123,7 +139,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method === 'POST') {
     // Fusionar: todos los partidos de `id` (fromUserId) pasan a intoUserId, y se borra `id`.
     const requesterId = req.body?.requesterId
-    if (!(await isAdmin(pool, requesterId))) {
+    const groupId = await requireGroupAdmin(pool, requesterId)
+    if (!groupId) {
       res.status(403).json({ error: 'No autorizado' })
       return
     }
@@ -139,8 +156,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     try {
       await client.query('BEGIN')
 
-      const usersResult = await client.query('select id, name from users where id = any($1::uuid[])', [
+      const usersResult = await client.query('select id, name from users where id = any($1::uuid[]) and group_id = $2', [
         [fromUserId, intoUserId],
+        groupId,
       ])
       const fromUser = usersResult.rows.find((u) => u.id === fromUserId)
       const intoUser = usersResult.rows.find((u) => u.id === intoUserId)
@@ -237,7 +255,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       try {
         for (const year of affectedYears) {
-          await recomputeElo(pool, year)
+          await recomputeElo(pool, groupId, year)
         }
       } catch (err) {
         console.error('No se pudo recalcular el Elo después de fusionar usuarios', err)
@@ -245,6 +263,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       await logAdminAction(pool, {
         actorUserId: requesterId,
+        groupId,
         action: 'merge_users',
         targetId: fromUserId,
         details: { fromName: fromUser.name, intoName: intoUser.name, mergedMatches: matchesResult.rowCount },
