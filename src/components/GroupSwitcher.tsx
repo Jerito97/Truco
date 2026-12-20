@@ -53,6 +53,10 @@ export function GroupSwitcherScreen({
   onBack: () => void
 }) {
   const [view, setView] = useState<View>({ kind: 'list' })
+  // El nombre que ya usa en el grupo actual, para sugerirlo de entrada al
+  // cargar un jugador nuevo en el grupo que está por crear o unirse (ahorra
+  // tipearlo nuevo, se puede cambiar igual).
+  const suggestedName = memberships.find((m) => m.group.id === currentGroupId)?.user.name
 
   if (view.kind === 'create' || view.kind === 'join') {
     return (
@@ -61,6 +65,9 @@ export function GroupSwitcherScreen({
           loading={loading}
           error={error}
           migratingLegacy={false}
+          initialStep={view.kind === 'create' ? 'create' : 'join-code'}
+          suggestedName={suggestedName}
+          onExit={() => setView({ kind: 'list' })}
           onCreateGroup={onCreateGroup}
           onLookupCode={onLookupCode}
           onGroupCreated={onGroupCreated}

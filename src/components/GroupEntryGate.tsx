@@ -76,6 +76,9 @@ export function GroupEntryGate({
   error,
   migratingLegacy,
   initialCode,
+  initialStep,
+  suggestedName,
+  onExit,
   onCreateGroup,
   onLookupCode,
   onJoinGroup,
@@ -85,6 +88,18 @@ export function GroupEntryGate({
   error: string | null
   migratingLegacy: boolean
   initialCode?: string
+  // Para cuando ya se eligió "crear" o "unirme" afuera (ver GroupSwitcher:
+  // sus propios botones "Crear grupo"/"Unirme a otro grupo"), así no se
+  // repite la pantalla de elegir entre las dos opciones. Sin esto, arranca
+  // en la pantalla de elegir (uso de cuando todavía no hay ninguna sesión).
+  initialStep?: 'create' | 'join-code'
+  // Nombre para sugerir como punto de partida al cargar un jugador nuevo
+  // (el que ya usa en otro grupo en este dispositivo): ahorra tipearlo de
+  // nuevo, pero se puede cambiar.
+  suggestedName?: string
+  // Solo tiene efecto junto con initialStep: "volver" desde ese primer paso
+  // sale del todo en vez de ir a la pantalla de elegir (que ni se muestra).
+  onExit?: () => void
   onCreateGroup: (
     name: string,
     emoji: string,
@@ -99,7 +114,8 @@ export function GroupEntryGate({
   // nosotros no la mostramos acá.
   onGroupCreated: (info: { groupName: string; emoji: string; inviteCode: string }) => void
 }) {
-  const [step, setStep] = useState<Step>({ kind: 'choice' })
+  const [step, setStep] = useState<Step>(() => (initialStep ? { kind: initialStep } : { kind: 'choice' }))
+  const backFromInitial = () => (initialStep ? onExit?.() : setStep({ kind: 'choice' }))
 
   if (migratingLegacy) {
     return (
@@ -132,7 +148,8 @@ export function GroupEntryGate({
       <CreateGroupStep
         loading={loading}
         error={error}
-        onBack={() => setStep({ kind: 'choice' })}
+        suggestedName={suggestedName}
+        onBack={backFromInitial}
         onSubmit={async (name, emoji, color, creatorName) => {
           const result = await onCreateGroup(name, emoji, color, creatorName)
           if (!result.error && result.inviteCode) {
@@ -149,7 +166,7 @@ export function GroupEntryGate({
         loading={loading}
         error={error}
         initialCode={initialCode}
-        onBack={() => setStep({ kind: 'choice' })}
+        onBack={backFromInitial}
         onLookup={async (code) => {
           const result = await onLookupCode(code)
           if (typeof result === 'string') return result
@@ -165,6 +182,7 @@ export function GroupEntryGate({
       loading={loading}
       error={error}
       lookup={step.lookup}
+      suggestedName={suggestedName}
       onBack={() => setStep({ kind: 'join-code' })}
       onJoin={(pick) => onJoinGroup(step.code, pick)}
     />
@@ -174,18 +192,20 @@ export function GroupEntryGate({
 function CreateGroupStep({
   loading,
   error,
+  suggestedName,
   onBack,
   onSubmit,
 }: {
   loading: boolean
   error: string | null
+  suggestedName?: string
   onBack: () => void
   onSubmit: (name: string, emoji: string, color: string, creatorName: string) => void
 }) {
   const [name, setName] = useState('')
   const [emoji, setEmoji] = useState(EMOJI_OPTIONS[0])
   const [color, setColor] = useState(COLOR_OPTIONS[0])
-  const [creatorName, setCreatorName] = useState('')
+  const [creatorName, setCreatorName] = useState(suggestedName ?? '')
 
   const valid = name.trim().length > 0 && creatorName.trim().length > 0
 
@@ -386,17 +406,19 @@ function JoinConfirmStep({
   loading,
   error,
   lookup,
+  suggestedName,
   onBack,
   onJoin,
 }: {
   loading: boolean
   error: string | null
   lookup: JoinLookup
+  suggestedName?: string
   onBack: () => void
   onJoin: (pick: { existingUserId: string } | { newUserName: string }) => Promise<string | null>
 }) {
   const [creatingNew, setCreatingNew] = useState(lookup.members.length === 0)
-  const [newName, setNewName] = useState('')
+  const [newName, setNewName] = useState(suggestedName ?? '')
   const [localError, setLocalError] = useState<string | null>(null)
 
   const pickExisting = async (userId: string) => {
