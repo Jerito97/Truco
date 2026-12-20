@@ -152,6 +152,7 @@ export function MasTab({
   user,
   currentGroup,
   onGroupUpdated,
+  onLeaveGroup,
   onLogout,
   onUnlockAdmin,
   onReplayTutorial,
@@ -161,6 +162,7 @@ export function MasTab({
   user: User
   currentGroup: Group
   onGroupUpdated: (patch: Partial<Group>) => void
+  onLeaveGroup: () => Promise<string | null>
   onLogout: () => void
   onUnlockAdmin: (code: string) => Promise<string | null>
   onReplayTutorial: (mode: OnboardingMode) => void
@@ -181,6 +183,9 @@ export function MasTab({
     | 'eloHelp'
   >('menu')
   const [confirmingLogout, setConfirmingLogout] = useState(false)
+  const [confirmingLeave, setConfirmingLeave] = useState(false)
+  const [leaving, setLeaving] = useState(false)
+  const [leaveError, setLeaveError] = useState<string | null>(null)
   const { matches } = useMatches(user.id, 0)
 
   const [rankPosition, setRankPosition] = useState<number | null>(null)
@@ -397,7 +402,22 @@ export function MasTab({
             onClick={() => setView('superAdmin')}
           />
         )}
+        <MenuCard
+          icon={<LogoutIcon className="w-5 h-5" style={{ color: 'var(--color-ember-500)' }} />}
+          label="Salir de este grupo"
+          subtitle={`Dejás de ver ${currentGroup.name} en este dispositivo`}
+          onClick={() => {
+            setLeaveError(null)
+            setConfirmingLeave(true)
+          }}
+        />
       </div>
+
+      {leaveError && (
+        <p className="text-sm text-center" style={{ color: '#d9695f' }}>
+          {leaveError}
+        </p>
+      )}
 
       <button
         type="button"
@@ -420,6 +440,23 @@ export function MasTab({
           onLogout()
         }}
         onCancel={() => setConfirmingLogout(false)}
+      />
+
+      <ConfirmDialog
+        open={confirmingLeave}
+        title={`¿Salir de ${currentGroup.name}?`}
+        message="Dejás de verlo en este dispositivo. Tu usuario, tus partidos y tu Elo quedan intactos: si querés volver, te unís de nuevo con el código y elegís tu mismo usuario de la lista."
+        confirmLabel={leaving ? 'Saliendo...' : 'Salir del grupo'}
+        danger
+        onConfirm={async () => {
+          if (leaving) return
+          setLeaving(true)
+          const err = await onLeaveGroup()
+          setLeaving(false)
+          setConfirmingLeave(false)
+          if (err) setLeaveError(err)
+        }}
+        onCancel={() => setConfirmingLeave(false)}
       />
     </div>
   )

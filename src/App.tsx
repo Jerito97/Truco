@@ -45,6 +45,7 @@ function App() {
     lookupInviteCode,
     joinGroup,
     switchGroup,
+    leaveCurrentGroup,
     logout,
     unlockAdmin,
     renameSelf,
@@ -265,6 +266,7 @@ function App() {
                 user={user}
                 currentGroup={currentGroup}
                 onGroupUpdated={updateCurrentGroupInfo}
+                onLeaveGroup={leaveCurrentGroup}
                 onLogout={logout}
                 onUnlockAdmin={unlockAdmin}
                 onReplayTutorial={startOnboarding}
