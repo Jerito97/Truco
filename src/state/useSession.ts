@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Group, GroupMembership, User } from '../types'
 
 // Pre multi-grupo: un solo usuario por dispositivo. Se sigue leyendo (nunca
@@ -105,6 +105,39 @@ export function useSession() {
       setCurrentGroupId(memberships[0].group.id)
     }
   }, [memberships, currentGroupId])
+
+  // Si un super admin borra un grupo (ver SuperAdminScreen), ese borrado es
+  // solo del lado del servidor: el dispositivo de quien estaba adentro (por
+  // ejemplo, quien lo borró, si lo había estado probando) sigue teniendo esa
+  // membership guardada en localStorage y seguiría viéndola en "Cambiar de
+  // grupo" para siempre. Al abrir la app, se valida cada membership contra
+  // el servidor (si el usuario ya no existe, es que el grupo que lo tenía
+  // fue borrado) y se descartan en silencio las que quedaron huérfanas.
+  const validatedStaleRef = useRef(false)
+  useEffect(() => {
+    if (validatedStaleRef.current || memberships.length === 0) return
+    validatedStaleRef.current = true
+    let cancelled = false
+    ;(async () => {
+      const alive = await Promise.all(
+        memberships.map(async (m) => {
+          try {
+            const res = await fetch(`/api/users/${m.user.id}`)
+            return res.status === 404 ? null : m
+          } catch {
+            return m // sin red: no se descarta, se reintenta la próxima vez que se abra la app
+          }
+        }),
+      )
+      if (cancelled) return
+      const survivors = alive.filter((m): m is GroupMembership => m !== null)
+      if (survivors.length !== memberships.length) setMemberships(survivors)
+    })()
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [memberships])
 
   const addMembership = useCallback((membership: GroupMembership) => {
     setMemberships((prev) => [...prev.filter((m) => m.group.id !== membership.group.id), membership])
