@@ -53,10 +53,13 @@ export function GroupSwitcherScreen({
   onBack: () => void
 }) {
   const [view, setView] = useState<View>({ kind: 'list' })
-  // El nombre que ya usa en el grupo actual, para sugerirlo de entrada al
-  // cargar un jugador nuevo en el grupo que está por crear o unirse (ahorra
-  // tipearlo nuevo, se puede cambiar igual).
-  const suggestedName = memberships.find((m) => m.group.id === currentGroupId)?.user.name
+  // El nombre de la membership MÁS VIEJA de este dispositivo (no la del
+  // grupo activo ahora mismo), para sugerirlo de entrada al cargar un
+  // jugador nuevo en el grupo que está por crear o unirse. Si usara el
+  // grupo actual, alguien que va saltando entre varios grupos (ej. probando
+  // cosas) terminaría viendo sugerido el nombre del último grupo de paso en
+  // vez de su identidad real y estable en este dispositivo.
+  const suggestedName = memberships[0]?.user.name
 
   if (view.kind === 'create' || view.kind === 'join') {
     return (
