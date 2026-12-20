@@ -39,14 +39,14 @@ export function PlayersScreen({ currentUser, onBack }: { currentUser: User; onBa
   const [query, setQuery] = useState('')
 
   useEffect(() => {
-    fetch('/api/users/search')
+    fetch(`/api/users/search?userId=${currentUser.id}`)
       .then((r) => {
         if (!r.ok) throw new Error()
         return r.json() as Promise<User[]>
       })
       .then(setPlayers)
       .catch(() => setError(true))
-  }, [])
+  }, [currentUser.id])
 
   if (selected) {
     return <PlayerProfileScreen player={selected} currentUser={currentUser} onBack={() => setSelected(null)} />

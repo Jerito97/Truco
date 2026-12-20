@@ -188,11 +188,11 @@ export function MasTab({
   }, [onOpenTournaments])
 
   useEffect(() => {
-    fetch('/api/users/search')
+    fetch(`/api/users/search?userId=${user.id}`)
       .then((r) => (r.ok ? (r.json() as Promise<unknown[]>) : Promise.reject()))
       .then((rows) => setPlayerCount(rows.length))
       .catch(() => setPlayerCount(null))
-  }, [])
+  }, [user.id])
 
   if (view === 'unlock') {
     return (

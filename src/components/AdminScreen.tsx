@@ -486,10 +486,12 @@ interface PlayerSearchResult {
 function PlayerSlot({
   name,
   excludeIds,
+  currentUserId,
   onPick,
 }: {
   name: string
   excludeIds: string[]
+  currentUserId: string
   onPick: (user: PlayerSearchResult) => void
 }) {
   const [editing, setEditing] = useState(false)
@@ -500,7 +502,7 @@ function PlayerSlot({
     if (!editing) return
     const controller = new AbortController()
     const t = setTimeout(() => {
-      fetch(`/api/users/search?q=${encodeURIComponent(query)}&exclude=${excludeIds.join(',')}`, {
+      fetch(`/api/users/search?q=${encodeURIComponent(query)}&exclude=${excludeIds.join(',')}&userId=${currentUserId}`, {
         signal: controller.signal,
       })
         .then((r) => (r.ok ? (r.json() as Promise<PlayerSearchResult[]>) : Promise.reject()))
@@ -573,10 +575,12 @@ function PlayerSlot({
 
 function EditMatchDialog({
   match,
+  currentUserId,
   onSave,
   onCancel,
 }: {
   match: AdminMatch | null
+  currentUserId: string
   onSave: (id: string, fields: MatchEditFields) => void
   onCancel: () => void
 }) {
@@ -658,6 +662,7 @@ function EditMatchDialog({
               key={`a-${i}`}
               name={n}
               excludeIds={allSelectedIds.filter((id) => id !== teamAIds[i])}
+              currentUserId={currentUserId}
               onPick={(u) => replaceSlot('A', i, u)}
             />
           ))}
@@ -677,6 +682,7 @@ function EditMatchDialog({
               key={`b-${i}`}
               name={n}
               excludeIds={allSelectedIds.filter((id) => id !== teamBIds[i])}
+              currentUserId={currentUserId}
               onPick={(u) => replaceSlot('B', i, u)}
             />
           ))}
@@ -1021,7 +1027,12 @@ function MatchesPanel({ currentUser }: { currentUser: User }) {
         </>
       )}
 
-      <EditMatchDialog match={editingMatch} onSave={saveEdit} onCancel={() => setEditingMatch(null)} />
+      <EditMatchDialog
+        match={editingMatch}
+        currentUserId={currentUser.id}
+        onSave={saveEdit}
+        onCancel={() => setEditingMatch(null)}
+      />
 
       <ConfirmDialog
         open={pendingDelete !== null}

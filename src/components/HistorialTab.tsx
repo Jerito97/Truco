@@ -12,10 +12,12 @@ import { headToHeadRecord } from './PlayerStats'
 function PlayerSearchInput({
   placeholder,
   excludeId,
+  currentUserId,
   onSelect,
 }: {
   placeholder: string
   excludeId?: string
+  currentUserId: string
   onSelect: (u: User) => void
 }) {
   const [query, setQuery] = useState('')
@@ -30,7 +32,7 @@ function PlayerSearchInput({
     }
     const controller = new AbortController()
     const t = setTimeout(() => {
-      fetch(`/api/users/search?q=${encodeURIComponent(query)}`, { signal: controller.signal })
+      fetch(`/api/users/search?q=${encodeURIComponent(query)}&userId=${currentUserId}`, { signal: controller.signal })
         .then((r) => {
           if (!r.ok) throw new Error()
           return r.json() as Promise<User[]>
@@ -107,6 +109,7 @@ function PlayerFilterBar({
   filter,
   against,
   matches,
+  currentUserId,
   onSelectFilter,
   onSelectAgainst,
   onClear,
@@ -114,6 +117,7 @@ function PlayerFilterBar({
   filter: User | null
   against: User | null
   matches: FinishedMatch[] | null
+  currentUserId: string
   onSelectFilter: (u: User) => void
   onSelectAgainst: (u: User | null) => void
   onClear: () => void
@@ -121,7 +125,7 @@ function PlayerFilterBar({
   const [pickingAgainst, setPickingAgainst] = useState(false)
 
   if (!filter) {
-    return <PlayerSearchInput placeholder="Filtrar por jugador..." onSelect={onSelectFilter} />
+    return <PlayerSearchInput placeholder="Filtrar por jugador..." currentUserId={currentUserId} onSelect={onSelectFilter} />
   }
 
   if (against) {
@@ -173,6 +177,7 @@ function PlayerFilterBar({
           <PlayerSearchInput
             placeholder={`¿Contra quién? (vs ${filter.name})`}
             excludeId={filter.id}
+            currentUserId={currentUserId}
             onSelect={(u) => {
               onSelectAgainst(u)
               setPickingAgainst(false)
@@ -243,6 +248,7 @@ export function HistorialTab({ user, refreshKey }: { user: User; refreshKey: num
           filter={filter}
           against={against}
           matches={matches}
+          currentUserId={user.id}
           onSelectFilter={(u) => {
             setFilter(u)
             setShowAll(false)
