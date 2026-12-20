@@ -1,23 +1,27 @@
 import { useState } from 'react'
 import type { ActiveMatch } from '../types'
+import type { LiveMatch } from '../state/useLiveMatches'
 import { ChatIcon, ChevronRightIcon, PeopleIcon, PlusIcon, TrophyIcon } from './icons'
 import { BetaBadge } from './BetaBadge'
 import { ConfirmDialog, Overlay } from './Dialog'
-import { useLiveMatches } from '../state/useLiveMatches'
 import { MatchProgressionChart } from './MatchProgressionChart'
 import { SunEmblem } from './SunEmblem'
 
 export function HomeDashboard({
-  currentUserId,
   activeMatch,
+  liveMatches,
+  unreadFor,
+  onOpenChat,
   onNewMatch,
   onResumeMatch,
   onDiscardAndNew,
   onOpenTournaments,
   onOpenKak,
 }: {
-  currentUserId: string
   activeMatch: ActiveMatch | null
+  liveMatches: LiveMatch[] | null
+  unreadFor: (matchId: string, totalCount: number) => number
+  onOpenChat: (matchId: string) => void
   onNewMatch: () => void
   onResumeMatch: () => void
   onDiscardAndNew?: () => void
@@ -26,7 +30,6 @@ export function HomeDashboard({
 }) {
   const [confirmingDiscard, setConfirmingDiscard] = useState(false)
   const [viewingLiveId, setViewingLiveId] = useState<string | null>(null)
-  const liveMatches = useLiveMatches(currentUserId)
   // El partido propio ya tiene su propia tarjeta ("Partido en curso") más
   // arriba: esta lista es para ver el de los demás.
   const othersLive = liveMatches?.filter((m) => m.id !== activeMatch?.id) ?? []
@@ -140,9 +143,19 @@ export function HomeDashboard({
                     {m.team_b_player_names.join(', ')}
                   </p>
                 )}
-                <p className="font-num text-lg font-bold mt-0.5" style={{ color: 'var(--color-ember-500)' }}>
-                  {m.team_a_name} {m.score_a} – {m.score_b} {m.team_b_name}
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-num text-lg font-bold mt-0.5 truncate" style={{ color: 'var(--color-ember-500)' }}>
+                    {m.team_a_name} {m.score_a} – {m.score_b} {m.team_b_name}
+                  </p>
+                  {unreadFor(m.id, m.message_count) > 0 && (
+                    <span
+                      className="shrink-0 min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold flex items-center justify-center"
+                      style={{ backgroundColor: 'var(--color-rojo-600)', color: 'var(--color-paper-50)' }}
+                    >
+                      {unreadFor(m.id, m.message_count) > 9 ? '9+' : unreadFor(m.id, m.message_count)}
+                    </span>
+                  )}
+                </div>
               </button>
             ))}
           </div>
@@ -192,6 +205,15 @@ export function HomeDashboard({
               {viewingLive.team_b_name}
             </span>
           </div>
+          {viewingLive.pica_pica_played && (
+            <p className="text-center font-num text-xs opacity-70 mb-2" style={{ color: 'var(--color-paper-100)' }}>
+              {viewingLive.pica_pica_total_a === viewingLive.pica_pica_total_b && 'Pica-pica: empatado'}
+              {viewingLive.pica_pica_total_a > viewingLive.pica_pica_total_b &&
+                `Pica-pica: +${viewingLive.pica_pica_total_a - viewingLive.pica_pica_total_b} para ${viewingLive.team_a_name}`}
+              {viewingLive.pica_pica_total_a < viewingLive.pica_pica_total_b &&
+                `Pica-pica: +${viewingLive.pica_pica_total_b - viewingLive.pica_pica_total_a} para ${viewingLive.team_b_name}`}
+            </p>
+          )}
           {viewingLive.score_events.length > 0 ? (
             <MatchProgressionChart
               teamAName={viewingLive.team_a_name}
@@ -207,6 +229,26 @@ export function HomeDashboard({
           ) : (
             <p className="text-sm text-center opacity-60 py-6">Todavía no hay puntos para graficar.</p>
           )}
+
+          <button
+            type="button"
+            onClick={() => onOpenChat(viewingLive.id)}
+            className="relative w-full flex items-center justify-center gap-2 py-2.5 mt-4 rounded-xl border font-bold text-sm"
+            style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+          >
+            <ChatIcon className="w-4 h-4" />
+            Comentarios
+            {unreadFor(viewingLive.id, viewingLive.message_count) > 0 && (
+              <span
+                className="min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold flex items-center justify-center"
+                style={{ backgroundColor: 'var(--color-rojo-600)', color: 'var(--color-paper-50)' }}
+              >
+                {unreadFor(viewingLive.id, viewingLive.message_count) > 9
+                  ? '9+'
+                  : unreadFor(viewingLive.id, viewingLive.message_count)}
+              </span>
+            )}
+          </button>
         </Overlay>
       )}
     </div>

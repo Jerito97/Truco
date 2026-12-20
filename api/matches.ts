@@ -5,6 +5,7 @@ import { recomputeElo } from './_lib/eloRecompute.js'
 import { roundElo, validateMatchInput, type EloDuel, type EloRound } from './_lib/elo.js'
 import { getUserGroupId } from './_lib/requireAdmin.js'
 import { UUID_RE } from './_lib/validation.js'
+import { isValidMatchId, isValidMatchMessageContent, MATCH_MESSAGE_MAX_LENGTH } from './_lib/matchChat.js'
 
 // El Elo se guarda sin redondear (ver roundElo en api/_lib/elo.ts); esto
 // redondea recién acá, justo antes de mandarlo al frontend, para no romper
@@ -167,12 +168,62 @@ async function handleListTournaments(req: VercelRequest, res: VercelResponse, gr
   res.status(200).json(result.rows)
 }
 
+// Comentarios de un partido EN VIVO (match_id es el id de live_matches, no
+// el de `matches`): cualquiera del grupo puede escribir, esté jugando o
+// mirando desde "en vivo ahora" en Inicio — no solo los que juegan.
+async function handleSendMatchMessage(req: VercelRequest, res: VercelResponse) {
+  const pool = getPool()
+  const b = req.body ?? {}
+  const { matchId, userId, content } = b
+
+  const valid =
+    isValidMatchId(matchId) && typeof userId === 'string' && UUID_RE.test(userId) && isValidMatchMessageContent(content)
+  if (!valid) {
+    res.status(400).json({ error: `Mensaje inválido (hasta ${MATCH_MESSAGE_MAX_LENGTH} caracteres)` })
+    return
+  }
+
+  const groupId = await getUserGroupId(pool, userId)
+  if (!groupId) {
+    res.status(400).json({ error: 'Usuario desconocido' })
+    return
+  }
+
+  // El partido tiene que seguir en vivo y ser del mismo grupo de quien
+  // escribe: nunca se confía en el matchId solo (alguien podría probar con
+  // cualquier id de otro grupo).
+  const liveCheck = await pool.query('select 1 from live_matches where id = $1 and group_id = $2', [matchId, groupId])
+  if (liveCheck.rows.length === 0) {
+    res.status(404).json({ error: 'Ese partido ya no está en vivo' })
+    return
+  }
+
+  const userRow = await pool.query('select name from users where id = $1', [userId])
+  if (userRow.rows.length === 0) {
+    res.status(400).json({ error: 'Usuario desconocido' })
+    return
+  }
+
+  const result = await pool.query(
+    `insert into match_messages (match_id, group_id, user_id, user_name, content)
+     values ($1,$2,$3,$4,$5)
+     returning id, match_id, user_id, user_name, content, created_at`,
+    [matchId, groupId, userId, userRow.rows[0].name, content.trim()],
+  )
+  res.status(201).json(result.rows[0])
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   await ensureSchema()
   const pool = getPool()
 
   if (req.method === 'POST' && req.body?.resource === 'tournament') {
     await handleCreateTournament(req, res)
+    return
+  }
+
+  if (req.method === 'POST' && req.body?.resource === 'match_message') {
+    await handleSendMatchMessage(req, res)
     return
   }
 
@@ -415,6 +466,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       scoreB,
       scoreEvents,
       startedAt,
+      picaPicaPlayed,
+      picaPicaTotalA,
+      picaPicaTotalB,
     } = b
 
     const valid =
@@ -432,7 +486,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       Array.isArray(teamBPlayerNames) &&
       teamBPlayerNames.every((n: unknown) => typeof n === 'string') &&
       typeof scoreA === 'number' &&
-      typeof scoreB === 'number'
+      typeof scoreB === 'number' &&
+      (picaPicaTotalA === undefined || typeof picaPicaTotalA === 'number') &&
+      (picaPicaTotalB === undefined || typeof picaPicaTotalB === 'number')
 
     if (!valid) {
       res.status(400).json({ error: 'Datos de partido en vivo inválidos' })
@@ -450,9 +506,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     await pool.query(
       `insert into live_matches (
          id, team_a_name, team_b_name, team_a_player_names, team_b_player_names, score_a, score_b,
-         score_events, started_at, updated_at, group_id
+         score_events, started_at, pica_pica_played, pica_pica_total_a, pica_pica_total_b, updated_at, group_id
        )
-       values ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9, now(), $10)
+       values ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12, now(), $13)
        on conflict (id) do update set
          team_a_name = excluded.team_a_name,
          team_b_name = excluded.team_b_name,
@@ -462,6 +518,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
          score_b = excluded.score_b,
          score_events = excluded.score_events,
          started_at = coalesce(excluded.started_at, live_matches.started_at),
+         pica_pica_played = excluded.pica_pica_played,
+         pica_pica_total_a = excluded.pica_pica_total_a,
+         pica_pica_total_b = excluded.pica_pica_total_b,
          updated_at = now()`,
       [
         id,
@@ -473,6 +532,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         scoreB,
         JSON.stringify(Array.isArray(scoreEvents) ? scoreEvents : []),
         typeof startedAt === 'string' ? startedAt : null,
+        !!picaPicaPlayed,
+        picaPicaTotalA || 0,
+        picaPicaTotalB || 0,
         groupId,
       ],
     )
@@ -488,11 +550,35 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return
     }
     await pool.query('delete from live_matches where id = $1', [id])
+    await pool.query('delete from match_messages where match_id = $1', [id])
     res.status(204).end()
     return
   }
 
   if (req.method === 'GET') {
+    if (req.query.matchMessages === '1') {
+      const matchId = typeof req.query.matchId === 'string' ? req.query.matchId : ''
+      if (!isValidMatchId(matchId)) {
+        res.status(400).json({ error: 'Falta matchId' })
+        return
+      }
+      const groupId = await getUserGroupId(pool, req.query.userId)
+      if (!groupId) {
+        res.status(400).json({ error: 'Falta userId' })
+        return
+      }
+      const messagesResult = await pool.query(
+        `select id, match_id, user_id, user_name, content, created_at
+         from match_messages
+         where match_id = $1 and group_id = $2
+         order by created_at asc
+         limit 200`,
+        [matchId, groupId],
+      )
+      res.status(200).json(messagesResult.rows)
+      return
+    }
+
     if (req.query.live === '1') {
       const groupId = await getUserGroupId(pool, req.query.userId)
       if (!groupId) {
@@ -502,14 +588,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // Limpieza oportunista: un partido abandonado sin terminar (se cerró
       // la app a mitad de partida) no debería quedar "en vivo" para
       // siempre, así que lo que no se actualiza en 6hs se descarta acá
-      // mismo en vez de necesitar un cron aparte.
+      // mismo en vez de necesitar un cron aparte. Los comentarios de un
+      // partido que ya no está en vivo (por esto o por el DELETE normal) se
+      // barren igual, por si ese DELETE no llegó a avisar.
       await pool.query("delete from live_matches where updated_at < now() - interval '6 hours'")
+      await pool.query('delete from match_messages where match_id not in (select id from live_matches)')
       const liveResult = await pool.query(
-        `select id, team_a_name, team_b_name, team_a_player_names, team_b_player_names, score_a, score_b,
-                score_events, started_at, updated_at
-         from live_matches
-         where group_id = $1
-         order by updated_at desc`,
+        `select lm.id, lm.team_a_name, lm.team_b_name, lm.team_a_player_names, lm.team_b_player_names,
+                lm.score_a, lm.score_b, lm.score_events, lm.started_at, lm.updated_at,
+                lm.pica_pica_played, lm.pica_pica_total_a, lm.pica_pica_total_b,
+                coalesce(mc.cnt, 0)::int as message_count
+         from live_matches lm
+         left join (select match_id, count(*) as cnt from match_messages group by match_id) mc on mc.match_id = lm.id
+         where lm.group_id = $1
+         order by lm.updated_at desc`,
         [groupId],
       )
       res.status(200).json(liveResult.rows)

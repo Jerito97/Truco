@@ -1,10 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { ActiveMatch, MatchEloRow, Pairing, User } from '../types'
 import { HomeDashboard } from './HomeDashboard'
 import { MatchSetup } from './MatchSetup'
 import { MatchLive } from './MatchLive'
+import { MatchChat } from './MatchChat'
 import { PicaPica } from './PicaPica'
 import { MatchSummary } from './MatchSummary'
+import { useLiveMatches } from '../state/useLiveMatches'
+import { useChatReadState } from '../state/useChatReadState'
 
 type View = 'dashboard' | 'setup' | 'anotador'
 
@@ -62,25 +66,41 @@ export function PartidoTab({
   const [view, setView] = useState<View>(
     activeMatch && (activeMatch.status === 'playing' || activeMatch.status === 'confirming') ? 'anotador' : 'dashboard',
   )
+  // Un solo sondeo de partidos en vivo para todo lo que necesita esta pestaña
+  // (la lista de "en vivo ahora" de Inicio, y el numerito de chat del propio
+  // partido en el Anotador): PartidoTab muestra una sola vista por vez, así
+  // que levantarlo acá en vez de en cada vista evita sondear dos veces.
+  const liveMatches = useLiveMatches(currentUser.id)
+  const [chatMatchId, setChatMatchId] = useState<string | null>(null)
+  const { unreadFor, markRead, prune } = useChatReadState()
+
+  useEffect(() => {
+    if (liveMatches) prune(liveMatches.map((m) => m.id))
+  }, [liveMatches, prune])
+
+  const ownLiveRow = liveMatches?.find((m) => m.id === activeMatch?.id) ?? null
+  const unreadOwnChat = ownLiveRow ? unreadFor(ownLiveRow.id, ownLiveRow.message_count) : 0
+
+  let content: ReactNode
 
   if (!activeMatch) {
-    if (view === 'setup') {
-      return <MatchSetup currentUser={currentUser} onStart={onStart} onBack={() => setView('dashboard')} />
-    }
-    return (
-      <HomeDashboard
-        currentUserId={currentUser.id}
-        activeMatch={null}
-        onNewMatch={() => setView('setup')}
-        onResumeMatch={() => setView('setup')}
-        onOpenTournaments={onOpenTournaments}
-        onOpenKak={onOpenKak}
-      />
-    )
-  }
-
-  if (activeMatch.inPicaPica) {
-    return (
+    content =
+      view === 'setup' ? (
+        <MatchSetup currentUser={currentUser} onStart={onStart} onBack={() => setView('dashboard')} />
+      ) : (
+        <HomeDashboard
+          activeMatch={null}
+          liveMatches={liveMatches}
+          unreadFor={unreadFor}
+          onOpenChat={setChatMatchId}
+          onNewMatch={() => setView('setup')}
+          onResumeMatch={() => setView('setup')}
+          onOpenTournaments={onOpenTournaments}
+          onOpenKak={onOpenKak}
+        />
+      )
+  } else if (activeMatch.inPicaPica) {
+    content = (
       <PicaPica
         match={activeMatch}
         onAdd={onPicaPicaAdd}
@@ -89,10 +109,8 @@ export function PartidoTab({
         onBack={onPicaPicaCancel}
       />
     )
-  }
-
-  if (activeMatch.status === 'finished') {
-    return (
+  } else if (activeMatch.status === 'finished') {
+    content = (
       <MatchSummary
         match={activeMatch}
         isSyncPending={isSyncPending}
@@ -108,13 +126,13 @@ export function PartidoTab({
         onBackToTournament={onBackToTournament}
       />
     )
-  }
-
-  if (view === 'dashboard') {
-    return (
+  } else if (view === 'dashboard') {
+    content = (
       <HomeDashboard
-        currentUserId={currentUser.id}
         activeMatch={activeMatch}
+        liveMatches={liveMatches}
+        unreadFor={unreadFor}
+        onOpenChat={setChatMatchId}
         onNewMatch={() => setView('anotador')}
         onResumeMatch={() => setView('anotador')}
         onDiscardAndNew={() => {
@@ -125,19 +143,35 @@ export function PartidoTab({
         onOpenKak={onOpenKak}
       />
     )
+  } else {
+    content = (
+      <MatchLive
+        match={activeMatch}
+        onAdd={onAdd}
+        onSub={onSub}
+        onConfirmFinish={onConfirmFinish}
+        onBackToScoreboard={onBackToScoreboard}
+        onEnterPicaPica={onEnterPicaPica}
+        onEditLastPicaPica={onEditLastPicaPica}
+        onBack={() => setView('dashboard')}
+        onOpenKak={onOpenKak}
+        onOpenMatchChat={() => setChatMatchId(activeMatch.id)}
+        unreadMatchChat={unreadOwnChat}
+      />
+    )
   }
 
   return (
-    <MatchLive
-      match={activeMatch}
-      onAdd={onAdd}
-      onSub={onSub}
-      onConfirmFinish={onConfirmFinish}
-      onBackToScoreboard={onBackToScoreboard}
-      onEnterPicaPica={onEnterPicaPica}
-      onEditLastPicaPica={onEditLastPicaPica}
-      onBack={() => setView('dashboard')}
-      onOpenKak={onOpenKak}
-    />
+    <>
+      {content}
+      {chatMatchId && (
+        <MatchChat
+          matchId={chatMatchId}
+          userId={currentUser.id}
+          onBack={() => setChatMatchId(null)}
+          onMessagesSeen={(count) => markRead(chatMatchId, count)}
+        />
+      )}
+    </>
   )
 }

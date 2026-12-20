@@ -14,6 +14,15 @@ export interface LiveMatch {
   score_events: ScoreEvent[]
   started_at: string | null
   updated_at: string
+  // false/0 en los partidos en vivo que empezaron antes de este campo, igual
+  // que score_events arriba.
+  pica_pica_played: boolean
+  pica_pica_total_a: number
+  pica_pica_total_b: number
+  // Total de comentarios del chat de este partido (ver match_messages): para
+  // el numerito de "no leídos" sin tener que traer los mensajes enteros en
+  // cada sondeo — ver useChatReadState.
+  message_count: number
 }
 
 const POLL_MS = 15000

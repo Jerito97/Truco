@@ -110,6 +110,18 @@ export interface ActiveMatch {
   recordedByUserId?: string
 }
 
+// Un comentario del chat de un partido EN VIVO (ver match_messages en
+// api/_lib/ensureSchema.ts). match_id es el id de live_matches, no el de
+// `matches` (que recién existe cuando el partido ya terminó).
+export interface MatchMessage {
+  id: string
+  match_id: string
+  user_id: string
+  user_name: string
+  content: string
+  created_at: string
+}
+
 // El antes/después de Elo de un jugador en un partido puntual (ver
 // api/_lib/elo.ts). user_id en vez de userId porque viaja tal cual sale de
 // match_elo, sin remapear a camelCase en el servidor.

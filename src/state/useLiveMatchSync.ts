@@ -46,6 +46,9 @@ export function useLiveMatchSync(activeMatch: ActiveMatch | null): void {
           scoreB: activeMatch.scoreB,
           scoreEvents: activeMatch.scoreEvents,
           startedAt: activeMatch.startedAt,
+          picaPicaPlayed: activeMatch.picaPicaRoundsHistory.length > 0,
+          picaPicaTotalA: activeMatch.picaPicaTotalA,
+          picaPicaTotalB: activeMatch.picaPicaTotalB,
         }),
       }).catch(() => {})
     }, DEBOUNCE_MS)

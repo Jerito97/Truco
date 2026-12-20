@@ -314,6 +314,35 @@ async function createSchema(): Promise<void> {
 
   await pool.query('alter table groups enable row level security')
   await pool.query('alter table group_members enable row level security')
+
+  // ===== Pica-pica en vivo =====
+  // Para que quien mira "en vivo ahora" desde Inicio vea cómo va el
+  // diferencial total del pica-pica (no cada mano, eso ya lo muestra la
+  // pantalla de pica-pica de quien juega), igual que se ve al terminar el
+  // partido (pica_pica_total_a/b en la tabla matches).
+  await pool.query('alter table live_matches add column if not exists pica_pica_played boolean not null default false')
+  await pool.query('alter table live_matches add column if not exists pica_pica_total_a int not null default 0')
+  await pool.query('alter table live_matches add column if not exists pica_pica_total_b int not null default 0')
+
+  // ===== Chat de partido =====
+  // Comentarios atados a un partido EN VIVO (match_id es el id de
+  // live_matches, no el de `matches`, que recién se genera al guardar el
+  // partido ya terminado): se borran solos cuando el partido deja de estar
+  // en vivo, sea porque terminó/se descartó (ver el DELETE en api/matches.ts)
+  // o porque quedó abandonado y lo barre la misma limpieza de live_matches.
+  await pool.query(`
+    create table if not exists match_messages (
+      id uuid primary key default gen_random_uuid(),
+      match_id text not null,
+      group_id uuid not null references groups(id),
+      user_id uuid not null references users(id),
+      user_name text not null,
+      content text not null,
+      created_at timestamptz not null default now()
+    )
+  `)
+  await pool.query('create index if not exists match_messages_match_idx on match_messages (match_id, created_at)')
+  await pool.query('alter table match_messages enable row level security')
 }
 
 export function ensureSchema(): Promise<void> {
