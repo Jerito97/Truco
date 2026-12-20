@@ -24,3 +24,12 @@ export async function requireGroupAdmin(pool: Pool, requesterId: unknown): Promi
   )
   return result.rows[0]?.group_id ?? null
 }
+
+// Por encima de cualquier admin de grupo: users.is_super_admin, una fila
+// puntual marcada a mano en la base (ver comentario en ensureSchema.ts). No
+// depende del grupo donde esté parado ahora el usuario.
+export async function requireSuperAdmin(pool: Pool, requesterId: unknown): Promise<boolean> {
+  if (typeof requesterId !== 'string' || !UUID_RE.test(requesterId)) return false
+  const result = await pool.query('select is_super_admin from users where id = $1', [requesterId])
+  return result.rows[0]?.is_super_admin === true
+}

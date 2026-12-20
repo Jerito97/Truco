@@ -19,13 +19,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return
   }
 
-  // Estado propio y liviano (hoy solo is_admin): lo usa el dispositivo para
-  // notar que alguien lo nombró admin desde otro dispositivo, y así poder
-  // mostrarle el tutorial de admin la próxima vez que entra (ver
-  // useGroupTutorial). No hace falta ser uno mismo para pedirlo: es el mismo
-  // nivel de confianza que ya tiene el resto de la app (ids no adivinables).
+  // Estado propio y liviano (is_admin, is_super_admin): lo usa el
+  // dispositivo para notar que alguien lo nombró admin desde otro
+  // dispositivo, y así poder mostrarle el tutorial de admin la próxima vez
+  // que entra (ver useGroupTutorial). No hace falta ser uno mismo para
+  // pedirlo: es el mismo nivel de confianza que ya tiene el resto de la app
+  // (ids no adivinables).
   if (req.method === 'GET') {
-    const result = await pool.query('select id, name, is_admin from users where id = $1', [id])
+    const result = await pool.query('select id, name, is_admin, is_super_admin from users where id = $1', [id])
     if (result.rows.length === 0) {
       res.status(404).json({ error: 'Usuario no encontrado' })
       return

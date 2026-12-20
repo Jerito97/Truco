@@ -17,6 +17,7 @@ import {
   TrophyIcon,
 } from './icons'
 import { AdminScreen } from './AdminScreen'
+import { SuperAdminScreen } from './SuperAdminScreen'
 import { StatsScreen } from './StatsScreen'
 import { PicaPicaStatsScreen } from './PicaPicaStatsScreen'
 import { RankingScreen, sortRows, type LeaderboardEntry } from './RankingScreen'
@@ -167,7 +168,17 @@ export function MasTab({
   onOpenKak?: () => void
 }) {
   const [view, setView] = useState<
-    'menu' | 'unlock' | 'admin' | 'stats' | 'picaPica' | 'ranking' | 'players' | 'matches' | 'seasons' | 'eloHelp'
+    | 'menu'
+    | 'unlock'
+    | 'admin'
+    | 'superAdmin'
+    | 'stats'
+    | 'picaPica'
+    | 'ranking'
+    | 'players'
+    | 'matches'
+    | 'seasons'
+    | 'eloHelp'
   >('menu')
   const [confirmingLogout, setConfirmingLogout] = useState(false)
   const { matches } = useMatches(user.id, 0)
@@ -224,6 +235,10 @@ export function MasTab({
         onOpenKak={onOpenKak}
       />
     )
+  }
+
+  if (view === 'superAdmin') {
+    return <SuperAdminScreen currentUser={user} currentGroup={currentGroup} onBack={() => setView('menu')} />
   }
 
   if (view === 'stats') {
@@ -372,6 +387,14 @@ export function MasTab({
             label="Ver tutorial de admin"
             subtitle="Invitar, cargar jugadores y el panel de admin"
             onClick={() => onReplayTutorial('admin')}
+          />
+        )}
+        {user.is_super_admin && (
+          <MenuCard
+            icon={<ShieldIcon className="w-5 h-5" style={{ color: 'var(--color-ember-500)' }} />}
+            label="Super admin"
+            subtitle="Todos los grupos de la app"
+            onClick={() => setView('superAdmin')}
           />
         )}
       </div>

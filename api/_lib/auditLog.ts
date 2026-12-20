@@ -18,12 +18,16 @@ export type AdminAction =
   | 'promote_admin'
   | 'kick_member'
   | 'leave_group'
+  | 'delete_group'
 
 export async function logAdminAction(
   pool: Pool,
   params: {
     actorUserId: string
-    groupId: string
+    // Null solo para 'delete_group': ahí el grupo ya no existe al momento
+    // de registrar la acción, así que no hay ningún group_id válido que
+    // guardar (el nombre y las cifras quedan en `details`).
+    groupId: string | null
     action: AdminAction
     targetId?: string | null
     details?: Record<string, unknown>

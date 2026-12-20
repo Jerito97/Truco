@@ -279,10 +279,15 @@ export function useSession() {
     try {
       const res = await fetch(`/api/users/${user.id}`)
       if (!res.ok) return
-      const data = (await res.json()) as { is_admin?: boolean }
-      if (typeof data.is_admin === 'boolean' && data.is_admin !== user.is_admin) {
+      const data = (await res.json()) as { is_admin?: boolean; is_super_admin?: boolean }
+      const patch: Partial<User> = {}
+      if (typeof data.is_admin === 'boolean' && data.is_admin !== user.is_admin) patch.is_admin = data.is_admin
+      if (typeof data.is_super_admin === 'boolean' && data.is_super_admin !== user.is_super_admin) {
+        patch.is_super_admin = data.is_super_admin
+      }
+      if (Object.keys(patch).length > 0) {
         setMemberships((prev) =>
-          prev.map((m) => (m.group.id === currentGroupId ? { ...m, user: { ...m.user, is_admin: data.is_admin! } } : m)),
+          prev.map((m) => (m.group.id === currentGroupId ? { ...m, user: { ...m.user, ...patch } } : m)),
         )
       }
     } catch {

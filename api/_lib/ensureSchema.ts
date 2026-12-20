@@ -26,6 +26,11 @@ async function createSchema(): Promise<void> {
   // a crearlo falla apenas dos grupos distintos tengan un jugador con el
   // mismo nombre (algo esperable, no un error).
   await pool.query('alter table users add column if not exists is_admin boolean not null default false')
+  // Por encima de los admins de cada grupo: una sola persona (hoy, quien
+  // mantiene la app) puede ver TODOS los grupos que existen y borrar uno
+  // entero. No tiene pantalla de "dar este permiso" porque solo hace falta
+  // una vez, a mano, directo en la base.
+  await pool.query('alter table users add column if not exists is_super_admin boolean not null default false')
   await pool.query('alter table users add column if not exists elo_rating int not null default 1000')
   // El Elo se guarda sin redondear (double precision) para que el error de
   // redondeo no se vaya acumulando partido a partido; el redondeo pasa a ser

@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { getPool } from './_lib/db.js'
 import { ensureSchema } from './_lib/ensureSchema.js'
-import { getUserGroupId, requireGroupAdmin } from './_lib/requireAdmin.js'
+import { getUserGroupId, requireGroupAdmin, requireSuperAdmin } from './_lib/requireAdmin.js'
 import { generateInviteCode, inviteCodeExpiry, INVITE_CODE_RE } from './_lib/inviteCode.js'
 import { logAdminAction } from './_lib/auditLog.js'
 import { UUID_RE } from './_lib/validation.js'
@@ -141,6 +141,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       res.status(200).json(result.rows[0])
+      return
+    }
+
+    // ?superAdmin=1&requesterId=<uuid>: lista de TODOS los grupos que
+    // existen, para quien tiene users.is_super_admin (ver requireAdmin.ts) —
+    // no depende de a qué grupo pertenece ni de ser admin de ninguno.
+    if (req.query.superAdmin === '1') {
+      const requesterId = typeof req.query.requesterId === 'string' ? req.query.requesterId : ''
+      if (!(await requireSuperAdmin(pool, requesterId))) {
+        res.status(403).json({ error: 'No autorizado' })
+        return
+      }
+      const groupsResult = await pool.query(
+        `select
+           g.id, g.name, g.emoji, g.color, g.created_at,
+           (select count(*) from group_members gm where gm.group_id = g.id and gm.status = 'activo') as member_count,
+           (select count(*) from matches m where m.group_id = g.id) as match_count
+         from groups g
+         order by g.created_at desc`,
+      )
+      res.status(200).json(groupsResult.rows)
       return
     }
 
@@ -287,6 +308,79 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       created.rows[0].id,
     ])
     res.status(201).json({ group: groupInfo, user: created.rows[0] })
+    return
+  }
+
+  // Borrado total de un grupo (única excepción real a "nada se borra
+  // nunca": existe solo para que quien mantiene la app pueda limpiar grupos
+  // de prueba sin que queden ocupando lugar para siempre). Gateado por
+  // requireSuperAdmin, no por requireGroupAdmin: no hace falta pertenecer
+  // al grupo que se borra.
+  if (action === 'super_admin_delete_group') {
+    const requesterId = req.body?.requesterId
+    if (!(await requireSuperAdmin(pool, requesterId))) {
+      res.status(403).json({ error: 'No autorizado' })
+      return
+    }
+    const targetGroupId = req.body?.groupId
+    if (typeof targetGroupId !== 'string' || !UUID_RE.test(targetGroupId)) {
+      res.status(400).json({ error: 'Grupo inválido' })
+      return
+    }
+    const target = await pool.query<{
+      name: string
+      member_count: string
+      match_count: string
+    }>(
+      `select g.name,
+         (select count(*) from group_members gm where gm.group_id = g.id) as member_count,
+         (select count(*) from matches m where m.group_id = g.id) as match_count
+       from groups g where g.id = $1`,
+      [targetGroupId],
+    )
+    if (target.rows.length === 0) {
+      res.status(404).json({ error: 'Grupo no encontrado' })
+      return
+    }
+
+    const client = await pool.connect()
+    try {
+      await client.query('BEGIN')
+      // El audit log tiene que sobrevivir al grupo que borra (por eso
+      // group_id es nullable ahí): se desvincula en vez de borrarse.
+      await client.query('update admin_audit_log set group_id = null where group_id = $1', [targetGroupId])
+      await client.query('delete from match_messages where group_id = $1', [targetGroupId])
+      // Borrar matches cascadea match_elo (FK on delete cascade a matches.id).
+      await client.query('delete from matches where group_id = $1', [targetGroupId])
+      await client.query('delete from live_matches where group_id = $1', [targetGroupId])
+      await client.query('delete from tournaments where group_id = $1', [targetGroupId])
+      // groups.created_by apunta a un user: hay que soltarlo antes de poder
+      // borrar los usuarios del grupo.
+      await client.query('update groups set created_by = null where id = $1', [targetGroupId])
+      // Borrar los usuarios cascadea sus filas de group_members (FK on
+      // delete cascade a users.id).
+      await client.query('delete from users where group_id = $1', [targetGroupId])
+      await client.query('delete from groups where id = $1', [targetGroupId])
+      await client.query('COMMIT')
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {})
+      throw err
+    } finally {
+      client.release()
+    }
+
+    await logAdminAction(pool, {
+      actorUserId: requesterId,
+      // El grupo ya no existe (lo acabamos de borrar): no hay group_id
+      // válido para este registro, o violaría la foreign key a groups. El
+      // nombre y las cifras quedan en `details`, y el id en `targetId`
+      // (texto plano, sin foreign key).
+      groupId: null,
+      action: 'delete_group',
+      targetId: targetGroupId,
+      details: { groupName: target.rows[0].name, memberCount: target.rows[0].member_count, matchCount: target.rows[0].match_count },
+    })
+    res.status(204).end()
     return
   }
 

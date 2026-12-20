@@ -6,6 +6,10 @@ export interface User {
   name: string
   created_at?: string
   is_admin?: boolean
+  // Por encima de los admins de cada grupo: puede ver todos los grupos que
+  // existen y borrar uno entero (ver SuperAdminScreen). Se marca a mano
+  // directo en la base, no hay pantalla para otorgarlo.
+  is_super_admin?: boolean
   // Tier relativo a todo el grupo (ver api/_lib/tier.ts), persistido en
   // users.tier y recalculado en cada partido: null si el jugador todavía
   // está "en calibración" (menos de CALIBRATION_GAMES partidos jugados) y no
