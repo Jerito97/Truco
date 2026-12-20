@@ -110,6 +110,35 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return
       }
 
+      // ?memberId=<uuid>: solo el código de invitación y su vencimiento, para
+      // CUALQUIER miembro activo del grupo (no hace falta ser admin) — así,
+      // si alguien pierde el acceso, cualquier compañero del grupo le puede
+      // pasar el código para que vuelva a entrar.
+      const memberId = typeof req.query.memberId === 'string' ? req.query.memberId : ''
+      if (memberId) {
+        if (!UUID_RE.test(memberId)) {
+          res.status(400).json({ error: 'Usuario inválido' })
+          return
+        }
+        const isActiveMember = await pool.query(
+          `select 1 from group_members where group_id = $1 and user_id = $2 and status = 'activo'`,
+          [id, memberId],
+        )
+        if (isActiveMember.rows.length === 0) {
+          res.status(403).json({ error: 'No autorizado' })
+          return
+        }
+        const codeRow = await pool.query<{ invite_code: string; invite_code_expires_at: string }>(
+          'select invite_code, invite_code_expires_at from groups where id = $1',
+          [id],
+        )
+        res.status(200).json({
+          inviteCode: codeRow.rows[0].invite_code,
+          inviteCodeExpiresAt: codeRow.rows[0].invite_code_expires_at,
+        })
+        return
+      }
+
       // ?requesterId=<admin>: panel de administrador completo (miembros con
       // rol/estado, código vigente y vencimiento).
       const requesterId = typeof req.query.requesterId === 'string' ? req.query.requesterId : ''

@@ -13,11 +13,13 @@ import {
   InfoIcon,
   LogoutIcon,
   PeopleIcon,
+  ShareIcon,
   ShieldIcon,
   TrophyIcon,
 } from './icons'
 import { AdminScreen } from './AdminScreen'
 import { SuperAdminScreen } from './SuperAdminScreen'
+import { InviteCodeScreen } from './InviteCodeScreen'
 import { StatsScreen } from './StatsScreen'
 import { PicaPicaStatsScreen } from './PicaPicaStatsScreen'
 import { RankingScreen, sortRows, type LeaderboardEntry } from './RankingScreen'
@@ -174,6 +176,7 @@ export function MasTab({
     | 'unlock'
     | 'admin'
     | 'superAdmin'
+    | 'inviteCode'
     | 'stats'
     | 'picaPica'
     | 'ranking'
@@ -244,6 +247,10 @@ export function MasTab({
 
   if (view === 'superAdmin') {
     return <SuperAdminScreen currentUser={user} currentGroup={currentGroup} onBack={() => setView('menu')} />
+  }
+
+  if (view === 'inviteCode') {
+    return <InviteCodeScreen currentUser={user} currentGroup={currentGroup} onBack={() => setView('menu')} />
   }
 
   if (view === 'stats') {
@@ -368,6 +375,12 @@ export function MasTab({
             )
           }
           onClick={() => setView('players')}
+        />
+        <MenuCard
+          icon={<ShareIcon className="w-5 h-5" style={{ color: 'var(--color-ember-500)' }} />}
+          label="Invitar gente"
+          subtitle="Código del grupo, para compartir"
+          onClick={() => setView('inviteCode')}
         />
       </div>
 
