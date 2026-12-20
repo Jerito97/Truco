@@ -188,6 +188,128 @@ async function createSchema(): Promise<void> {
   await pool.query('alter table live_matches enable row level security')
   await pool.query('alter table tournaments enable row level security')
   await pool.query('alter table match_elo enable row level security')
+
+  // ===== Multi-grupo =====
+  // Cada jugador pertenece a un solo grupo: si la misma persona juega en dos
+  // grupos distintos, son dos filas de usuario separadas, cada una con su
+  // propio Elo e historial — por eso el nombre deja de ser único en toda la
+  // app y pasa a serlo por grupo (ver el índice más abajo).
+  await pool.query(`
+    create table if not exists groups (
+      id uuid primary key default gen_random_uuid(),
+      name text not null,
+      emoji text,
+      color text,
+      invite_code text,
+      invite_code_expires_at timestamptz,
+      created_by uuid references users(id),
+      created_at timestamptz not null default now()
+    )
+  `)
+
+  await pool.query(`
+    create table if not exists group_members (
+      group_id uuid not null references groups(id) on delete cascade,
+      user_id uuid not null references users(id) on delete cascade,
+      role text not null default 'miembro' check (role in ('admin', 'miembro')),
+      status text not null default 'activo' check (status in ('activo', 'ex_miembro')),
+      joined_at timestamptz not null default now(),
+      primary key (group_id, user_id)
+    )
+  `)
+  await pool.query('create index if not exists group_members_user_idx on group_members (user_id)')
+  await pool.query(
+    "create index if not exists group_members_group_idx on group_members (group_id) where status = 'activo'",
+  )
+
+  await pool.query('alter table users add column if not exists group_id uuid references groups(id)')
+  await pool.query('alter table matches add column if not exists group_id uuid references groups(id)')
+  await pool.query('alter table live_matches add column if not exists group_id uuid references groups(id)')
+  await pool.query('alter table tournaments add column if not exists group_id uuid references groups(id)')
+  await pool.query('alter table admin_audit_log add column if not exists group_id uuid references groups(id)')
+  // Sin foreign key a groups, mismo motivo que no tiene FK a users: no puede
+  // romper un recálculo entero si algo se borra. Queda desnormalizado para
+  // que las queries (y el día de mañana, las policies de RLS) no necesiten
+  // un join a matches en cada fila.
+  await pool.query('alter table match_elo add column if not exists group_id uuid')
+
+  await pool.query('create index if not exists users_group_idx on users (group_id)')
+  await pool.query('create index if not exists matches_group_idx on matches (group_id)')
+  await pool.query('create index if not exists live_matches_group_idx on live_matches (group_id)')
+  await pool.query('create index if not exists tournaments_group_idx on tournaments (group_id)')
+  await pool.query('create index if not exists match_elo_group_idx on match_elo (group_id)')
+  await pool.query('create index if not exists admin_audit_log_group_idx on admin_audit_log (group_id)')
+
+  // Migración de datos (una sola vez, en la práctica): todo lo que ya
+  // existía de antes de que hubiera grupos queda adentro de uno solo,
+  // "Google", con quien ya era admin global como admin de ese grupo. El
+  // "if google_id is not null" de abajo es lo que hace que esto no haga
+  // nada en una base nueva sin ningún usuario todavía (ahí no hace falta
+  // ningún grupo de por sí: el primero que entre arma el suyo propio).
+  // Mismo contenido, documentado aparte, en
+  // supabase/migrations/20261220000002_groups_backfill.sql.
+  await pool.query(`
+    do $$
+    declare
+      google_id uuid;
+      creator_id uuid;
+      code text;
+      alphabet text := '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; -- sin 0/O, 1/I/L
+    begin
+      if exists (select 1 from groups where name = 'Google') then
+        select id into google_id from groups where name = 'Google' limit 1;
+      else
+        select id into creator_id from users where is_admin = true order by created_at asc limit 1;
+        if creator_id is null then
+          select id into creator_id from users order by created_at asc limit 1;
+        end if;
+
+        if creator_id is not null then
+          code := '';
+          for i in 1..8 loop
+            code := code || substr(alphabet, (floor(random() * length(alphabet)) + 1)::int, 1);
+          end loop;
+
+          insert into groups (name, emoji, color, invite_code, invite_code_expires_at, created_by)
+          values ('Google', '🎴', '#c9a227', code, now() + interval '7 days', creator_id)
+          returning id into google_id;
+        end if;
+      end if;
+
+      if google_id is not null then
+        update users set group_id = google_id where group_id is null;
+        update matches set group_id = google_id where group_id is null;
+        update live_matches set group_id = google_id where group_id is null;
+        update tournaments set group_id = google_id where group_id is null;
+        update admin_audit_log set group_id = google_id where group_id is null;
+        update match_elo me set group_id = google_id
+          from matches m where m.id = me.match_id and me.group_id is null;
+
+        insert into group_members (group_id, user_id, role, status, joined_at)
+        select google_id, u.id, case when u.is_admin then 'admin' else 'miembro' end, 'activo', u.created_at
+        from users u
+        where u.group_id = google_id
+          and not exists (select 1 from group_members gm where gm.group_id = google_id and gm.user_id = u.id);
+      end if;
+    end $$;
+  `)
+
+  // Recién acá, con todo ya migrado, se vuelve obligatorio. admin_audit_log
+  // se deja nullable a propósito (mismo criterio que actor_user_id, sin
+  // foreign key: una auditoría tiene que poder sobrevivir aunque después se
+  // borre el grupo).
+  await pool.query('alter table users alter column group_id set not null')
+  await pool.query('alter table matches alter column group_id set not null')
+  await pool.query('alter table live_matches alter column group_id set not null')
+  await pool.query('alter table tournaments alter column group_id set not null')
+  await pool.query('alter table match_elo alter column group_id set not null')
+
+  // El nombre deja de ser único en toda la app y pasa a serlo por grupo.
+  await pool.query('drop index if exists users_name_lower_idx')
+  await pool.query('create unique index if not exists users_group_name_lower_idx on users (group_id, name_lower)')
+
+  await pool.query('alter table groups enable row level security')
+  await pool.query('alter table group_members enable row level security')
 }
 
 export function ensureSchema(): Promise<void> {
