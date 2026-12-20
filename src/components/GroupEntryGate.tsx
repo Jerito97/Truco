@@ -2,8 +2,10 @@ import { useState } from 'react'
 import type { Group } from '../types'
 import { BackIcon, ShareIcon } from './icons'
 
-const EMOJI_OPTIONS = ['🎴', '🃏', '🔥', '🏆', '🎲', '♠️', '♥️', '🍻']
-const COLOR_OPTIONS = ['#c9a227', '#c9493a', '#4a9c74', '#3987e5', '#a6342f', '#8a5fb3']
+// Exportados para que el panel de admin (cambiar nombre/emoji del grupo)
+// ofrezca exactamente las mismas opciones que al crear uno.
+export const EMOJI_OPTIONS = ['🎴', '🃏', '🔥', '🏆', '🎲', '♠️', '♥️', '🍻']
+export const COLOR_OPTIONS = ['#c9a227', '#c9493a', '#4a9c74', '#3987e5', '#a6342f', '#8a5fb3']
 
 type JoinLookup = { group: Group; createdByName: string | null; members: { id: string; name: string }[] }
 

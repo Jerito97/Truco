@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { User } from '../types'
+import type { Group, User } from '../types'
 import { useMatches } from '../state/useMatches'
 import {
   CalendarIcon,
@@ -148,12 +148,16 @@ function AdminUnlock({
 
 export function MasTab({
   user,
+  currentGroup,
+  onGroupUpdated,
   onLogout,
   onUnlockAdmin,
   onOpenTournaments,
   onOpenKak,
 }: {
   user: User
+  currentGroup: Group
+  onGroupUpdated: (patch: Partial<Group>) => void
   onLogout: () => void
   onUnlockAdmin: (code: string) => Promise<string | null>
   onOpenTournaments?: () => void
@@ -208,7 +212,15 @@ export function MasTab({
   }
 
   if (view === 'admin') {
-    return <AdminScreen currentUser={user} onBack={() => setView('menu')} onOpenKak={onOpenKak} />
+    return (
+      <AdminScreen
+        currentUser={user}
+        currentGroup={currentGroup}
+        onGroupUpdated={onGroupUpdated}
+        onBack={() => setView('menu')}
+        onOpenKak={onOpenKak}
+      />
+    )
   }
 
   if (view === 'stats') {

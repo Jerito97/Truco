@@ -46,6 +46,7 @@ function App() {
     logout,
     unlockAdmin,
     renameSelf,
+    updateCurrentGroupInfo,
   } = useSession()
   const state = useAppState(user?.id)
   useLiveMatchSync(state.activeMatch)
@@ -225,6 +226,8 @@ function App() {
             {tab === 'mas' && (
               <MasTab
                 user={user}
+                currentGroup={currentGroup}
+                onGroupUpdated={updateCurrentGroupInfo}
                 onLogout={logout}
                 onUnlockAdmin={unlockAdmin}
                 onOpenTournaments={() => setTournamentRoute({ screen: 'list' })}

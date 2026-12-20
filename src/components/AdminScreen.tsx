@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { User } from '../types'
+import type { Group, User } from '../types'
 import { formatDate } from '../lib/formatDate'
 import { BetaBadge } from './BetaBadge'
 import { ConfirmDialog, DialogButtons, Overlay } from './Dialog'
 import { SeasonRecapScreen } from './SeasonRecapScreen'
+import { EMOJI_OPTIONS, COLOR_OPTIONS } from './GroupEntryGate'
 import { useScrollToTop } from '../state/useScrollToTop'
 import { ScreenHeader } from './ScreenHeader'
-import { CalendarIcon, ChatIcon, RefreshIcon, SearchIcon, TrophyIcon } from './icons'
+import { CalendarIcon, ChatIcon, CrownIcon, RefreshIcon, SearchIcon, ShareIcon, TrophyIcon } from './icons'
 
 interface AdminUser {
   id: string
@@ -1152,6 +1153,418 @@ function TournamentsPanel({ currentUser }: { currentUser: User }) {
   )
 }
 
+interface GroupMemberRow {
+  id: string
+  name: string
+  role: 'admin' | 'miembro'
+  status: 'activo' | 'ex_miembro'
+  joined_at: string
+}
+
+interface GroupAdminInfo {
+  id: string
+  name: string
+  emoji: string | null
+  color: string | null
+  inviteCode: string
+  inviteCodeExpiresAt: string
+  members: GroupMemberRow[]
+}
+
+function GroupIdentityEditor({
+  group,
+  onCancel,
+  onSave,
+}: {
+  group: Group
+  onCancel: () => void
+  onSave: (name: string, emoji: string, color: string) => void
+}) {
+  const [name, setName] = useState(group.name)
+  const [emoji, setEmoji] = useState(group.emoji ?? EMOJI_OPTIONS[0])
+  const [color, setColor] = useState(group.color ?? COLOR_OPTIONS[0])
+  const valid = name.trim().length > 0
+
+  return (
+    <div className="rounded-xl border p-3 space-y-3" style={{ borderColor: 'rgba(203, 170, 106, 0.25)' }}>
+      <input
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="Nombre del grupo"
+        maxLength={60}
+        autoFocus
+        className="w-full rounded-lg px-3 py-2 border outline-none text-sm"
+        style={scoreInputStyle}
+      />
+      <div className="flex flex-wrap gap-2">
+        {EMOJI_OPTIONS.map((e) => (
+          <button
+            key={e}
+            type="button"
+            onClick={() => setEmoji(e)}
+            className="w-9 h-9 rounded-lg border flex items-center justify-center text-lg"
+            style={{ borderColor: emoji === e ? 'var(--color-ember-500)' : 'var(--color-wood-600)' }}
+          >
+            {e}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {COLOR_OPTIONS.map((c) => (
+          <button
+            key={c}
+            type="button"
+            onClick={() => setColor(c)}
+            aria-label={`Color ${c}`}
+            className="w-8 h-8 rounded-full border-2"
+            style={{ backgroundColor: c, borderColor: color === c ? 'var(--color-paper-50)' : 'transparent' }}
+          />
+        ))}
+      </div>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="flex-1 text-sm font-bold py-2 rounded-lg border"
+          style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          onClick={() => valid && onSave(name.trim(), emoji, color)}
+          disabled={!valid}
+          className="flex-1 text-sm font-bold py-2 rounded-lg border disabled:opacity-40"
+          style={{ borderColor: 'var(--color-ember-600)', color: 'var(--color-ember-500)' }}
+        >
+          Guardar
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function GroupPanel({
+  currentUser,
+  group,
+  onGroupUpdated,
+}: {
+  currentUser: User
+  group: Group
+  onGroupUpdated: (patch: Partial<Group>) => void
+}) {
+  const [info, setInfo] = useState<GroupAdminInfo | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [editingIdentity, setEditingIdentity] = useState(false)
+  const [savingIdentity, setSavingIdentity] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const [confirmingRegenerate, setConfirmingRegenerate] = useState(false)
+  const [regenerating, setRegenerating] = useState(false)
+  const [busyMemberId, setBusyMemberId] = useState<string | null>(null)
+  const [pendingKick, setPendingKick] = useState<GroupMemberRow | null>(null)
+
+  const load = () => {
+    setError(null)
+    fetch(`/api/groups?id=${encodeURIComponent(group.id)}&requesterId=${encodeURIComponent(currentUser.id)}`)
+      .then((r) => {
+        if (!r.ok) throw new Error()
+        return r.json() as Promise<GroupAdminInfo>
+      })
+      .then(setInfo)
+      .catch(() => setError('No se pudo cargar la información del grupo.'))
+  }
+
+  useEffect(load, [group.id, currentUser.id])
+
+  const saveIdentity = async (name: string, emoji: string, color: string) => {
+    setSavingIdentity(true)
+    setError(null)
+    try {
+      const res = await fetch('/api/groups', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'rename', requesterId: currentUser.id, name, emoji, color }),
+      })
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        setError(data.error ?? 'No se pudo guardar.')
+        return
+      }
+      const updated = (await res.json()) as { name: string; emoji: string | null; color: string | null }
+      onGroupUpdated(updated)
+      setInfo((prev) => (prev ? { ...prev, ...updated } : prev))
+      setEditingIdentity(false)
+    } catch {
+      setError('No se pudo conectar.')
+    } finally {
+      setSavingIdentity(false)
+    }
+  }
+
+  const regenerateCode = async () => {
+    setConfirmingRegenerate(false)
+    setRegenerating(true)
+    setError(null)
+    try {
+      const res = await fetch('/api/groups', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'regenerate_code', requesterId: currentUser.id }),
+      })
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        setError(data.error ?? 'No se pudo regenerar el código.')
+        return
+      }
+      const data = (await res.json()) as { inviteCode: string; inviteCodeExpiresAt: string }
+      setInfo((prev) => (prev ? { ...prev, inviteCode: data.inviteCode, inviteCodeExpiresAt: data.inviteCodeExpiresAt } : prev))
+    } catch {
+      setError('No se pudo conectar.')
+    } finally {
+      setRegenerating(false)
+    }
+  }
+
+  const promote = async (member: GroupMemberRow) => {
+    setBusyMemberId(member.id)
+    setError(null)
+    try {
+      const res = await fetch('/api/groups', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'promote', requesterId: currentUser.id, targetUserId: member.id }),
+      })
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        setError(data.error ?? 'No se pudo nombrar admin.')
+      } else {
+        load()
+      }
+    } catch {
+      setError('No se pudo conectar.')
+    } finally {
+      setBusyMemberId(null)
+    }
+  }
+
+  const kick = async (member: GroupMemberRow) => {
+    setPendingKick(null)
+    setBusyMemberId(member.id)
+    setError(null)
+    try {
+      const res = await fetch('/api/groups', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'kick', requesterId: currentUser.id, targetUserId: member.id }),
+      })
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        setError(data.error ?? 'No se pudo echar.')
+      } else {
+        load()
+      }
+    } catch {
+      setError('No se pudo conectar.')
+    } finally {
+      setBusyMemberId(null)
+    }
+  }
+
+  if (error && !info) {
+    return (
+      <p className="text-sm text-center py-6" style={{ color: '#d9695f' }}>
+        {error}
+      </p>
+    )
+  }
+
+  if (!info) {
+    return <p className="text-center opacity-60 py-6">Cargando...</p>
+  }
+
+  const activeMembers = info.members.filter((m) => m.status === 'activo')
+  const exMembers = info.members.filter((m) => m.status !== 'activo')
+  const shareText = `Unite a "${info.name}" en Osobuco. Código: ${info.inviteCode} — ${window.location.origin}/?join=${info.inviteCode}`
+  const waUrl = `https://wa.me/?text=${encodeURIComponent(shareText)}`
+  const codeExpired = new Date(info.inviteCodeExpiresAt) <= new Date()
+
+  return (
+    <div className="space-y-4">
+      {error && (
+        <p className="text-sm text-center" style={{ color: '#d9695f' }}>
+          {error}
+        </p>
+      )}
+
+      <div>
+        <p className="text-xs font-bold uppercase tracking-wide opacity-50 pl-1 mb-2.5">Grupo</p>
+        {editingIdentity ? (
+          <GroupIdentityEditor
+            group={{ id: info.id, name: info.name, emoji: info.emoji, color: info.color }}
+            onCancel={() => setEditingIdentity(false)}
+            onSave={saveIdentity}
+          />
+        ) : (
+          <div className="rounded-xl border p-3 flex items-center gap-3" style={{ borderColor: 'rgba(203, 170, 106, 0.25)' }}>
+            <span className="text-2xl shrink-0">{info.emoji}</span>
+            <p className="flex-1 font-bold truncate" style={{ color: 'var(--color-paper-50)' }}>
+              {info.name}
+            </p>
+            <button
+              type="button"
+              onClick={() => setEditingIdentity(true)}
+              disabled={savingIdentity}
+              className="text-xs font-bold px-2 py-1.5 rounded-md border shrink-0 disabled:opacity-30"
+              style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+            >
+              {savingIdentity ? 'Guardando...' : 'Editar'}
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div>
+        <p className="text-xs font-bold uppercase tracking-wide opacity-50 pl-1 mb-2.5">Invitar</p>
+        <div className="rounded-xl border p-3 space-y-3" style={{ borderColor: 'rgba(203, 170, 106, 0.25)' }}>
+          <div className="text-center">
+            <p className="font-poster text-2xl tracking-[0.2em]" style={{ color: 'var(--color-ember-500)' }}>
+              {info.inviteCode}
+            </p>
+            <p className="text-xs opacity-60 mt-1">
+              {codeExpired ? 'Venció — regeneralo para que vuelva a servir' : `Vale hasta el ${formatDate(info.inviteCodeExpiresAt)}`}
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard?.writeText(info.inviteCode).then(() => {
+                  setCopied(true)
+                  setTimeout(() => setCopied(false), 1500)
+                })
+              }}
+              className="flex-1 text-sm font-bold py-2 rounded-lg border"
+              style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+            >
+              {copied ? 'Copiado' : 'Copiar código'}
+            </button>
+            <a
+              href={waUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="flex-1 flex items-center justify-center gap-1.5 text-sm font-bold py-2 rounded-lg border"
+              style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+            >
+              <ShareIcon className="w-3.5 h-3.5" />
+              WhatsApp
+            </a>
+          </div>
+          <button
+            type="button"
+            onClick={() => setConfirmingRegenerate(true)}
+            disabled={regenerating}
+            className="w-full flex items-center justify-center gap-1.5 text-sm font-bold py-2 rounded-lg border disabled:opacity-40"
+            style={{ borderColor: 'var(--color-ember-600)', color: 'var(--color-ember-500)' }}
+          >
+            <RefreshIcon className="w-3.5 h-3.5" />
+            {regenerating ? 'Regenerando...' : 'Regenerar código'}
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <p className="text-xs font-bold uppercase tracking-wide opacity-50 pl-1 mb-2.5">
+          Miembros ({activeMembers.length})
+        </p>
+        <div className="divide-y" style={{ borderColor: 'rgba(203, 170, 106, 0.15)' }}>
+          {activeMembers.map((m) => (
+            <div key={m.id} className="flex items-center gap-2 py-3">
+              <div className="flex-1 min-w-0">
+                <p className="truncate text-sm" style={{ color: 'var(--color-paper-100)' }}>
+                  {m.name}
+                  {m.id === currentUser.id && <span className="ml-2 text-xs opacity-50">(vos)</span>}
+                  {m.role === 'admin' && (
+                    <span className="ml-2 text-xs inline-flex items-center gap-0.5" style={{ color: 'var(--color-ember-500)' }}>
+                      <CrownIcon className="w-3 h-3" /> admin
+                    </span>
+                  )}
+                </p>
+              </div>
+              {m.role !== 'admin' && (
+                <button
+                  type="button"
+                  onClick={() => promote(m)}
+                  disabled={busyMemberId === m.id}
+                  className="text-xs font-bold px-2 py-1.5 rounded-md border shrink-0 disabled:opacity-30"
+                  style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+                >
+                  Hacer admin
+                </button>
+              )}
+              {m.id !== currentUser.id && (
+                <button
+                  type="button"
+                  onClick={() => setPendingKick(m)}
+                  disabled={busyMemberId === m.id}
+                  className="text-xs font-bold px-2 py-1.5 rounded-md border shrink-0 disabled:opacity-30"
+                  style={{ borderColor: '#8a3f38', color: '#d9695f' }}
+                >
+                  Echar
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {exMembers.length > 0 && (
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wide opacity-50 pl-1 mb-2.5">
+            Ex miembros ({exMembers.length})
+          </p>
+          <div className="divide-y" style={{ borderColor: 'rgba(203, 170, 106, 0.15)' }}>
+            {exMembers.map((m) => (
+              <div key={m.id} className="flex items-center gap-2 py-3">
+                <p className="flex-1 truncate text-sm opacity-50" style={{ color: 'var(--color-paper-100)' }}>
+                  {m.name}
+                </p>
+                <span className="text-xs opacity-40 shrink-0">Ex miembro</span>
+              </div>
+            ))}
+          </div>
+          <p className="text-xs opacity-50 mt-2 px-1">
+            Sus partidos y su Elo quedan intactos: solo dejaron de contar como miembros activos del grupo.
+          </p>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={confirmingRegenerate}
+        title="¿Regenerar código?"
+        message="El código actual deja de servir al toque. Cualquiera que esté por unirse con el viejo va a necesitar el nuevo."
+        confirmLabel="Regenerar"
+        danger
+        onConfirm={regenerateCode}
+        onCancel={() => setConfirmingRegenerate(false)}
+      />
+
+      <ConfirmDialog
+        open={pendingKick !== null}
+        title="¿Echar del grupo?"
+        message={
+          pendingKick
+            ? `¿Echar a "${pendingKick.name}"? Sus partidos y su Elo quedan intactos; puede volver a unirse con el código.`
+            : ''
+        }
+        confirmLabel="Echar"
+        danger
+        onConfirm={() => pendingKick && kick(pendingKick)}
+        onCancel={() => setPendingKick(null)}
+      />
+    </div>
+  )
+}
+
 const ACTION_LABELS: Record<string, string> = {
   rename_user: 'Renombró a',
   delete_user: 'Borró a',
@@ -1161,6 +1574,11 @@ const ACTION_LABELS: Record<string, string> = {
   delete_match: 'Borró un partido de',
   recompute_elo: 'Recalculó el Elo',
   delete_tournament: 'Borró el torneo',
+  regenerate_invite_code: 'Regeneró el código de invitación del grupo',
+  rename_group: 'Actualizó los datos del grupo',
+  promote_admin: 'Nombró admin a un miembro',
+  kick_member: 'Echó a un miembro',
+  leave_group: 'Salió del grupo',
 }
 
 function describeActivity(entry: AdminAuditEntry): string {
@@ -1185,6 +1603,8 @@ function describeActivity(entry: AdminAuditEntry): string {
       return `${label}: ${d.matchesProcessed} partidos, ${d.playersUpdated} jugadores`
     case 'delete_tournament':
       return `${label} "${d.name}"`
+    case 'rename_group':
+      return `${label}: ahora es "${d.emoji ?? ''} ${d.name}"`.trim()
     default:
       return label
   }
@@ -1324,19 +1744,23 @@ function RecomputeEloButton({ currentUser }: { currentUser: User }) {
   )
 }
 
-type AdminSection = 'users' | 'matches' | 'tournaments' | 'activity'
+type AdminSection = 'group' | 'users' | 'matches' | 'tournaments' | 'activity'
 
 export function AdminScreen({
   currentUser,
+  currentGroup,
+  onGroupUpdated,
   onBack,
   onOpenKak,
 }: {
   currentUser: User
+  currentGroup: Group
+  onGroupUpdated: (patch: Partial<Group>) => void
   onBack: () => void
   onOpenKak?: () => void
 }) {
   useScrollToTop()
-  const [section, setSection] = useState<AdminSection>('users')
+  const [section, setSection] = useState<AdminSection>('group')
   const [previewSeason, setPreviewSeason] = useState(false)
 
   // Vista previa de la temporada en curso, solo para admin: el mismo
@@ -1352,6 +1776,7 @@ export function AdminScreen({
   }
 
   const SECTIONS: { id: AdminSection; label: string }[] = [
+    { id: 'group', label: 'Grupo' },
     { id: 'users', label: 'Usuarios' },
     { id: 'matches', label: 'Partidos' },
     { id: 'tournaments', label: 'Torneos' },
@@ -1412,6 +1837,9 @@ export function AdminScreen({
       </div>
 
       <div className="flex-1 flex flex-col min-h-0" style={{ justifyContent: 'safe center' }}>
+        {section === 'group' && (
+          <GroupPanel currentUser={currentUser} group={currentGroup} onGroupUpdated={onGroupUpdated} />
+        )}
         {section === 'users' && <UsersPanel currentUser={currentUser} />}
         {section === 'matches' && <MatchesPanel currentUser={currentUser} />}
         {section === 'tournaments' && <TournamentsPanel currentUser={currentUser} />}

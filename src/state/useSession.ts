@@ -254,6 +254,19 @@ export function useSession() {
     [user, currentGroupId],
   )
 
+  // El panel de admin (cambiar nombre/emoji/color del grupo) llama esto
+  // después de guardar en el servidor, para que el encabezado y "Mis
+  // grupos" reflejen el cambio sin esperar a la próxima vez que se abra la
+  // app.
+  const updateCurrentGroupInfo = useCallback(
+    (patch: Partial<Group>) => {
+      setMemberships((prev) =>
+        prev.map((m) => (m.group.id === currentGroupId ? { ...m, group: { ...m.group, ...patch } } : m)),
+      )
+    },
+    [currentGroupId],
+  )
+
   const renameSelf = useCallback(
     async (name: string): Promise<string | null> => {
       if (!user) return 'No hay sesión activa'
@@ -291,5 +304,6 @@ export function useSession() {
     logout,
     unlockAdmin,
     renameSelf,
+    updateCurrentGroupInfo,
   }
 }
