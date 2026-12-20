@@ -203,8 +203,11 @@ function CreateGroupStep({
   onSubmit: (name: string, emoji: string, color: string, creatorName: string) => void
 }) {
   const [name, setName] = useState('')
-  const [emoji, setEmoji] = useState(EMOJI_OPTIONS[0])
-  const [color, setColor] = useState(COLOR_OPTIONS[0])
+  // Ya no se eligen al crear (quedaba un paso de más): el grupo arranca con
+  // el primero de cada lista, y el admin los puede cambiar después desde su
+  // panel (ver GroupPanel en AdminScreen.tsx).
+  const emoji = EMOJI_OPTIONS[0]
+  const color = COLOR_OPTIONS[0]
   const [creatorName, setCreatorName] = useState(suggestedName ?? '')
 
   const valid = name.trim().length > 0 && creatorName.trim().length > 0
@@ -224,39 +227,6 @@ function CreateGroupStep({
             className="w-full rounded-lg px-3 py-2.5 border outline-none"
             style={inputStyle()}
           />
-        </div>
-
-        <div>
-          <label className="text-xs font-bold uppercase opacity-60 mb-1.5 block">Emoji</label>
-          <div className="flex flex-wrap gap-2">
-            {EMOJI_OPTIONS.map((e) => (
-              <button
-                key={e}
-                type="button"
-                onClick={() => setEmoji(e)}
-                className="w-10 h-10 rounded-lg border flex items-center justify-center text-xl"
-                style={{ borderColor: emoji === e ? 'var(--color-ember-500)' : 'var(--color-wood-600)' }}
-              >
-                {e}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <label className="text-xs font-bold uppercase opacity-60 mb-1.5 block">Color</label>
-          <div className="flex flex-wrap gap-2">
-            {COLOR_OPTIONS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => setColor(c)}
-                aria-label={`Color ${c}`}
-                className="w-9 h-9 rounded-full border-2"
-                style={{ backgroundColor: c, borderColor: color === c ? 'var(--color-paper-50)' : 'transparent' }}
-              />
-            ))}
-          </div>
         </div>
 
         <div>
