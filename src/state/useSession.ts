@@ -65,10 +65,10 @@ export function useSession() {
     async (code: string): Promise<string | null> => {
       if (!user) return 'No hay sesión activa'
       try {
-        const res = await fetch('/api/admin/unlock', {
+        const res = await fetch('/api/groups', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId: user.id, code }),
+          body: JSON.stringify({ action: 'unlock_legacy_admin', userId: user.id, code }),
         })
         const data = (await res.json()) as { error?: string; is_admin?: boolean }
         if (!res.ok) return data.error ?? 'No se pudo desbloquear'

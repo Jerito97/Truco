@@ -13,6 +13,11 @@ export type AdminAction =
   | 'delete_match'
   | 'recompute_elo'
   | 'delete_tournament'
+  | 'regenerate_invite_code'
+  | 'rename_group'
+  | 'promote_admin'
+  | 'kick_member'
+  | 'leave_group'
 
 export async function logAdminAction(
   pool: Pool,
