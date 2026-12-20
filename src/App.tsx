@@ -3,6 +3,7 @@ import { useAppState } from './state/useAppState'
 import { useSession } from './state/useSession'
 import { useOnlineStatus } from './state/useOnlineStatus'
 import { useLiveMatchSync } from './state/useLiveMatchSync'
+import { useGroupTutorial } from './state/useGroupTutorial'
 import { TabBar, type Tab } from './components/TabBar'
 import { PartidoTab } from './components/PartidoTab'
 import { HistorialTab } from './components/HistorialTab'
@@ -10,6 +11,7 @@ import { ProfileTab } from './components/ProfileTab'
 import { MasTab } from './components/MasTab'
 import { GroupEntryGate, GroupCreatedStep } from './components/GroupEntryGate'
 import { GroupHeaderButton, GroupSwitcherScreen } from './components/GroupSwitcher'
+import { GroupOnboarding } from './components/GroupOnboarding'
 import { UpdateToast } from './components/UpdateToast'
 import { TournamentsListScreen } from './components/TournamentsListScreen'
 import { TournamentSetup } from './components/TournamentSetup'
@@ -47,6 +49,7 @@ function App() {
     unlockAdmin,
     renameSelf,
     updateCurrentGroupInfo,
+    refreshAdminStatus,
   } = useSession()
   const state = useAppState(user?.id)
   useLiveMatchSync(state.activeMatch)
@@ -58,6 +61,24 @@ function App() {
   const [justCreatedInvite, setJustCreatedInvite] = useState<{ groupName: string; emoji: string; inviteCode: string } | null>(
     null,
   )
+  const { onboarding, startOnboarding, finishOnboarding } = useGroupTutorial(currentGroup?.id ?? null, user?.is_admin ?? false)
+
+  // Si a alguien lo nombraron admin desde otro dispositivo, este refresco (al
+  // entrar y cada vez que cambia de grupo) es lo que lo entera: ver
+  // refreshAdminStatus en useSession y el detector de useGroupTutorial.
+  useEffect(() => {
+    refreshAdminStatus()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, currentGroup?.id])
+
+  const handleJoinGroup = async (
+    code: string,
+    pick: { existingUserId: string } | { newUserName: string },
+  ): Promise<string | null> => {
+    const err = await joinGroup(code, pick)
+    if (!err) startOnboarding('member')
+    return err
+  }
 
   // Link de WhatsApp con el código precargado (ver GroupEntryGate): al
   // abrirlo, el código ya aparece listo en la pantalla de "Unirme".
@@ -111,7 +132,7 @@ function App() {
           initialCode={joinCodeFromLink}
           onCreateGroup={createGroup}
           onLookupCode={lookupInviteCode}
-          onJoinGroup={joinGroup}
+          onJoinGroup={handleJoinGroup}
           onGroupCreated={setJustCreatedInvite}
         />
       </>
@@ -130,7 +151,23 @@ function App() {
           onDone={() => {
             setJustCreatedInvite(null)
             setSwitchingGroup(false)
+            startOnboarding('admin-then-member')
           }}
+        />
+      </>
+    )
+  }
+
+  if (onboarding) {
+    return (
+      <>
+        <UpdateToast />
+        {!online && <OfflineBanner />}
+        <GroupOnboarding
+          mode={onboarding}
+          groupName={currentGroup.name}
+          groupEmoji={currentGroup.emoji}
+          onFinish={() => finishOnboarding(currentGroup.id, onboarding)}
         />
       </>
     )
@@ -168,7 +205,7 @@ function App() {
             onSwitch={switchGroup}
             onCreateGroup={createGroup}
             onLookupCode={lookupInviteCode}
-            onJoinGroup={joinGroup}
+            onJoinGroup={handleJoinGroup}
             onGroupCreated={setJustCreatedInvite}
             onBack={() => setSwitchingGroup(false)}
           />
@@ -230,6 +267,7 @@ function App() {
                 onGroupUpdated={updateCurrentGroupInfo}
                 onLogout={logout}
                 onUnlockAdmin={unlockAdmin}
+                onReplayTutorial={startOnboarding}
                 onOpenTournaments={() => setTournamentRoute({ screen: 'list' })}
                 onOpenKak={() => setKakOpen(true)}
               />

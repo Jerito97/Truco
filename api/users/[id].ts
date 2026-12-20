@@ -5,7 +5,7 @@ import { UUID_RE } from '../_lib/validation.js'
 import { getUserGroupId } from '../_lib/requireAdmin.js'
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  if (req.method !== 'PATCH') {
+  if (req.method !== 'PATCH' && req.method !== 'GET') {
     res.status(405).json({ error: 'Method not allowed' })
     return
   }
@@ -16,6 +16,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const id = typeof req.query.id === 'string' ? req.query.id : ''
   if (!UUID_RE.test(id)) {
     res.status(400).json({ error: 'Usuario inválido' })
+    return
+  }
+
+  // Estado propio y liviano (hoy solo is_admin): lo usa el dispositivo para
+  // notar que alguien lo nombró admin desde otro dispositivo, y así poder
+  // mostrarle el tutorial de admin la próxima vez que entra (ver
+  // useGroupTutorial). No hace falta ser uno mismo para pedirlo: es el mismo
+  // nivel de confianza que ya tiene el resto de la app (ids no adivinables).
+  if (req.method === 'GET') {
+    const result = await pool.query('select id, name, is_admin from users where id = $1', [id])
+    if (result.rows.length === 0) {
+      res.status(404).json({ error: 'Usuario no encontrado' })
+      return
+    }
+    res.status(200).json(result.rows[0])
     return
   }
 

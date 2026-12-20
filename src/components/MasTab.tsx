@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Group, User } from '../types'
+import type { OnboardingMode } from '../state/useGroupTutorial'
 import { useMatches } from '../state/useMatches'
 import {
   CalendarIcon,
@@ -152,6 +153,7 @@ export function MasTab({
   onGroupUpdated,
   onLogout,
   onUnlockAdmin,
+  onReplayTutorial,
   onOpenTournaments,
   onOpenKak,
 }: {
@@ -160,6 +162,7 @@ export function MasTab({
   onGroupUpdated: (patch: Partial<Group>) => void
   onLogout: () => void
   onUnlockAdmin: (code: string) => Promise<string | null>
+  onReplayTutorial: (mode: OnboardingMode) => void
   onOpenTournaments?: () => void
   onOpenKak?: () => void
 }) {
@@ -357,6 +360,20 @@ export function MasTab({
           badge={<Switch on={user.is_admin ?? false} />}
           onClick={() => setView(user.is_admin ? 'admin' : 'unlock')}
         />
+        <MenuCard
+          icon={<InfoIcon className="w-5 h-5" style={{ color: 'var(--color-ember-500)' }} />}
+          label="Ver tutorial"
+          subtitle="Cargar partida, ranking, historial y torneos"
+          onClick={() => onReplayTutorial('member')}
+        />
+        {user.is_admin && (
+          <MenuCard
+            icon={<ShieldIcon className="w-5 h-5" style={{ color: 'var(--color-ember-500)' }} />}
+            label="Ver tutorial de admin"
+            subtitle="Invitar, cargar jugadores y el panel de admin"
+            onClick={() => onReplayTutorial('admin')}
+          />
+        )}
       </div>
 
       <button

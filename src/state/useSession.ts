@@ -267,6 +267,29 @@ export function useSession() {
     [currentGroupId],
   )
 
+  // Si a alguien lo nombraron admin desde OTRO dispositivo (ej. otro admin lo
+  // promovió desde el panel), este dispositivo no se entera solo: no hay
+  // sesión en vivo ni notificaciones push. App.tsx llama esto al entrar o al
+  // cambiar de grupo para refrescar el dato contra el servidor — así, si
+  // cambió, el tutorial de admin (ver useGroupTutorial) se puede disparar
+  // igual que si lo hubiera desbloqueado con el código legacy en este mismo
+  // dispositivo.
+  const refreshAdminStatus = useCallback(async () => {
+    if (!user) return
+    try {
+      const res = await fetch(`/api/users/${user.id}`)
+      if (!res.ok) return
+      const data = (await res.json()) as { is_admin?: boolean }
+      if (typeof data.is_admin === 'boolean' && data.is_admin !== user.is_admin) {
+        setMemberships((prev) =>
+          prev.map((m) => (m.group.id === currentGroupId ? { ...m, user: { ...m.user, is_admin: data.is_admin! } } : m)),
+        )
+      }
+    } catch {
+      // Sin red: se reintenta la próxima vez que se llame a esto.
+    }
+  }, [user, currentGroupId])
+
   const renameSelf = useCallback(
     async (name: string): Promise<string | null> => {
       if (!user) return 'No hay sesión activa'
@@ -305,5 +328,6 @@ export function useSession() {
     unlockAdmin,
     renameSelf,
     updateCurrentGroupInfo,
+    refreshAdminStatus,
   }
 }
