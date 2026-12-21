@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
   INITIAL_ELO,
+  RULESET_2027,
+  RULESET_CUTOFF_YEAR,
   computeMatchDeltas,
   eloTierFromRating,
   expectedScore,
   individualMultiplier,
   recomputeEloHistory,
   roundElo,
+  rulesetForYear,
   teamKFor,
   validateMatchInput,
   type EloMatchInput,
@@ -422,5 +425,104 @@ describe('recomputeEloHistory', () => {
     // nuevos (mult ×1,5): delta = round(32*1,5*0,5) = 24.
     expect(rows.filter((r) => r.userId.startsWith('a')).every((r) => r.eloTeamDelta === 24)).toBe(true)
     expect(rows.filter((r) => r.userId.startsWith('b')).every((r) => r.eloTeamDelta === -24)).toBe(true)
+  })
+})
+
+describe('rulesetForYear', () => {
+  it('usa el ruleset actual hasta 2026 y el de 2027 de ahí en adelante', () => {
+    expect(RULESET_CUTOFF_YEAR).toBe(2027)
+    expect(rulesetForYear(2025)).not.toBe(RULESET_2027)
+    expect(rulesetForYear(2026)).not.toBe(RULESET_2027)
+    expect(rulesetForYear(2027)).toBe(RULESET_2027)
+    expect(rulesetForYear(2030)).toBe(RULESET_2027)
+  })
+})
+
+describe('computeMatchDeltas — ruleset 2027', () => {
+  it('dobla el K de equipo (3v3) y amortigua el expected score', () => {
+    const m = match({ id: 'm1', teamAPlayerIds: ['a1', 'a2', 'a3'], teamBPlayerIds: ['b1', 'b2', 'b3'], winner: 'A' })
+    const { rows } = recomputeEloHistory([m], RULESET_2027)
+    // Todos en 1000, E=0.5 ajustado a 0,25+0,5*0,5=0,5 (no cambia en el
+    // empate exacto), K=48 (3v3), todos nuevos (×1,5): 48*1,5*0,5 = 36.
+    expect(rows.filter((r) => r.userId.startsWith('a')).every((r) => r.eloTeamDelta === 36)).toBe(true)
+    expect(rows.filter((r) => r.userId.startsWith('b')).every((r) => r.eloTeamDelta === -36)).toBe(true)
+  })
+
+  it('amortigua un expected score lejos de 0,5 hacia el centro', () => {
+    const before = state({ a: { rating: 1400, gamesPlayed: 30 }, b: { rating: 1000, gamesPlayed: 30 } })
+    const m: EloMatchInput = { id: 'm1', teamAPlayerIds: ['a'], teamBPlayerIds: ['b'], winner: 'B', picaPicaRounds: [] }
+    const rows = computeMatchDeltas(m, before, RULESET_2027)
+    const eRaw = expectedScore(1400, 1000) // muy cercano a 1
+    const eAdj = 0.25 + 0.5 * eRaw
+    const kTeam = 80 // 1v1 en RULESET_2027
+    expectCloseTo(rows.find((r) => r.userId === 'a')!.eloTeamDelta, kTeam * (0 - eAdj))
+    expectCloseTo(rows.find((r) => r.userId === 'b')!.eloTeamDelta, kTeam * (1 - (1 - eAdj)))
+  })
+
+  it('bono de +4 al ganador de un duelo de pica-pica por margen >= 7', () => {
+    const before = state({
+      a1: { rating: 1000, gamesPlayed: 30 },
+      a2: { rating: 1000, gamesPlayed: 30 },
+      a3: { rating: 1000, gamesPlayed: 30 },
+      b1: { rating: 1000, gamesPlayed: 30 },
+      b2: { rating: 1000, gamesPlayed: 30 },
+      b3: { rating: 1000, gamesPlayed: 30 },
+    })
+    const m: EloMatchInput = {
+      id: 'm1',
+      teamAPlayerIds: ['a1', 'a2', 'a3'],
+      teamBPlayerIds: ['b1', 'b2', 'b3'],
+      winner: 'A',
+      picaPicaRounds: [
+        {
+          duels: [
+            { aId: 'a1', bId: 'b1', aName: 'A1', bName: 'B1', scoreA: 7, scoreB: 0 }, // margen 7: bono
+            { aId: 'a2', bId: 'b2', aName: 'A2', bName: 'B2', scoreA: 3, scoreB: 0 }, // margen 3: sin bono
+            { aId: 'a3', bId: 'b3', aName: 'A3', bName: 'B3', scoreA: 0, scoreB: 0 }, // no jugado
+          ],
+        },
+      ],
+    }
+    const rows = computeMatchDeltas(m, before, RULESET_2027)
+    // E=0.5 ajustado a 0.5, picaK=16, todos ×1 (30 partidos): sin bono sería
+    // 16*0.5=8; con el bono de margen >= 7 queda en 8+4=12.
+    expectCloseTo(rows.find((r) => r.userId === 'a1')!.eloPicaDelta, 12)
+    expectCloseTo(rows.find((r) => r.userId === 'a2')!.eloPicaDelta, 8)
+    expect(rows.find((r) => r.userId === 'a3')!.eloPicaDelta).toBe(0)
+  })
+
+  it('bono de +10 al equipo ganador si el perdedor terminó con 15 puntos o menos', () => {
+    const m: EloMatchInput = {
+      id: 'm1',
+      teamAPlayerIds: ['a'],
+      teamBPlayerIds: ['b'],
+      winner: 'A',
+      scoreA: 30,
+      scoreB: 15,
+      picaPicaRounds: [],
+    }
+    const rows = computeMatchDeltas(m, new Map(), RULESET_2027)
+    // E=0.5, K=80 (1v1), ×1,5 (nuevos): base = 80*1,5*0,5 = 60; +10 de bono = 70.
+    expectCloseTo(rows.find((r) => r.userId === 'a')!.eloTeamDelta, 70)
+  })
+
+  it('no aplica el bono de margen de equipo si el partido no trae scoreA/scoreB', () => {
+    const m: EloMatchInput = { id: 'm1', teamAPlayerIds: ['a'], teamBPlayerIds: ['b'], winner: 'A', picaPicaRounds: [] }
+    const rows = computeMatchDeltas(m, new Map(), RULESET_2027)
+    expectCloseTo(rows.find((r) => r.userId === 'a')!.eloTeamDelta, 60)
+  })
+
+  it('no aplica el bono si el perdedor superó los 15 puntos', () => {
+    const m: EloMatchInput = {
+      id: 'm1',
+      teamAPlayerIds: ['a'],
+      teamBPlayerIds: ['b'],
+      winner: 'A',
+      scoreA: 30,
+      scoreB: 20,
+      picaPicaRounds: [],
+    }
+    const rows = computeMatchDeltas(m, new Map(), RULESET_2027)
+    expectCloseTo(rows.find((r) => r.userId === 'a')!.eloTeamDelta, 60)
   })
 })

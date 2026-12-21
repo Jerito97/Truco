@@ -17,13 +17,62 @@ export const CALIBRATION_GAMES = 5
 // app sí soporta) se sumó después con K=40.
 const TEAM_K_BY_SIZE: Record<number, number> = { 1: 40, 2: 32, 3: 24 }
 
-export function teamKFor(teamSize: number): number {
-  return TEAM_K_BY_SIZE[teamSize] ?? TEAM_K_BY_SIZE[3]
-}
-
 // K del pica-pica: un solo número fijo (no hay escalones por experiencia acá,
 // a diferencia de versiones anteriores de este motor).
 export const PICA_K = 8
+
+// Reglas del motor: agrupa todo lo que cambia entre temporadas (K por
+// formato, K de pica-pica, si se amortigua el expected score, y los bonos de
+// margen) para que una temporada completa use siempre el mismo conjunto, sin
+// mezclar fórmulas a mitad de camino. Ver rulesetForYear más abajo.
+export interface EloRuleset {
+  teamKBySize: Record<number, number>
+  picaK: number
+  // Si está activo, el expected score E que entra en el delta (tanto de
+  // equipo como de pica-pica) se amortigua a 0,25 + 0,5·E en vez de usarse
+  // tal cual: acerca todos los resultados a "sorpresa moderada" aunque la
+  // diferencia de rating sea grande.
+  dampenExpected: boolean
+  // +4 Elo al que ganó su duelo de pica-pica por margen de 7 puntos o más.
+  picaMarginBonus: boolean
+  // +10 Elo al equipo que ganó el partido dejando al perdedor en 15 puntos
+  // o menos. Necesita EloMatchInput.scoreA/scoreB; sin esos datos, no se
+  // aplica aunque el ruleset lo tenga activado (ver computeMatchDeltas).
+  teamMarginBonus: boolean
+}
+
+export const CURRENT_RULESET: EloRuleset = {
+  teamKBySize: TEAM_K_BY_SIZE,
+  picaK: PICA_K,
+  dampenExpected: false,
+  picaMarginBonus: false,
+  teamMarginBonus: false,
+}
+
+// Propuesta para arrancar con la temporada 2027 (ver RULESET_CUTOFF_YEAR):
+// K doblado en equipo y en pica-pica, expected score amortiguado, y los dos
+// bonos de margen activados.
+export const RULESET_2027: EloRuleset = {
+  teamKBySize: { 1: 80, 2: 64, 3: 48 },
+  picaK: 16,
+  dampenExpected: true,
+  picaMarginBonus: true,
+  teamMarginBonus: true,
+}
+
+// Las temporadas resetean duro cada 1° de enero (ver eloRecompute.ts), así
+// que alcanza con elegir el ruleset por el año de la temporada: no hay
+// forma de que una misma temporada quede con partidos de dos fórmulas
+// distintas.
+export const RULESET_CUTOFF_YEAR = 2027
+
+export function rulesetForYear(year: number): EloRuleset {
+  return year >= RULESET_CUTOFF_YEAR ? RULESET_2027 : CURRENT_RULESET
+}
+
+export function teamKFor(teamSize: number, ruleset: EloRuleset = CURRENT_RULESET): number {
+  return ruleset.teamKBySize[teamSize] ?? ruleset.teamKBySize[3]
+}
 
 const NEW_PLAYER_MULTIPLIER = 1.5
 
@@ -82,6 +131,12 @@ export interface EloMatchInput {
   teamBPlayerIds: string[]
   winner: 'A' | 'B'
   picaPicaRounds: EloRound[]
+  // Solo hace falta cuando ruleset.teamMarginBonus está activo (ver
+  // EloRuleset); partidos viejos recalculados con el ruleset actual nunca
+  // lo necesitan, así que queda opcional en vez de forzar a todos los
+  // llamadores a pasarlo.
+  scoreA?: number
+  scoreB?: number
 }
 
 export interface EloMatchPlayerRow {
@@ -131,18 +186,26 @@ export interface PlayerState {
 // después). No toca nada de afuera ni sabe nada de base de datos — es la
 // pieza que pide el punto 1 del documento de Elo, y la que recomputeEloHistory
 // encadena partido a partido para rehacer el historial completo.
-export function computeMatchDeltas(m: EloMatchInput, before: Map<string, PlayerState>): EloMatchPlayerRow[] {
+function adjustExpected(e: number, ruleset: EloRuleset): number {
+  return ruleset.dampenExpected ? 0.25 + 0.5 * e : e
+}
+
+export function computeMatchDeltas(
+  m: EloMatchInput,
+  before: Map<string, PlayerState>,
+  ruleset: EloRuleset = CURRENT_RULESET,
+): EloMatchPlayerRow[] {
   const stateOf = (id: string): PlayerState => before.get(id) ?? { rating: INITIAL_ELO, gamesPlayed: 0 }
   const teamSize = m.teamAPlayerIds.length
   // El pica-pica es solo para 3v3 (ver validateMatchInput): un partido viejo
   // que de alguna forma haya quedado guardado con rondas en otro formato las
   // ignora acá en vez de romper el recálculo.
   const hasPicaPica = teamSize === 3 && m.picaPicaRounds.length > 0
-  const kTeam = teamKFor(teamSize)
+  const kTeam = teamKFor(teamSize, ruleset)
   const aAvg = m.teamAPlayerIds.reduce((sum, id) => sum + stateOf(id).rating, 0) / teamSize
   const bAvg = m.teamBPlayerIds.reduce((sum, id) => sum + stateOf(id).rating, 0) / teamSize
-  const eA = expectedScore(aAvg, bAvg)
-  const eB = 1 - eA
+  const eA = adjustExpected(expectedScore(aAvg, bAvg), ruleset)
+  const eB = adjustExpected(1 - expectedScore(aAvg, bAvg), ruleset)
   const sA = m.winner === 'A' ? 1 : 0
   const sB = 1 - sA
 
@@ -158,6 +221,14 @@ export function computeMatchDeltas(m: EloMatchInput, before: Map<string, PlayerS
     picaDelta.set(id, 0)
   }
 
+  if (ruleset.teamMarginBonus && m.scoreA !== undefined && m.scoreB !== undefined) {
+    const loserScore = sA === 1 ? m.scoreB : m.scoreA
+    if (loserScore <= 15) {
+      const winnerIds = sA === 1 ? m.teamAPlayerIds : m.teamBPlayerIds
+      for (const id of winnerIds) teamDelta.set(id, (teamDelta.get(id) ?? 0) + 10)
+    }
+  }
+
   if (hasPicaPica) {
     for (const d of aggregateMatchPicaPica(m.picaPicaRounds)) {
       // Sin id de los dos lados no hay a quién actualizarle el Elo (ver
@@ -171,13 +242,22 @@ export function computeMatchDeltas(m: EloMatchInput, before: Map<string, PlayerS
 
       const ratingA = stateOf(d.aId).rating
       const ratingB = stateOf(d.bId).rating
-      const eI = expectedScore(ratingA, ratingB)
-      const eJ = 1 - eI
+      const eI = adjustExpected(expectedScore(ratingA, ratingB), ruleset)
+      const eJ = adjustExpected(1 - expectedScore(ratingA, ratingB), ruleset)
       const sI = d.scoreA > d.scoreB ? 1 : d.scoreA < d.scoreB ? 0 : 0.5
       const sJ = 1 - sI
 
-      picaDelta.set(d.aId, PICA_K * individualMultiplier(stateOf(d.aId).gamesPlayed) * (sI - eI))
-      picaDelta.set(d.bId, PICA_K * individualMultiplier(stateOf(d.bId).gamesPlayed) * (sJ - eJ))
+      let dA = ruleset.picaK * individualMultiplier(stateOf(d.aId).gamesPlayed) * (sI - eI)
+      let dB = ruleset.picaK * individualMultiplier(stateOf(d.bId).gamesPlayed) * (sJ - eJ)
+
+      if (ruleset.picaMarginBonus) {
+        const margin = d.scoreA - d.scoreB
+        if (margin >= 7) dA += 4
+        else if (margin <= -7) dB += 4
+      }
+
+      picaDelta.set(d.aId, dA)
+      picaDelta.set(d.bId, dB)
     }
   }
 
@@ -195,12 +275,15 @@ export function computeMatchDeltas(m: EloMatchInput, before: Map<string, PlayerS
 // incremental sin arriesgarse a que un partido que llega desordenado (la
 // cola de sincronización offline puede subir un partido viejo después de uno
 // más nuevo) deje todo lo posterior mal calculado en silencio.
-export function recomputeEloHistory(matches: EloMatchInput[]): EloRecomputeResult {
+export function recomputeEloHistory(
+  matches: EloMatchInput[],
+  ruleset: EloRuleset = CURRENT_RULESET,
+): EloRecomputeResult {
   const state = new Map<string, PlayerState>()
   const rows: EloMatchPlayerRow[] = []
 
   for (const m of matches) {
-    const matchRows = computeMatchDeltas(m, state)
+    const matchRows = computeMatchDeltas(m, state, ruleset)
     for (const row of matchRows) {
       state.set(row.userId, { rating: row.eloAfter, gamesPlayed: (state.get(row.userId)?.gamesPlayed ?? 0) + 1 })
     }

@@ -1,5 +1,5 @@
 import type { Pool } from 'pg'
-import { recomputeEloHistory, type EloMatchInput, type EloMatchPlayerRow, type EloRound } from './elo.js'
+import { recomputeEloHistory, rulesetForYear, type EloMatchInput, type EloMatchPlayerRow, type EloRound } from './elo.js'
 import { computeTiers, type TierPlayerInput } from './tier.js'
 
 interface MatchRow {
@@ -7,6 +7,8 @@ interface MatchRow {
   team_a_player_ids: string[]
   team_b_player_ids: string[]
   winner: 'A' | 'B'
+  score_a: number
+  score_b: number
   pica_pica_rounds: EloRound[]
   played_at: string
 }
@@ -80,7 +82,7 @@ export async function recomputeElo(pool: Pool, groupId: string, year?: number): 
   const end = new Date(Date.UTC(targetYear + 1, 0, 1)).toISOString()
 
   const matchesResult = await pool.query<MatchRow>(
-    `select id, team_a_player_ids, team_b_player_ids, winner, pica_pica_rounds, played_at
+    `select id, team_a_player_ids, team_b_player_ids, winner, score_a, score_b, pica_pica_rounds, played_at
      from matches
      where group_id = $1 and played_at >= $2 and played_at < $3
      order by played_at asc, id asc`,
@@ -92,10 +94,16 @@ export async function recomputeElo(pool: Pool, groupId: string, year?: number): 
     teamAPlayerIds: m.team_a_player_ids,
     teamBPlayerIds: m.team_b_player_ids,
     winner: m.winner,
+    scoreA: m.score_a,
+    scoreB: m.score_b,
     picaPicaRounds: m.pica_pica_rounds,
   }))
 
-  const { ratings, gamesPlayed, rows } = recomputeEloHistory(inputs)
+  // Cada temporada (año calendario) usa el ruleset vigente para ESE año,
+  // sin importar cuándo se corre el recálculo: así un recálculo de un año
+  // pasado nunca queda con las reglas de hoy (ver rulesetForYear en elo.ts).
+  const ruleset = rulesetForYear(targetYear)
+  const { ratings, gamesPlayed, rows } = recomputeEloHistory(inputs, ruleset)
 
   const client = await pool.connect()
   try {
