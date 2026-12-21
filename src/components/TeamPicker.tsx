@@ -53,6 +53,7 @@ export function TeamPicker({
   const [searchError, setSearchError] = useState(false)
   const [registering, setRegistering] = useState(false)
   const [registerError, setRegisterError] = useState<string | null>(null)
+  const [registerDialogOpen, setRegisterDialogOpen] = useState(false)
   const { presets, savePreset, deletePreset } = useTeamPresets()
 
   // Solo mostramos presets que calzan con el tamaño de equipo actual y que no
@@ -111,8 +112,8 @@ export function TeamPicker({
 
   // Deja sumar a alguien que todavía no se registró sin que tenga que hacerlo
   // él mismo desde su teléfono: lo crea y lo selecciona en el acto.
-  const registerNew = async () => {
-    const name = query.trim()
+  const registerNew = async (rawName: string) => {
+    const name = rawName.trim()
     if (!name || registering) return
     setRegistering(true)
     setRegisterError(null)
@@ -125,8 +126,6 @@ export function TeamPicker({
       if (!res.ok) throw new Error()
       const data = (await res.json()) as { id: string; name: string }
       setKnown((k) => ({ ...k, [data.id]: data.name }))
-      setQuery('')
-      setResults([])
       toggle(data.id)
     } catch {
       setRegisterError('No se pudo registrar. Intentá de nuevo.')
@@ -266,18 +265,36 @@ export function TeamPicker({
         )}
 
         <div className="space-y-3">
-          <div className="relative">
-            <SearchIcon
-              className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 opacity-50 pointer-events-none"
-              style={{ color: 'var(--color-paper-100)' }}
-            />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar jugador registrado..."
-              className="w-full rounded-lg pl-9 pr-3 py-2.5 border outline-none"
-              style={inputStyle}
-            />
+          <div className="flex items-stretch gap-2">
+            <div className="relative flex-1 min-w-0">
+              <SearchIcon
+                className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 opacity-50 pointer-events-none"
+                style={{ color: 'var(--color-paper-100)' }}
+              />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Buscar jugador registrado..."
+                className="w-full rounded-lg pl-9 pr-3 py-2.5 border outline-none"
+                style={inputStyle}
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setRegisterDialogOpen(true)}
+              disabled={registering || remaining === 0}
+              aria-label="Registrar jugador nuevo"
+              className="shrink-0 flex items-center gap-1.5 rounded-lg border px-3 text-sm font-bold disabled:opacity-30"
+              style={{
+                borderColor: 'var(--color-ember-600)',
+                color: 'var(--color-ember-500)',
+                backgroundColor: 'rgba(201, 162, 39, 0.12)',
+              }}
+            >
+              <PlusIcon className="w-3.5 h-3.5 shrink-0" />
+              {registering ? '...' : 'Nuevo'}
+            </button>
           </div>
 
           {searchError && (
@@ -292,24 +309,10 @@ export function TeamPicker({
             </p>
           )}
 
-          {!searchError && query.trim().length > 0 && !results.some((u) => u.name.toLowerCase() === query.trim().toLowerCase()) && (
-            <>
-              <button
-                type="button"
-                onClick={registerNew}
-                disabled={registering || remaining === 0}
-                className="w-full flex items-center justify-center gap-2 rounded-2xl border px-4 py-3 text-sm font-bold disabled:opacity-30"
-                style={{ borderColor: 'var(--color-ember-600)', color: 'var(--color-ember-500)' }}
-              >
-                <PlusIcon className="w-4 h-4" />
-                {registering ? 'Registrando...' : `Registrar a "${query.trim()}" como jugador nuevo`}
-              </button>
-              {registerError && (
-                <p className="text-sm text-center" style={{ color: '#d9695f' }}>
-                  {registerError}
-                </p>
-              )}
-            </>
+          {registerError && (
+            <p className="text-sm text-center" style={{ color: '#d9695f' }}>
+              {registerError}
+            </p>
           )}
 
           {!searchError && results.length > 0 && (
@@ -398,6 +401,17 @@ export function TeamPicker({
         placeholder='Ej: "Los de siempre"'
         onSubmit={handleSavePreset}
         onCancel={() => setSavingPreset(false)}
+      />
+      <PromptDialog
+        open={registerDialogOpen}
+        title="Registrar jugador nuevo"
+        placeholder="Nombre del jugador"
+        confirmLabel="Registrar"
+        onSubmit={(name) => {
+          setRegisterDialogOpen(false)
+          registerNew(name)
+        }}
+        onCancel={() => setRegisterDialogOpen(false)}
       />
       <ConfirmDialog
         open={deletingPreset !== null}
