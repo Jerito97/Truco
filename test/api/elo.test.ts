@@ -443,9 +443,10 @@ describe('computeMatchDeltas — ruleset 2027', () => {
     const m = match({ id: 'm1', teamAPlayerIds: ['a1', 'a2', 'a3'], teamBPlayerIds: ['b1', 'b2', 'b3'], winner: 'A' })
     const { rows } = recomputeEloHistory([m], RULESET_2027)
     // Todos en 1000, E=0.5 ajustado a 0,25+0,5*0,5=0,5 (no cambia en el
-    // empate exacto), K=48 (3v3), todos nuevos (×1,5): 48*1,5*0,5 = 36.
-    expect(rows.filter((r) => r.userId.startsWith('a')).every((r) => r.eloTeamDelta === 36)).toBe(true)
-    expect(rows.filter((r) => r.userId.startsWith('b')).every((r) => r.eloTeamDelta === -36)).toBe(true)
+    // empate exacto), K=48 (3v3), sin multiplicador de jugador nuevo en este
+    // ruleset: 48*1*0,5 = 24.
+    expect(rows.filter((r) => r.userId.startsWith('a')).every((r) => r.eloTeamDelta === 24)).toBe(true)
+    expect(rows.filter((r) => r.userId.startsWith('b')).every((r) => r.eloTeamDelta === -24)).toBe(true)
   })
 
   it('amortigua un expected score lejos de 0,5 hacia el centro', () => {
@@ -502,14 +503,14 @@ describe('computeMatchDeltas — ruleset 2027', () => {
       picaPicaRounds: [],
     }
     const rows = computeMatchDeltas(m, new Map(), RULESET_2027)
-    // E=0.5, K=80 (1v1), ×1,5 (nuevos): base = 80*1,5*0,5 = 60; +10 de bono = 70.
-    expectCloseTo(rows.find((r) => r.userId === 'a')!.eloTeamDelta, 70)
+    // E=0.5, K=80 (1v1), sin multiplicador de jugador nuevo: base = 80*1*0,5 = 40; +10 de bono = 50.
+    expectCloseTo(rows.find((r) => r.userId === 'a')!.eloTeamDelta, 50)
   })
 
   it('no aplica el bono de margen de equipo si el partido no trae scoreA/scoreB', () => {
     const m: EloMatchInput = { id: 'm1', teamAPlayerIds: ['a'], teamBPlayerIds: ['b'], winner: 'A', picaPicaRounds: [] }
     const rows = computeMatchDeltas(m, new Map(), RULESET_2027)
-    expectCloseTo(rows.find((r) => r.userId === 'a')!.eloTeamDelta, 60)
+    expectCloseTo(rows.find((r) => r.userId === 'a')!.eloTeamDelta, 40)
   })
 
   it('no aplica el bono si el perdedor superó los 15 puntos', () => {
@@ -523,6 +524,20 @@ describe('computeMatchDeltas — ruleset 2027', () => {
       picaPicaRounds: [],
     }
     const rows = computeMatchDeltas(m, new Map(), RULESET_2027)
-    expectCloseTo(rows.find((r) => r.userId === 'a')!.eloTeamDelta, 60)
+    expectCloseTo(rows.find((r) => r.userId === 'a')!.eloTeamDelta, 40)
+  })
+
+  it('sin el multiplicador de jugador nuevo, un debutante y un veterano reciben el mismo delta', () => {
+    const before = state({ veterano: { rating: 1000, gamesPlayed: 30 } })
+    const m: EloMatchInput = {
+      id: 'm1',
+      teamAPlayerIds: ['debutante'],
+      teamBPlayerIds: ['veterano'],
+      winner: 'A',
+      picaPicaRounds: [],
+    }
+    const rows = computeMatchDeltas(m, before, RULESET_2027)
+    expectCloseTo(rows.find((r) => r.userId === 'debutante')!.eloTeamDelta, -rows.find((r) => r.userId === 'veterano')!.eloTeamDelta)
+    expectCloseTo(rows.find((r) => r.userId === 'debutante')!.eloTeamDelta, 40)
   })
 })

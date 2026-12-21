@@ -39,6 +39,10 @@ export interface EloRuleset {
   // o menos. Necesita EloMatchInput.scoreA/scoreB; sin esos datos, no se
   // aplica aunque el ruleset lo tenga activado (ver computeMatchDeltas).
   teamMarginBonus: boolean
+  // Multiplicador aplicado mientras el jugador está "en calibración" (ver
+  // CALIBRATION_GAMES): 1 lo desactiva del todo, sin tratar distinto a
+  // quien recién arranca.
+  newPlayerMultiplier: number
 }
 
 export const CURRENT_RULESET: EloRuleset = {
@@ -47,17 +51,19 @@ export const CURRENT_RULESET: EloRuleset = {
   dampenExpected: false,
   picaMarginBonus: false,
   teamMarginBonus: false,
+  newPlayerMultiplier: 1.5,
 }
 
 // Propuesta para arrancar con la temporada 2027 (ver RULESET_CUTOFF_YEAR):
-// K doblado en equipo y en pica-pica, expected score amortiguado, y los dos
-// bonos de margen activados.
+// K doblado en equipo y en pica-pica, expected score amortiguado, los dos
+// bonos de margen activados, y sin el empujón extra de jugador nuevo.
 export const RULESET_2027: EloRuleset = {
   teamKBySize: { 1: 80, 2: 64, 3: 48 },
   picaK: 16,
   dampenExpected: true,
   picaMarginBonus: true,
   teamMarginBonus: true,
+  newPlayerMultiplier: 1,
 }
 
 // Las temporadas resetean duro cada 1° de enero (ver eloRecompute.ts), así
@@ -74,13 +80,12 @@ export function teamKFor(teamSize: number, ruleset: EloRuleset = CURRENT_RULESET
   return ruleset.teamKBySize[teamSize] ?? ruleset.teamKBySize[3]
 }
 
-const NEW_PLAYER_MULTIPLIER = 1.5
-
-// ×1,5 durante los primeros CALIBRATION_GAMES partidos de ese jugador (en
-// total, cuenten o no pica-pica), ×1 de ahí en adelante. Se aplica a cada
-// jugador por separado, tanto en el delta de equipo como en el de pica-pica.
-export function individualMultiplier(gamesPlayedBefore: number): number {
-  return gamesPlayedBefore < CALIBRATION_GAMES ? NEW_PLAYER_MULTIPLIER : 1
+// ×ruleset.newPlayerMultiplier durante los primeros CALIBRATION_GAMES
+// partidos de ese jugador (en total, cuenten o no pica-pica), ×1 de ahí en
+// adelante. Se aplica a cada jugador por separado, tanto en el delta de
+// equipo como en el de pica-pica.
+export function individualMultiplier(gamesPlayedBefore: number, ruleset: EloRuleset = CURRENT_RULESET): number {
+  return gamesPlayedBefore < CALIBRATION_GAMES ? ruleset.newPlayerMultiplier : 1
 }
 
 // El Elo se guarda como float (sin redondear) para que el error de redondeo
@@ -213,11 +218,11 @@ export function computeMatchDeltas(
   const picaDelta = new Map<string, number>()
 
   for (const id of m.teamAPlayerIds) {
-    teamDelta.set(id, kTeam * individualMultiplier(stateOf(id).gamesPlayed) * (sA - eA))
+    teamDelta.set(id, kTeam * individualMultiplier(stateOf(id).gamesPlayed, ruleset) * (sA - eA))
     picaDelta.set(id, 0)
   }
   for (const id of m.teamBPlayerIds) {
-    teamDelta.set(id, kTeam * individualMultiplier(stateOf(id).gamesPlayed) * (sB - eB))
+    teamDelta.set(id, kTeam * individualMultiplier(stateOf(id).gamesPlayed, ruleset) * (sB - eB))
     picaDelta.set(id, 0)
   }
 
@@ -247,8 +252,8 @@ export function computeMatchDeltas(
       const sI = d.scoreA > d.scoreB ? 1 : d.scoreA < d.scoreB ? 0 : 0.5
       const sJ = 1 - sI
 
-      let dA = ruleset.picaK * individualMultiplier(stateOf(d.aId).gamesPlayed) * (sI - eI)
-      let dB = ruleset.picaK * individualMultiplier(stateOf(d.bId).gamesPlayed) * (sJ - eJ)
+      let dA = ruleset.picaK * individualMultiplier(stateOf(d.aId).gamesPlayed, ruleset) * (sI - eI)
+      let dB = ruleset.picaK * individualMultiplier(stateOf(d.bId).gamesPlayed, ruleset) * (sJ - eJ)
 
       if (ruleset.picaMarginBonus) {
         const margin = d.scoreA - d.scoreB
