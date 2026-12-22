@@ -1,5 +1,4 @@
 import type { FinishedMatch } from '../types'
-import { formatDate } from './formatDate'
 
 export interface MatchDayGroup {
   label: string
@@ -8,6 +7,18 @@ export interface MatchDayGroup {
 
 function startOfDay(d: Date): number {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+}
+
+// "jueves 17 de diciembre", con el año solo si no es el actual.
+function dayLabel(date: Date, now: Date): string {
+  return date
+    .toLocaleDateString('es-AR', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: date.getFullYear() === now.getFullYear() ? undefined : 'numeric',
+    })
+    .replace(',', '')
 }
 
 // Separa el historial en tandas por día (en vez de una lista larga sin
@@ -27,7 +38,7 @@ export function groupMatchesByDay(matches: FinishedMatch[], now: Date = new Date
       last.matches.push(m)
       continue
     }
-    const label = dayStart === todayStart ? 'Hoy' : dayStart === yesterdayStart ? 'Ayer' : formatDate(m.played_at)
+    const label = dayStart === todayStart ? 'Hoy' : dayStart === yesterdayStart ? 'Ayer' : dayLabel(new Date(m.played_at), now)
     groups.push({ dayStart, label, matches: [m] })
   }
   return groups.map(({ label, matches }) => ({ label, matches }))
