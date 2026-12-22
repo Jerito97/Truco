@@ -124,9 +124,22 @@ export function TeamPicker({
         body: JSON.stringify({ name, confirm: true, requesterId: currentUserId }),
       })
       if (!res.ok) throw new Error()
-      const data = (await res.json()) as { id: string; name: string }
-      setKnown((k) => ({ ...k, [data.id]: data.name }))
-      toggle(data.id)
+      const data = (await res.json()) as { id?: string; name: string }
+      if (!data.id) throw new Error()
+      const { id } = data
+      // Si el nombre ya existía, el servidor devuelve a ese jugador en vez de
+      // crear otro: puede ser alguien que ya está elegido, acá o enfrente.
+      if (selected.includes(id)) {
+        setRegisterError(`${data.name} ya está en este equipo.`)
+        return
+      }
+      if (excludeIds.includes(id)) {
+        setRegisterError(`${data.name} ya está en otro equipo.`)
+        return
+      }
+      setKnown((k) => ({ ...k, [id]: data.name }))
+      setQuery('')
+      toggle(id)
     } catch {
       setRegisterError('No se pudo registrar. Intentá de nuevo.')
     } finally {
@@ -282,7 +295,10 @@ export function TeamPicker({
 
             <button
               type="button"
-              onClick={() => setRegisterDialogOpen(true)}
+              onClick={() => {
+                setRegisterError(null)
+                setRegisterDialogOpen(true)
+              }}
               disabled={registering || remaining === 0}
               aria-label="Registrar jugador nuevo"
               className="shrink-0 flex items-center gap-1.5 rounded-lg border px-3 text-sm font-bold disabled:opacity-30"
