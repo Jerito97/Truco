@@ -43,6 +43,15 @@
   --color-verde-600: #336b4f;
 }
 
+/* Las líneas entre filas de una lista (divide-y) las dibuja cada fila, no la
+   lista: sin esto ignoran el borderColor puesto en la lista y salen del color
+   del texto, casi blancas. */
+@layer base {
+  .divide-y > * {
+    border-color: inherit;
+  }
+}
+
 html,
 body,
 #root {

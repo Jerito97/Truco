@@ -6,7 +6,10 @@ import { formatDuration } from '../lib/formatDuration'
 import { aggregatePicaPicaRounds } from '../lib/picaPica'
 import { ScreenHeader } from './ScreenHeader'
 
-function MiniButton({
+// Grandes a propósito: en pica-pica se cargan tres duelos a la vez y a las
+// apuradas. El tamaño sigue al ancho de la pantalla para que los cuatro
+// botones de cada duelo entren también en los celulares más angostos.
+function DuelButton({
   onClick,
   variant,
   label,
@@ -23,7 +26,7 @@ function MiniButton({
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
-      className="flex items-center justify-center rounded-full w-8 h-8 text-lg font-bold select-none
+      className="flex items-center justify-center rounded-full w-[clamp(38px,12vw,46px)] h-[clamp(38px,12vw,46px)] shrink-0 text-2xl font-bold select-none
         active:scale-95 transition-transform disabled:opacity-30 border"
       style={
         variant === 'add'
@@ -62,31 +65,31 @@ function DuelCard({
   onToggleReveal: () => void
 }) {
   return (
-    <div className="rounded-xl border px-2 py-3" style={{ borderColor: 'rgba(203, 170, 106, 0.25)' }}>
+    <div className="rounded-xl border px-1 py-3" style={{ borderColor: 'rgba(203, 170, 106, 0.25)' }}>
       <div className="flex items-center justify-between">
         <div className="flex-1 text-center min-w-0">
-          <p className="text-xs mb-1.5 truncate" style={{ color: 'var(--color-paper-100)' }}>
+          <p className="text-[15px] font-bold mb-2 px-1 truncate" style={{ color: 'var(--color-paper-100)' }}>
             {aName}
           </p>
-          <div className="flex items-center justify-center gap-2">
-            <MiniButton onClick={onSubA} variant="sub" label={`Restar a ${aName}`} disabled={aScore <= 0} />
-            <span className="font-num text-xl font-bold w-6 text-center" style={{ color: 'var(--color-paper-50)' }}>
+          <div className="flex items-center justify-center gap-1.5">
+            <DuelButton onClick={onSubA} variant="sub" label={`Restar a ${aName}`} disabled={aScore <= 0} />
+            <span className="font-num text-[28px] leading-none font-bold w-9 text-center" style={{ color: 'var(--color-paper-50)' }}>
               {aScore}
             </span>
-            <MiniButton onClick={onAddA} variant="add" label={`Sumar a ${aName}`} />
+            <DuelButton onClick={onAddA} variant="add" label={`Sumar a ${aName}`} />
           </div>
         </div>
         <span className="opacity-30 text-xs px-1 shrink-0">vs</span>
         <div className="flex-1 text-center min-w-0">
-          <p className="text-xs mb-1.5 truncate" style={{ color: 'var(--color-paper-100)' }}>
+          <p className="text-[15px] font-bold mb-2 px-1 truncate" style={{ color: 'var(--color-paper-100)' }}>
             {bName}
           </p>
-          <div className="flex items-center justify-center gap-2">
-            <MiniButton onClick={onSubB} variant="sub" label={`Restar a ${bName}`} disabled={bScore <= 0} />
-            <span className="font-num text-xl font-bold w-6 text-center" style={{ color: 'var(--color-paper-50)' }}>
+          <div className="flex items-center justify-center gap-1.5">
+            <DuelButton onClick={onSubB} variant="sub" label={`Restar a ${bName}`} disabled={bScore <= 0} />
+            <span className="font-num text-[28px] leading-none font-bold w-9 text-center" style={{ color: 'var(--color-paper-50)' }}>
               {bScore}
             </span>
-            <MiniButton onClick={onAddB} variant="add" label={`Sumar a ${bName}`} />
+            <DuelButton onClick={onAddB} variant="add" label={`Sumar a ${bName}`} />
           </div>
         </div>
       </div>
@@ -152,7 +155,7 @@ export function PicaPica({
     <div className="screen-fill flex flex-col">
       <ScreenHeader title="Pica-pica" onBack={onBack} subtitle={formatDuration(elapsed)} />
 
-      <div className="flex-1 flex flex-col justify-center min-h-0 space-y-4">
+      <div className="flex-1 flex flex-col justify-center min-h-0 space-y-4 [@media(max-height:760px)]:space-y-2.5">
         {/* El marcador del partido no se toca desde acá (eso pasa en
             MatchLive): es solo para no perder de vista cómo va mientras se
             juega el pica-pica. */}
@@ -172,7 +175,7 @@ export function PicaPica({
 
         {/* Pica-pica solo es alcanzable con equipos de 3 (ver el gating en
             MatchLive.tsx y MatchSetup.tsx), así que siempre son 3 duelos. */}
-        <p className="text-sm opacity-70 text-center">Tres duelos 1 contra 1, al mismo tiempo</p>
+        <p className="text-sm opacity-70 text-center [@media(max-height:760px)]:hidden">Tres duelos 1 contra 1, al mismo tiempo</p>
 
         <div className="space-y-2.5">
           {match.pairings.map((pair, i) => (

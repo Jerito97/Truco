@@ -11,10 +11,12 @@ export function ShareResultButton({
   match,
   shareText,
   tone = 'ember',
+  label = 'Compartir resultado',
 }: {
   match: ShareableMatch
   shareText: string
   tone?: 'ember' | 'muted'
+  label?: string
 }) {
   const [pickerOpen, setPickerOpen] = useState(false)
   const [sharing, setSharing] = useState(false)
@@ -63,7 +65,7 @@ export function ShareResultButton({
         style={toneStyle}
       >
         <ShareIcon className="w-4 h-4" />
-        Compartir resultado
+        {label}
       </button>
 
       <ShareVariantPicker
