@@ -6,6 +6,7 @@ import { ShareResultButton } from './ShareResultButton'
 import type { ShareableMatch } from '../lib/shareImage'
 import { aggregatePicaPicaRounds } from '../lib/picaPica'
 import { averageEloBefore, buildEloPlayerDeltas } from '../lib/eloDisplay'
+import { winnerHeadline } from '../lib/winnerHeadline'
 import { useScrollToTop } from '../state/useScrollToTop'
 import { ScreenHeader } from './ScreenHeader'
 
@@ -14,7 +15,9 @@ export function MatchDetailScreen({ match, onBack }: { match: FinishedMatch; onB
   // Por puntaje, no por match.winner (ver MatchRow.tsx): el puntaje en
   // pantalla es la verdad que el usuario está mirando.
   const aWins = match.score_a >= match.score_b
-  const winnerName = aWins ? match.team_a_name : match.team_b_name
+  const headline = aWins
+    ? winnerHeadline(match.team_a_name, match.team_a_player_names)
+    : winnerHeadline(match.team_b_name, match.team_b_player_names)
 
   const eloDeltas = buildEloPlayerDeltas(
     match.team_a_player_ids,
@@ -47,6 +50,8 @@ export function MatchDetailScreen({ match, onBack }: { match: FinishedMatch; onB
           eyebrow={formatDate(match.played_at)}
           teamAName={match.team_a_name}
           teamBName={match.team_b_name}
+          teamAPlayerNames={match.team_a_player_names}
+          teamBPlayerNames={match.team_b_player_names}
           scoreA={match.score_a}
           scoreB={match.score_b}
           aWins={aWins}
@@ -68,7 +73,7 @@ export function MatchDetailScreen({ match, onBack }: { match: FinishedMatch; onB
 
         <ShareResultButton
           match={shareableMatch}
-          shareText={`¡Ganó ${winnerName}! ${match.score_a} - ${match.score_b}`}
+          shareText={`${headline} ${match.score_a} - ${match.score_b}`}
           tone="muted"
         />
       </div>

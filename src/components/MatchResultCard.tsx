@@ -1,7 +1,10 @@
+import type { ReactNode } from 'react'
 import type { PicaPicaRoundResult, ScoreEvent } from '../types'
-import { ClockIcon, TrophyIcon } from './icons'
+import { ClockIcon } from './icons'
 import { aggregatePicaPicaRounds } from '../lib/picaPica'
 import { formatDuration } from '../lib/formatDuration'
+import { joinNames } from '../lib/joinNames'
+import { winnerHeadline } from '../lib/winnerHeadline'
 import { MatchProgressionChart } from './MatchProgressionChart'
 import { SunEmblem } from './SunEmblem'
 
@@ -9,6 +12,15 @@ const LOST_COLOR = '#d9695f'
 
 function signed(n: number): string {
   return n > 0 ? `+${n}` : String(n)
+}
+
+// Quiénes jugaron, debajo del nombre del equipo. En un 1 contra 1 el equipo ya
+// se llama como el jugador (ver MatchSetup): ahí no se repite.
+function TeamPlayers({ teamName, playerNames }: { teamName: string; playerNames: string[] }) {
+  const names = joinNames(playerNames)
+  return (
+    <p className="text-xs opacity-70 mt-1.5 w-full text-balance wrap-break-word">{names === teamName ? '' : names}</p>
+  )
 }
 
 // La tarjeta de resultado de un partido terminado: la usan tanto el resumen
@@ -20,6 +32,8 @@ export function MatchResultCard({
   eyebrow,
   teamAName,
   teamBName,
+  teamAPlayerNames,
+  teamBPlayerNames,
   scoreA,
   scoreB,
   aWins,
@@ -29,10 +43,13 @@ export function MatchResultCard({
   picaPicaRounds,
   durationSeconds,
   scoreEvents,
+  actions,
 }: {
   eyebrow: string
   teamAName: string
   teamBName: string
+  teamAPlayerNames: string[]
+  teamBPlayerNames: string[]
   scoreA: number
   scoreB: number
   aWins: boolean
@@ -42,31 +59,35 @@ export function MatchResultCard({
   picaPicaRounds: PicaPicaRoundResult[]
   durationSeconds: number | null
   scoreEvents: ScoreEvent[]
+  // Botones que van pegados al resultado, antes del gráfico y del resto del
+  // detalle, para no tener que bajar hasta el final a buscarlos.
+  actions?: ReactNode
 }) {
-  const winnerName = aWins ? teamAName : teamBName
+  const headline = aWins ? winnerHeadline(teamAName, teamAPlayerNames) : winnerHeadline(teamBName, teamBPlayerNames)
   const picaPicaDiff = picaPicaTotalA - picaPicaTotalB
   const picaPicaTotals = aggregatePicaPicaRounds(picaPicaRounds)
   const hasStatsRow = picaPicaPlayed || durationSeconds != null
 
   return (
     <>
-      <div className="rounded-2xl p-6 text-center border" style={{ borderColor: 'var(--color-ember-600)' }}>
-        <TrophyIcon className="w-12 h-12 mx-auto mb-3" style={{ color: 'var(--color-ember-500)' }} />
+      <div className="rounded-2xl p-5 text-center border" style={{ borderColor: 'var(--color-ember-600)' }}>
         <span
           className="inline-block px-4 py-1 rounded-full border text-[11px] font-bold tracking-widest uppercase mb-3"
           style={{ borderColor: 'rgba(203, 170, 106, 0.4)', color: 'var(--color-paper-100)' }}
         >
           {eyebrow}
         </span>
-        <h2 className="font-poster text-3xl mb-4" style={{ color: 'var(--color-ember-500)' }}>
-          ¡Ganó {winnerName}!
+        <h2 className={`font-poster mb-4 text-balance wrap-break-word ${headline.length > 32 ? 'text-lg' : 'text-2xl'}`} style={{ color: 'var(--color-ember-500)' }}>
+          {headline}
         </h2>
 
-        <div className="relative grid grid-cols-2 gap-4">
+        {/* Las dos columnas comparten filas (subgrid): si los nombres de un
+            equipo ocupan más renglones, los puntajes quedan igual a la par. */}
+        <div className="relative grid grid-cols-2 gap-x-4">
           <SunEmblem className="absolute left-1/2 top-2 -translate-x-1/2 w-6 h-6" />
-          <div>
+          <div className="row-span-4 grid grid-rows-subgrid justify-items-center min-w-0">
             <div
-              className="inline-block font-poster text-lg truncate rounded-full border px-2.5"
+              className="max-w-full font-poster text-lg truncate rounded-full border px-2.5"
               style={{
                 color: 'var(--color-paper-50)',
                 backgroundColor: 'var(--color-wood-700)',
@@ -75,6 +96,7 @@ export function MatchResultCard({
             >
               {teamAName}
             </div>
+            <TeamPlayers teamName={teamAName} playerNames={teamAPlayerNames} />
             <div className="font-num text-5xl font-bold mt-1.5" style={{ color: 'var(--color-paper-50)' }}>
               {scoreA}
             </div>
@@ -87,9 +109,9 @@ export function MatchResultCard({
               </span>
             )}
           </div>
-          <div>
+          <div className="row-span-4 grid grid-rows-subgrid justify-items-center min-w-0">
             <div
-              className="inline-block font-poster text-lg truncate rounded-full border px-2.5"
+              className="max-w-full font-poster text-lg truncate rounded-full border px-2.5"
               style={{
                 color: 'var(--color-paper-50)',
                 backgroundColor: 'var(--color-wood-700)',
@@ -98,6 +120,7 @@ export function MatchResultCard({
             >
               {teamBName}
             </div>
+            <TeamPlayers teamName={teamBName} playerNames={teamBPlayerNames} />
             <div className="font-num text-5xl font-bold mt-1.5" style={{ color: 'var(--color-paper-50)' }}>
               {scoreB}
             </div>
@@ -145,6 +168,8 @@ export function MatchResultCard({
           </div>
         )}
       </div>
+
+      {actions}
 
       <MatchProgressionChart
         teamAName={teamAName}

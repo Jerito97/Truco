@@ -43,8 +43,13 @@ describe('groupMatchesByDay', () => {
   it('etiqueta "Hoy" y "Ayer" para los últimos dos días, y la fecha para el resto', () => {
     const matches = [match('2026-11-25T09:00:00'), match('2026-11-24T09:00:00'), match('2026-11-20T09:00:00')]
     const groups = groupMatchesByDay(matches, NOW)
-    expect(groups.map((g) => g.label)).toEqual(['Hoy', 'Ayer', '20/11/2026'])
+    expect(groups.map((g) => g.label)).toEqual(['Hoy', 'Ayer', 'viernes 20 de noviembre'])
     expect(groups.every((g) => g.matches.length === 1)).toBe(true)
+  })
+
+  it('agrega el año cuando el partido no es del año actual', () => {
+    const groups = groupMatchesByDay([match('2026-12-17T21:00:00')], new Date('2027-01-05T12:00:00'))
+    expect(groups[0].label).toBe('jueves 17 de diciembre de 2026')
   })
 
   it('separa en grupos distintos aunque no sean contiguos en el array (días intercalados)', () => {
