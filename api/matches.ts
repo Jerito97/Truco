@@ -4,6 +4,7 @@ import { ensureSchema } from './_lib/ensureSchema.js'
 import { recomputeElo } from './_lib/eloRecompute.js'
 import { roundElo, validateMatchInput, type EloDuel, type EloRound } from './_lib/elo.js'
 import { getUserGroupId } from './_lib/requireAdmin.js'
+import { seasonYearOf } from './_lib/seasonYear.js'
 import { UUID_RE } from './_lib/validation.js'
 import { isValidMatchId, isValidMatchMessageContent, MATCH_MESSAGE_MAX_LENGTH } from './_lib/matchChat.js'
 
@@ -63,6 +64,16 @@ import {
 } from './_lib/tournament.js'
 
 const MAX_TOURNAMENT_TEAMS = 8
+
+// Tope de la lista de partidos. El Perfil, las Estadísticas y los cara a cara
+// se cuentan en la app a partir de esta lista, así que tiene que alcanzar para
+// TODO el historial: con un tope bajo los números se clavan ahí. Está solo
+// para que la respuesta no pase el máximo que deja mandar Vercel (4,5 MB).
+const MATCH_LIST_LIMIT = 700
+
+// Un partido jugado sin señal se puede subir días después. Más viejo que
+// esto es más probable que sea un dato roto que un partido de verdad.
+const MAX_FINISHED_SECONDS_AGO = 60 * 24 * 3600
 
 // Los torneos comparten este archivo con los partidos (en vez de un
 // api/tournaments.ts aparte) para no sumar una función serverless más: el
@@ -265,6 +276,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       picaPicaTotalB,
       picaPicaRounds,
       durationSeconds,
+      finishedSecondsAgo,
       scoreEvents,
       tournamentId,
       tournamentRound,
@@ -355,6 +367,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     const groupId = playerGroups.rows[0].group_id
 
+    // La fecha del partido es cuándo se terminó, no cuándo llegó acá (si se
+    // jugó sin señal puede pasar mucho en el medio). Viene como "hace cuántos
+    // segundos" y no como fecha para no depender de que el celular tenga bien
+    // la hora. Las versiones viejas de la app no lo mandan: queda en ahora.
+    const secondsAgo =
+      typeof finishedSecondsAgo === 'number' && finishedSecondsAgo >= 0 && finishedSecondsAgo <= MAX_FINISHED_SECONDS_AGO
+        ? finishedSecondsAgo
+        : 0
+
     const result = await pool.query(
       `insert into matches (
         client_id,
@@ -363,8 +384,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         team_a_player_names, team_b_player_names,
         score_a, score_b, winner,
         pica_pica_played, pica_pica_total_a, pica_pica_total_b, pica_pica_rounds,
-        duration_seconds, score_events, recorded_by_user_id, group_id
-      ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16::jsonb,$17,$18)
+        duration_seconds, score_events, recorded_by_user_id, group_id, played_at
+      ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16::jsonb,$17,$18,now() - make_interval(secs => $19))
       on conflict (client_id) where client_id is not null
         do update set client_id = excluded.client_id
       returning id, played_at`,
@@ -387,6 +408,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         JSON.stringify(Array.isArray(scoreEvents) ? scoreEvents : []),
         recordedByUserId || null,
         groupId,
+        secondsAgo,
       ],
     )
 
@@ -422,14 +444,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
     }
 
-    // El Elo de toda la temporada actual se recalcula de nuevo (no hay forma
+    // El Elo de toda la temporada del partido (casi siempre la actual, salvo
+    // que se haya jugado en diciembre y subido en enero) se recalcula de nuevo (no hay forma
     // de actualizarlo de forma incremental: ver api/_lib/eloRecompute.ts). Si
     // esto falla no hacemos fallar el guardado del partido en sí, que ya
     // quedó persistido: el próximo partido (o un recálculo manual) lo va a
     // corregir solo.
     let elo: unknown[] = []
     try {
-      await recomputeElo(pool, groupId)
+      await recomputeElo(pool, groupId, seasonYearOf(result.rows[0].played_at))
       const eloResult = await pool.query(
         `select user_id, elo_before, elo_team_delta, elo_pica_delta, elo_after
          from match_elo where match_id = $1`,
@@ -674,7 +697,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
            and (($2 = any(team_a_player_ids) and $3 = any(team_b_player_ids))
             or ($2 = any(team_b_player_ids) and $3 = any(team_a_player_ids)))
          order by played_at desc
-         limit 50`,
+         limit ${MATCH_LIST_LIMIT}`,
         [groupId, player, against],
       )
     } else if (filterId) {
@@ -683,13 +706,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
          where group_id = $1
            and ($2 = any(team_a_player_ids) or $2 = any(team_b_player_ids))
          order by played_at desc
-         limit 50`,
+         limit ${MATCH_LIST_LIMIT}`,
         [groupId, filterId],
       )
     } else {
-      result = await pool.query('select * from matches where group_id = $1 order by played_at desc limit 50', [
-        groupId,
-      ])
+      result = await pool.query(
+        `select * from matches where group_id = $1 order by played_at desc limit ${MATCH_LIST_LIMIT}`,
+        [groupId],
+      )
     }
 
     // El Elo de cada partido va aparte (una sola consulta para todos, no

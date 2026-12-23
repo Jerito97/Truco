@@ -3,6 +3,7 @@
 // Separado de elo.ts porque esto no toca el cálculo de Elo en sí: solo
 // agrega lo que ya quedó calculado y guardado por recomputeElo.
 
+import { toArgentina } from './seasonYear.js'
 import { aggregateMatchPicaPica, CALIBRATION_GAMES, eloTierFromRating, roundElo, type EloRound, type EloTier } from './elo.js'
 import { computeStreaks } from '../streaks.js'
 
@@ -488,9 +489,10 @@ export function computeFunFacts(
   const byMonth = new Map<number, number>()
   const byDay = new Map<string, number>()
   for (const m of matches) {
-    const month = new Date(m.playedAt).getUTCMonth()
+    const playedLocal = toArgentina(m.playedAt)
+    const month = playedLocal.getUTCMonth()
     byMonth.set(month, (byMonth.get(month) ?? 0) + 1)
-    const day = m.playedAt.slice(0, 10)
+    const day = playedLocal.toISOString().slice(0, 10)
     byDay.set(day, (byDay.get(day) ?? 0) + 1)
   }
   let busiestMonth: { month: number; count: number } | null = null

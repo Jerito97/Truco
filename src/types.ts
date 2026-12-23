@@ -112,6 +112,10 @@ export interface ActiveMatch {
   // necesariamente uno de los jugadores). Solo para auditoría en el panel de
   // administrador — ver api/_lib/ensureSchema.ts.
   recordedByUserId?: string
+  // Presente cuando el servidor ya confirmó que guardó este partido
+  // terminado, con el Elo que devolvió: así, si la app se cierra y se abre en
+  // el resumen, no hace falta volver a mandarlo.
+  saved?: { elo: MatchEloRow[] | null }
 }
 
 // Un comentario del chat de un partido EN VIVO (ver match_messages en

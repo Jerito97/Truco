@@ -4,6 +4,7 @@ import { roundElo } from './_lib/elo.js'
 import { ensureSchema } from './_lib/ensureSchema.js'
 import { getUserGroupId } from './_lib/requireAdmin.js'
 import { computeFunFacts, computeSeasonSummary, type SeasonEloRow, type SeasonMatchRow } from './_lib/season.js'
+import { seasonStart, seasonYearOf } from './_lib/seasonYear.js'
 import { UUID_RE } from './_lib/validation.js'
 import { computeStreaks } from './streaks.js'
 
@@ -60,11 +61,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // 12 funciones serverless de Vercel Hobby).
   if (req.query.seasons === '1') {
     const result = await pool.query<{ year: number }>(
-      `select distinct extract(year from played_at)::int as year
+      `select distinct extract(year from played_at at time zone 'America/Argentina/Buenos_Aires')::int as year
        from matches
-       where group_id = $1 and played_at < date_trunc('year', now())
+       where group_id = $1 and played_at < $2
        order by year desc`,
-      [groupId],
+      [groupId, seasonStart(seasonYearOf(new Date())).toISOString()],
     )
     res.status(200).json(result.rows.map((r) => r.year))
     return
@@ -76,8 +77,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const seasonParam = typeof req.query.season === 'string' ? req.query.season : ''
   if (/^\d{4}$/.test(seasonParam)) {
     const year = Number(seasonParam)
-    const start = new Date(Date.UTC(year, 0, 1)).toISOString()
-    const end = new Date(Date.UTC(year + 1, 0, 1)).toISOString()
+    const start = seasonStart(year).toISOString()
+    const end = seasonStart(year + 1).toISOString()
     const seasonUserId = UUID_RE.test(userId) ? userId : undefined
 
     const matchesResult = await pool.query<{

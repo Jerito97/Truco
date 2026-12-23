@@ -1,5 +1,6 @@
 import type { Pool } from 'pg'
 import { recomputeEloHistory, rulesetForYear, type EloMatchInput, type EloMatchPlayerRow, type EloRound } from './elo.js'
+import { seasonStart, seasonYearOf } from './seasonYear.js'
 import { computeTiers, type TierPlayerInput } from './tier.js'
 
 interface MatchRow {
@@ -56,9 +57,9 @@ export interface EloRecomputeSummary {
 
 // Recalcula el Elo de UNA temporada (un año calendario) de UN grupo desde
 // cero y reemplaza lo que había guardado de esos partidos. No se puede
-// actualizar de forma incremental: played_at lo pone el servidor al
-// insertar, y la cola de sincronización offline puede subir un partido
-// viejo después de uno más nuevo, así que solo recorriendo todos los
+// actualizar de forma incremental: la cola de sincronización offline puede
+// subir un partido viejo (con la fecha en que se jugó, ver
+// api/matches.ts) después de uno más nuevo, así que solo recorriendo todos los
 // partidos del año en orden cronológico el antes/después de cada fila
 // queda bien.
 //
@@ -75,11 +76,11 @@ export interface EloRecomputeSummary {
 // 1000" (si no, un recálculo de un grupo reiniciaría el Elo en vivo de
 // gente de otros grupos que ni jugó nada este año en este grupo).
 export async function recomputeElo(pool: Pool, groupId: string, year?: number): Promise<EloRecomputeSummary> {
-  const currentYear = new Date().getUTCFullYear()
+  const currentYear = seasonYearOf(new Date())
   const targetYear = year ?? currentYear
   const isCurrentSeason = targetYear === currentYear
-  const start = new Date(Date.UTC(targetYear, 0, 1)).toISOString()
-  const end = new Date(Date.UTC(targetYear + 1, 0, 1)).toISOString()
+  const start = seasonStart(targetYear).toISOString()
+  const end = seasonStart(targetYear + 1).toISOString()
 
   const matchesResult = await pool.query<MatchRow>(
     `select id, team_a_player_ids, team_b_player_ids, winner, score_a, score_b, pica_pica_rounds, played_at
@@ -166,13 +167,23 @@ export async function recomputeElo(pool: Pool, groupId: string, year?: number): 
       'delete from match_elo where match_id = any($1::uuid[])',
       [matchesResult.rows.map((m) => m.id)],
     )
-    for (const row of rows) {
-      await client.query(
-        `insert into match_elo (match_id, user_id, elo_before, elo_team_delta, elo_pica_delta, elo_after, group_id)
-         values ($1, $2, $3, $4, $5, $6, $7)`,
-        [row.matchId, row.userId, row.eloBefore, row.eloTeamDelta, row.eloPicaDelta, row.eloAfter, groupId],
-      )
-    }
+    // Todas las filas en una sola consulta: son 6 por partido de 3 contra 3, y
+    // de a una guardar un partido se iba haciendo más lento con cada partido
+    // que se sumaba a la temporada.
+    await client.query(
+      `insert into match_elo (match_id, user_id, elo_before, elo_team_delta, elo_pica_delta, elo_after, group_id)
+       select t.*, $7::uuid
+       from unnest($1::uuid[], $2::uuid[], $3::float8[], $4::float8[], $5::float8[], $6::float8[]) as t`,
+      [
+        rows.map((r) => r.matchId),
+        rows.map((r) => r.userId),
+        rows.map((r) => r.eloBefore),
+        rows.map((r) => r.eloTeamDelta),
+        rows.map((r) => r.eloPicaDelta),
+        rows.map((r) => r.eloAfter),
+        groupId,
+      ],
+    )
 
     await client.query('commit')
   } catch (err) {

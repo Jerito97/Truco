@@ -200,7 +200,7 @@ export function FunFactsScreen({
               {f.busiestDay && (
                 <FactCard
                   icon={<MoonIcon className={ICON_CLASS} style={ICON_STYLE} />}
-                  stat={formatDate(`${f.busiestDay.date}T00:00:00Z`)}
+                  stat={formatDate(`${f.busiestDay.date}T00:00:00`)}
                   detail={`Fue la noche con más partidos jugados de una sola tanda: ${f.busiestDay.count}.`}
                 />
               )}
