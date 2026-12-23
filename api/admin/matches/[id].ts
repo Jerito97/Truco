@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getPool } from '../../_lib/db.js'
 import { ensureSchema } from '../../_lib/ensureSchema.js'
 import { recomputeElo } from '../../_lib/eloRecompute.js'
+import { seasonYearOf } from '../../_lib/seasonYear.js'
 import { requireGroupAdmin } from '../../_lib/requireAdmin.js'
 import { UUID_RE } from '../../_lib/validation.js'
 import { logAdminAction } from '../../_lib/auditLog.js'
@@ -213,7 +214,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // archivo, sin tocar el Elo en vivo de nadie) si el partido editado es
     // viejo.
     try {
-      await recomputeElo(pool, groupId, new Date(updated.rows[0].played_at).getUTCFullYear())
+      await recomputeElo(pool, groupId, seasonYearOf(updated.rows[0].played_at))
     } catch (err) {
       console.error('No se pudo recalcular el Elo después de editar el partido', err)
     }
@@ -265,7 +266,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // ser una ya cerrada, si el partido borrado era viejo).
     if (deleted.rows.length > 0) {
       try {
-        await recomputeElo(pool, groupId, new Date(deleted.rows[0].played_at).getUTCFullYear())
+        await recomputeElo(pool, groupId, seasonYearOf(deleted.rows[0].played_at))
       } catch (err) {
         console.error('No se pudo recalcular el Elo después de borrar el partido', err)
       }

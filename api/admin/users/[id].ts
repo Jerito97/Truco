@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getPool } from '../../_lib/db.js'
 import { ensureSchema } from '../../_lib/ensureSchema.js'
 import { recomputeElo } from '../../_lib/eloRecompute.js'
+import { seasonYearOf } from '../../_lib/seasonYear.js'
 import { requireGroupAdmin } from '../../_lib/requireAdmin.js'
 import { UUID_RE } from '../../_lib/validation.js'
 import { logAdminAction } from '../../_lib/auditLog.js'
@@ -247,7 +248,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // números viejos, ya calculados como si siguieran siendo dos personas
       // distintas.
       const affectedYears = [
-        ...new Set(matchesResult.rows.map((m: { played_at: string }) => new Date(m.played_at).getUTCFullYear())),
+        ...new Set(matchesResult.rows.map((m: { played_at: string }) => seasonYearOf(m.played_at))),
       ]
 
       await client.query('delete from users where id = $1', [fromUserId])

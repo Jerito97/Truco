@@ -124,8 +124,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return
   }
 
-  // Traemos TODO el historial del jugador (no los últimos 50 que usa el
-  // historial general) porque la mejor racha puede estar en cualquier
+  // Traemos TODO el historial del jugador porque la mejor racha puede estar en cualquier
   // punto: no alcanza con mirar solo los partidos más recientes.
   const result = await pool.query(
     `select winner, team_a_player_ids

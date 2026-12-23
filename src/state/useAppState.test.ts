@@ -338,4 +338,27 @@ describe('useAppState', () => {
       expect(body.tournamentId).toBeUndefined()
     })
   })
+
+  it('un partido ya guardado no se vuelve a mandar al reabrir la app, y conserva su Elo', async () => {
+    const elo = [{ user_id: 'a1', elo_before: 1000, elo_team_delta: 12, elo_pica_delta: 0, elo_after: 1012 }]
+    const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify({ id: 'm1', elo }), { status: 201 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const first = renderHook(() => useAppState())
+    act(() => first.result.current.startMatch(setup))
+    act(() => {
+      for (let i = 0; i < TARGET_SCORE; i++) first.result.current.addPoint('A')
+    })
+    act(() => first.result.current.confirmFinish())
+    await waitFor(() => expect(first.result.current.eloForActiveMatch).toEqual(elo))
+    expect(first.result.current.isSyncPending).toBe(false)
+    first.unmount()
+
+    fetchMock.mockClear()
+    const second = renderHook(() => useAppState())
+    await act(async () => {})
+    expect(second.result.current.activeMatch?.status).toBe('finished')
+    expect(second.result.current.eloForActiveMatch).toEqual(elo)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
 })

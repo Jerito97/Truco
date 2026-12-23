@@ -41,7 +41,7 @@ describe('useSyncQueue', () => {
       result.current.enqueue('match-elo', { teamAName: 'Nosotros' })
     })
 
-    await waitFor(() => expect(result.current.eloByLocalId['match-elo']).toEqual(elo))
+    await waitFor(() => expect(result.current.savedByLocalId['match-elo']).toEqual({ elo }))
   })
 
   it('si el POST falla (sin señal), el partido se queda pendiente para reintentar', async () => {
@@ -98,5 +98,60 @@ describe('useSyncQueue', () => {
 
     resolveFetch(new Response(null, { status: 201 }))
     await waitFor(() => expect(result.current.pendingIds).toEqual([]))
+  })
+
+  it('un partido que se encola mientras se está subiendo otro también se manda', async () => {
+    const resolvers: ((v: Response) => void)[] = []
+    const fetchMock = vi.fn().mockImplementation(() => new Promise<Response>((resolve) => resolvers.push(resolve)))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const { result } = renderHook(() => useSyncQueue())
+    act(() => {
+      result.current.enqueue('match-4', { teamAName: 'A' })
+    })
+    act(() => {
+      result.current.enqueue('match-5', { teamAName: 'B' })
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    resolvers[0](new Response(null, { status: 201 }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+    resolvers[1](new Response(null, { status: 201 }))
+    await waitFor(() => expect(result.current.pendingIds).toEqual([]))
+  })
+
+  it('reintenta lo pendiente al volver a la app, sin depender del aviso de conexión', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(new Response(null, { status: 201 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const { result } = renderHook(() => useSyncQueue())
+    act(() => {
+      result.current.enqueue('match-6', { teamAName: 'A' })
+    })
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await waitFor(() => expect(result.current.pendingIds).toEqual([]))
+  })
+
+  it('manda hace cuánto terminó el partido, para que no quede con la fecha en que volvió la señal', async () => {
+    const twoHoursAgo = new Date(Date.now() - 2 * 3600 * 1000).toISOString()
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify([{ localId: 'offline', finishedAt: twoHoursAgo, payload: { teamAName: 'A' } }]),
+    )
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 201 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderHook(() => useSyncQueue())
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body as string)
+    expect(body.finishedSecondsAgo).toBeGreaterThanOrEqual(7200)
+    expect(body.finishedSecondsAgo).toBeLessThan(7260)
   })
 })

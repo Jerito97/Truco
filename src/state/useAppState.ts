@@ -78,7 +78,7 @@ function confirmIfNeeded(match: ActiveMatch): ActiveMatch {
 
 export function useAppState(currentUserId?: string) {
   const [state, setState] = useState<AppState>(() => loadState())
-  const { enqueue, pendingIds, eloByLocalId } = useSyncQueue()
+  const { enqueue, pendingIds, savedByLocalId } = useSyncQueue()
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
@@ -87,13 +87,15 @@ export function useAppState(currentUserId?: string) {
   // En cuanto un partido queda "finished" se manda a la cola de sincronización
   // (funciona con o sin señal: si falla, useSyncQueue lo reintenta solo). El
   // enqueue de acá adentro es idempotente por id, así que no importa si este
-  // efecto se dispara de nuevo para el mismo partido ya terminado.
+  // efecto se dispara de nuevo para el mismo partido ya terminado. Una vez
+  // confirmado (m.saved) no se manda más: si no, abrir la app en el resumen
+  // de un partido que el admin ya borró lo volvía a crear.
   // useLayoutEffect (no useEffect) para que "isSyncPending" ya sea correcto
   // en el primer pintado tras terminar el partido, en vez de arrancar en
   // false por un frame hasta que el efecto encole y actualice pendingIds.
   useLayoutEffect(() => {
     const m = state.activeMatch
-    if (!m || m.status !== 'finished') return
+    if (!m || m.status !== 'finished' || m.saved) return
     const winner = m.scoreA >= TARGET_SCORE ? 'A' : 'B'
     const durationSeconds = m.finishedAt
       ? Math.max(0, Math.round((new Date(m.finishedAt).getTime() - new Date(m.startedAt).getTime()) / 1000))
@@ -106,32 +108,44 @@ export function useAppState(currentUserId?: string) {
           tournamentWinnerIndex: winner === 'A' ? m.tournamentContext.teamAIndex : m.tournamentContext.teamBIndex,
         }
       : {}
-    enqueue(m.id, {
-      teamAName: m.teamAName,
-      teamBName: m.teamBName,
-      teamAPlayerIds: m.teamAPlayerIds,
-      teamBPlayerIds: m.teamBPlayerIds,
-      teamAPlayerNames: m.teamAPlayerNames,
-      teamBPlayerNames: m.teamBPlayerNames,
-      scoreA: m.scoreA,
-      scoreB: m.scoreB,
-      winner,
-      picaPicaPlayed: m.picaPicaRounds > 0,
-      picaPicaTotalA: m.picaPicaTotalA,
-      picaPicaTotalB: m.picaPicaTotalB,
-      picaPicaRounds: m.picaPicaRoundsHistory,
-      durationSeconds,
-      scoreEvents: m.scoreEvents,
-      recordedByUserId: m.recordedByUserId,
-      ...tournamentFields,
-    })
+    enqueue(
+      m.id,
+      {
+        teamAName: m.teamAName,
+        teamBName: m.teamBName,
+        teamAPlayerIds: m.teamAPlayerIds,
+        teamBPlayerIds: m.teamBPlayerIds,
+        teamAPlayerNames: m.teamAPlayerNames,
+        teamBPlayerNames: m.teamBPlayerNames,
+        scoreA: m.scoreA,
+        scoreB: m.scoreB,
+        winner,
+        picaPicaPlayed: m.picaPicaRounds > 0,
+        picaPicaTotalA: m.picaPicaTotalA,
+        picaPicaTotalB: m.picaPicaTotalB,
+        picaPicaRounds: m.picaPicaRoundsHistory,
+        durationSeconds,
+        scoreEvents: m.scoreEvents,
+        recordedByUserId: m.recordedByUserId,
+        ...tournamentFields,
+      },
+      m.finishedAt,
+    )
   }, [state.activeMatch, enqueue])
+
+  useEffect(() => {
+    setState((s) => {
+      const m = s.activeMatch
+      const saved = m ? savedByLocalId[m.id] : undefined
+      return m && saved && !m.saved ? { ...s, activeMatch: { ...m, saved } } : s
+    })
+  }, [savedByLocalId])
 
   const isSyncPending = Boolean(
     state.activeMatch && state.activeMatch.status === 'finished' && pendingIds.includes(state.activeMatch.id),
   )
 
-  const eloForActiveMatch = state.activeMatch ? eloByLocalId[state.activeMatch.id] ?? null : null
+  const eloForActiveMatch = state.activeMatch?.saved?.elo ?? null
 
   const startMatch = useCallback(
     (setup: {
