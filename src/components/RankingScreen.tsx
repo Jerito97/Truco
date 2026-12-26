@@ -99,11 +99,7 @@ export function RankingScreen({ currentUser, onBack }: { currentUser: User; onBa
         <button
           type="button"
           onClick={() => setSortMode('elo')}
-          className="py-2 rounded-lg font-bold text-sm border"
-          style={{
-            borderColor: sortMode === 'elo' ? 'var(--color-ember-600)' : 'var(--color-wood-600)',
-            color: sortMode === 'elo' ? 'var(--color-ember-500)' : 'var(--color-paper-100)',
-          }}
+          className={`py-2.5 rounded-xl font-bold text-sm ${sortMode === 'elo' ? 'btn-oro' : 'btn-madera'}`}
         >
           {SORT_LABEL.elo}
         </button>
@@ -115,11 +111,7 @@ export function RankingScreen({ currentUser, onBack }: { currentUser: User; onBa
                 key={m}
                 type="button"
                 onClick={() => setSortMode(m)}
-                className="py-2 rounded-lg font-bold text-sm border"
-                style={{
-                  borderColor: sortMode === m ? 'var(--color-ember-600)' : 'var(--color-wood-600)',
-                  color: sortMode === m ? 'var(--color-ember-500)' : 'var(--color-paper-100)',
-                }}
+                className={`py-2.5 rounded-xl font-bold text-sm ${sortMode === m ? 'btn-oro' : 'btn-madera'}`}
               >
                 {SORT_LABEL[m]}
               </button>
@@ -129,7 +121,7 @@ export function RankingScreen({ currentUser, onBack }: { currentUser: User; onBa
 
       <div className="flex-1 flex flex-col gap-4 min-h-0" style={{ justifyContent: 'safe center' }}>
         {error && (
-          <p className="text-sm text-center py-4" style={{ color: '#d9695f' }}>
+          <p className="text-sm text-center py-4" style={{ color: '#ef8a7e' }}>
             No se pudo cargar el ranking.
           </p>
         )}
@@ -142,8 +134,7 @@ export function RankingScreen({ currentUser, onBack }: { currentUser: User; onBa
           <button
             type="button"
             onClick={goToMyRow}
-            className="w-full rounded-xl border px-4 py-2.5 flex items-center justify-between"
-            style={{ borderColor: 'var(--color-ember-600)', backgroundColor: 'rgba(203, 170, 106, 0.08)' }}
+            className="btn-madera w-full rounded-xl px-4 py-3 flex items-center justify-between"
           >
             <span className="text-sm font-bold" style={{ color: 'var(--color-paper-50)' }}>
               Tu posición: #{myIndex + 1}
@@ -157,7 +148,7 @@ export function RankingScreen({ currentUser, onBack }: { currentUser: User; onBa
         )}
 
         {!error && sortedRows !== null && sortedRows.length > 0 && (
-          <div className="divide-y" style={{ borderColor: 'rgba(203, 170, 106, 0.15)' }}>
+          <div className="panel divide-y rounded-2xl px-4">
             {sortedRows.map((r, i) => {
             const pct = Math.round((r.won / r.played) * 100)
             const isMe = r.id === currentUser.id
@@ -186,7 +177,7 @@ export function RankingScreen({ currentUser, onBack }: { currentUser: User; onBa
                 onClick={() => setSelected({ id: r.id, name: r.name })}
                 className="w-full flex items-center gap-3 py-3 text-left"
               >
-                <span className="text-sm w-6 text-center shrink-0 opacity-70">{MEDALS[i] ?? i + 1}</span>
+                <span className={`w-7 text-center shrink-0 ${i < 3 ? 'text-xl' : 'text-sm opacity-70'}`}>{MEDALS[i] ?? i + 1}</span>
                 <span
                   className="flex-1 truncate font-bold"
                   style={{ color: isMe ? 'var(--color-ember-500)' : 'var(--color-paper-100)' }}

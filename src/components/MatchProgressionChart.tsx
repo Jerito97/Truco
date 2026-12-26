@@ -76,7 +76,7 @@ export function MatchProgressionChart({
   const hoverX = hoverT != null ? mapX(hoverT, duration) : null
 
   return (
-    <div className="rounded-2xl p-4 border" style={{ borderColor: 'rgba(203, 170, 106, 0.25)' }}>
+    <div className="panel rounded-2xl p-4">
       <h3 className="font-poster text-lg mb-2 text-center" style={{ color: 'var(--color-ember-500)' }}>
         Progresión
       </h3>

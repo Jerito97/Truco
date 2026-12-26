@@ -127,12 +127,7 @@ export function TournamentSetup({
         value={name}
         onChange={(e) => setName(e.target.value)}
         placeholder="Nombre del torneo (ej: Asado de fin de año)"
-        className="w-full rounded-xl px-4 py-3 border outline-none font-poster text-lg"
-        style={{
-          borderColor: 'rgba(203, 170, 106, 0.35)',
-          backgroundColor: 'rgba(0,0,0,0.2)',
-          color: 'var(--color-paper-50)',
-        }}
+        className="campo w-full rounded-xl px-4 py-3 outline-none font-poster text-lg"
       />
 
       <div className="grid grid-cols-3 gap-2">
@@ -141,11 +136,7 @@ export function TournamentSetup({
             key={size}
             type="button"
             onClick={() => changeTeamSize(size)}
-            className="py-2 rounded-lg font-bold border text-sm"
-            style={{
-              borderColor: teamSize === size ? 'var(--color-ember-600)' : 'var(--color-wood-600)',
-              color: teamSize === size ? 'var(--color-ember-500)' : 'var(--color-paper-100)',
-            }}
+            className={`py-2 rounded-lg font-bold text-sm ${teamSize === size ? 'btn-oro' : 'btn-madera'}`}
           >
             {size} vs {size}
           </button>
@@ -154,7 +145,7 @@ export function TournamentSetup({
 
       <div className="space-y-3">
         {teams.map((t, i) => (
-          <div key={i} className="rounded-2xl border px-4 py-4" style={{ borderColor: 'rgba(203, 170, 106, 0.3)' }}>
+          <div key={i} className="panel rounded-2xl px-4 py-4">
             <div className="flex items-center gap-2 mb-3">
               <input
                 value={t.name}
@@ -194,8 +185,7 @@ export function TournamentSetup({
           <button
             type="button"
             onClick={addTeam}
-            className="w-full flex items-center justify-center gap-2 rounded-2xl border px-4 py-3 text-sm font-bold"
-            style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+            className="btn-madera w-full flex items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-bold"
           >
             <PlusIcon className="w-4 h-4" />
             Agregar equipo
@@ -214,11 +204,7 @@ export function TournamentSetup({
                 key={f}
                 type="button"
                 onClick={() => setFormatOverride(f)}
-                className="py-2.5 rounded-lg font-bold text-sm border"
-                style={{
-                  borderColor: format === f ? 'var(--color-ember-600)' : 'var(--color-wood-600)',
-                  color: format === f ? 'var(--color-ember-500)' : 'var(--color-paper-100)',
-                }}
+                className={`py-2.5 rounded-lg font-bold text-sm ${format === f ? 'btn-oro' : 'btn-madera'}`}
               >
                 {FORMAT_LABEL[f]}
               </button>
@@ -231,7 +217,7 @@ export function TournamentSetup({
       )}
 
       {createError && (
-        <p className="text-sm text-center" style={{ color: '#d9695f' }}>
+        <p className="text-sm text-center" style={{ color: '#ef8a7e' }}>
           {createError}
         </p>
       )}
@@ -240,12 +226,7 @@ export function TournamentSetup({
         type="button"
         onClick={handleCreate}
         disabled={!canCreate}
-        className="w-full py-3 rounded-xl font-poster text-xl tracking-wide border-2 disabled:opacity-30"
-        style={{
-          borderColor: 'var(--color-ember-600)',
-          backgroundColor: 'var(--color-rojo-600)',
-          color: 'var(--color-paper-50)',
-        }}
+        className="btn-laca w-full py-3 rounded-xl font-poster text-xl tracking-wide disabled:opacity-30"
       >
         {creating ? 'Creando...' : 'Crear torneo'}
       </button>

@@ -65,8 +65,7 @@ export function MatchSummary({
       <button
         type="button"
         onClick={() => onBackToTournament?.(tournamentId)}
-        className="w-full py-2.5 rounded-xl font-bold border-2"
-        style={{ borderColor: 'var(--color-ember-600)', backgroundColor: 'var(--color-rojo-600)', color: 'var(--color-paper-50)' }}
+        className="btn-laca w-full py-2.5 rounded-xl font-bold"
       >
         Volver al torneo
       </button>
@@ -77,8 +76,7 @@ export function MatchSummary({
       <button
         type="button"
         onClick={onRematch}
-        className="w-full flex items-center justify-center gap-2 py-3 rounded-xl font-poster text-xl tracking-wide border-2"
-        style={{ borderColor: 'var(--color-ember-600)', backgroundColor: 'var(--color-rojo-600)', color: 'var(--color-paper-50)' }}
+        className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl font-poster text-[22px] tracking-wide btn-laca"
       >
         <RefreshIcon className="w-5 h-5" />
         Revancha
@@ -88,8 +86,8 @@ export function MatchSummary({
         <button
           type="button"
           onClick={onNewMatch}
-          className="w-full py-2.5 rounded-xl font-bold border"
-          style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+          className="btn-madera w-full py-3 rounded-2xl font-bold"
+          style={{ color: 'var(--color-paper-50)' }}
         >
           Armar otro partido
         </button>

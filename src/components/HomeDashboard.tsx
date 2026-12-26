@@ -47,18 +47,17 @@ export function HomeDashboard({
     // que el bloque entero quede más centrado, sin tanto vacío al final.
     <div className="screen-fill-no-header flex flex-col items-center">
       <div className="flex-[2]" />
-      <img src="/home-hero.webp" alt="Osobuco — Envido, Truco" className="w-72" />
+      <img src="/home-hero.webp" alt="Osobuco — Envido, Truco" className="w-[310px] max-w-full" style={{ filter: 'drop-shadow(0 18px 22px rgba(0,0,0,.6)) drop-shadow(0 0 44px rgba(240,170,80,.22))' }} />
       <div className="flex-[2]" />
       <div className="w-full space-y-3">
         <button
           type="button"
           onClick={activeMatch ? onResumeMatch : onNewMatch}
-          className="w-full flex items-center gap-4 rounded-2xl px-4 py-4 text-left border-2"
-          style={{ borderColor: 'var(--color-ember-600)', backgroundColor: 'var(--color-rojo-600)' }}
+          className="btn-laca w-full flex items-center gap-4 rounded-2xl px-5 py-5 text-left"
         >
           <PeopleIcon className="w-7 h-7 shrink-0" style={{ color: 'var(--color-paper-50)' }} />
           <div className="flex-1 min-w-0">
-            <p className="font-poster text-lg" style={{ color: 'var(--color-paper-50)' }}>
+            <p className={`font-poster ${activeMatch ? 'text-base min-[380px]:text-lg' : 'text-lg min-[360px]:text-[23px]'}`} style={{ color: 'var(--color-paper-50)' }}>
               {activeMatch ? 'Partido en curso' : 'Nuevo partido'}
             </p>
           </div>
@@ -74,8 +73,7 @@ export function HomeDashboard({
           <button
             type="button"
             onClick={() => setConfirmingDiscard(true)}
-            className="w-full flex items-center gap-4 rounded-2xl px-4 py-4 text-left border"
-            style={{ borderColor: 'var(--color-wood-600)' }}
+            className="btn-madera w-full flex items-center gap-4 rounded-2xl px-4 py-4 text-left"
           >
             <PlusIcon className="w-7 h-7 shrink-0" style={{ color: 'var(--color-paper-100)' }} />
             <div className="flex-1 min-w-0">
@@ -87,35 +85,21 @@ export function HomeDashboard({
           </button>
         )}
 
-        {onOpenTournaments && (
-          <button
-            type="button"
-            onClick={onOpenTournaments}
-            className="w-full flex items-center gap-4 rounded-2xl px-4 py-4 text-left border"
-            style={{ borderColor: 'var(--color-wood-600)' }}
-          >
-            <TrophyIcon className="w-7 h-7 shrink-0" style={{ color: 'var(--color-paper-100)' }} />
-            <div className="flex-1 min-w-0">
-              <p className="font-poster text-lg" style={{ color: 'var(--color-paper-50)' }}>
-                Torneos
-              </p>
-            </div>
-            <ChevronRightIcon className="w-5 h-5 shrink-0 opacity-50" style={{ color: 'var(--color-paper-100)' }} />
-          </button>
-        )}
-
-        {onOpenKak && (
-          <button
-            type="button"
-            onClick={onOpenKak}
-            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border font-bold text-sm"
-            style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
-          >
-            <ChatIcon className="w-4 h-4" />
-            Llamar a Kak
-            <BetaBadge />
-          </button>
-        )}
+        <div className="grid grid-cols-2 gap-3">
+          {onOpenTournaments && (
+            <button type="button" onClick={onOpenTournaments} className="btn-madera flex items-center justify-center gap-2.5 rounded-2xl py-4 font-bold" style={{ color: 'var(--color-paper-50)' }}>
+              <TrophyIcon className="w-5 h-5 shrink-0" style={{ color: 'var(--color-ember-400)' }} />
+              Torneos
+            </button>
+          )}
+          {onOpenKak && (
+            <button type="button" onClick={onOpenKak} className="btn-madera flex items-center justify-center gap-2 rounded-2xl py-4 font-bold" style={{ color: 'var(--color-paper-50)' }}>
+              <ChatIcon className="w-5 h-5 shrink-0" style={{ color: 'var(--color-ember-400)' }} />
+              Kak
+              <BetaBadge />
+            </button>
+          )}
+        </div>
 
         {othersLive.length > 0 && (
           <div className="space-y-2 pt-2">
@@ -131,22 +115,17 @@ export function HomeDashboard({
                 key={m.id}
                 type="button"
                 onClick={() => setViewingLiveId(m.id)}
-                className="w-full rounded-2xl border px-4 py-3 text-left"
-                style={{ borderColor: 'rgba(203, 170, 106, 0.2)' }}
+                className="panel w-full rounded-2xl px-4 py-3 text-left"
               >
-                {/* En 1 vs 1 el nombre de "equipo" ya es el del jugador (ver
-                    MatchSetup): esta línea de arriba mostraría los mismos
-                    dos nombres que la de abajo, repetidos sin necesidad. */}
-                {(m.team_a_player_names.length > 1 || m.team_b_player_names.length > 1) && (
-                  <p className="text-sm truncate" style={{ color: 'var(--color-paper-100)' }}>
-                    {m.team_a_player_names.join(', ')} <span className="opacity-40">vs</span>{' '}
-                    {m.team_b_player_names.join(', ')}
-                  </p>
-                )}
-                <div className="flex items-center justify-between gap-2">
-                  <p className="font-num text-lg font-bold mt-0.5 truncate" style={{ color: 'var(--color-ember-500)' }}>
-                    {m.team_a_name} {m.score_a} – {m.score_b} {m.team_b_name}
-                  </p>
+                <div className="flex items-center gap-3">
+                  <div className="flex-1 min-w-0 space-y-0.5">
+                    {([[m.team_a_player_names, m.score_a, m.score_a >= m.score_b], [m.team_b_player_names, m.score_b, m.score_b > m.score_a]] as const).map(([n, sc, up], k) => (
+                      <p key={k} className="flex items-baseline justify-between gap-3" style={{ color: up ? 'var(--color-ember-400)' : 'var(--color-paper-100)', opacity: up ? 1 : 0.75 }}>
+                        <span className="truncate text-[15px] font-bold">{n.join(', ')}</span>
+                        <span className="font-num text-xl font-bold">{sc}</span>
+                      </p>
+                    ))}
+                  </div>
                   {unreadFor(m.id, m.message_count) > 0 && (
                     <span
                       className="shrink-0 min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold flex items-center justify-center"
@@ -186,8 +165,8 @@ export function HomeDashboard({
           )}
           <div className="flex items-center justify-center gap-2 mb-3">
             <span
-              className="font-poster truncate rounded-full border px-2.5 text-sm max-w-[30%]"
-              style={{ color: 'var(--color-paper-50)', backgroundColor: 'var(--color-wood-700)', borderColor: 'var(--color-ember-600)' }}
+              className="font-poster truncate text-base max-w-[32%]"
+              style={{ color: 'var(--color-paper-50)' }}
             >
               {viewingLive.team_a_name}
             </span>
@@ -199,8 +178,8 @@ export function HomeDashboard({
               {viewingLive.score_b}
             </span>
             <span
-              className="font-poster truncate rounded-full border px-2.5 text-sm max-w-[30%]"
-              style={{ color: 'var(--color-paper-50)', backgroundColor: 'var(--color-wood-700)', borderColor: 'var(--color-ember-600)' }}
+              className="font-poster truncate text-base max-w-[32%]"
+              style={{ color: 'var(--color-paper-50)' }}
             >
               {viewingLive.team_b_name}
             </span>
@@ -233,8 +212,7 @@ export function HomeDashboard({
           <button
             type="button"
             onClick={() => onOpenChat(viewingLive.id)}
-            className="relative w-full flex items-center justify-center gap-2 py-2.5 mt-4 rounded-xl border font-bold text-sm"
-            style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+            className="btn-madera relative w-full flex items-center justify-center gap-2 py-2.5 mt-4 rounded-xl font-bold text-sm"
           >
             <ChatIcon className="w-4 h-4" />
             Comentarios

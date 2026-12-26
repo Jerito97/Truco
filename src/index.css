@@ -1,14 +1,18 @@
-@import url('https://fonts.googleapis.com/css2?family=Rye&display=swap');
 @import "tailwindcss";
 
-/* ===== DEMO VISUAL =====
-   Vuelta a la paleta original (madera + papel) después de probar el azul
-   noche: no convenció como fondo. Lo que sí se queda es todo lo demás que
-   se sumó sobre esa prueba — tipografía de cartel, rojo/sol/filete — que
-   ahora se prueba contra el fondo de siempre. Solo toca esta hoja de
-   tokens: la estructura, los componentes y la lógica quedan exactamente
-   igual. Pensado para tirarse abajo entero si no convence — nada de esto
-   se mergea solo. */
+/* Rye (licencia SIL OFL), guardada con la app en vez de pedirla a Google: así
+   los títulos salen con su letra también sin señal. */
+@font-face {
+  font-family: 'Rye';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/rye.woff2') format('woff2');
+}
+
+/* Tokens de color y tipografía. La idea de todo el diseño: una mesa de madera
+   con una luz cálida arriba, y sobre ella piezas con relieve (paneles y
+   botones) en vez de contornos finitos. Ver las clases del final. */
 @theme {
   --font-poster: 'Rye', Georgia, 'Iowan Old Style', 'Palatino Linotype', Palatino, serif;
   --font-num: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
@@ -26,7 +30,9 @@
   --color-paper-200: #ead4a3;
   --color-paper-300: #dcbd76;
 
-  --color-ember-500: #c9a227;
+  /* El dorado más claro: lo que tiene que resaltar sobre la madera. */
+  --color-ember-400: #f0cb62;
+  --color-ember-500: #d2a92c;
   --color-ember-600: #a9840f;
 
   --color-matchhead-500: #a9840f;
@@ -77,18 +83,32 @@ html {
 }
 
 body {
-  background-color: var(--color-wood-950);
-  /* Textura de fondo tipo reja/fileteado: dos grillas de líneas diagonales
-     que se cruzan. Son gradientes de CSS, no una imagen — matemáticamente
-     infinitos, así que no hay costura de mosaico posible (a diferencia de
-     repetir una foto o un SVG en tiles). Muy sutil a propósito (apenas se
-     nota, es "que haya algo" más que una textura marcada) para no competir
-     con el texto ni los fósforos. */
-  background-image:
-    repeating-linear-gradient(45deg, rgba(203, 170, 106, 0.018) 0px, rgba(203, 170, 106, 0.018) 1px, transparent 1px, transparent 34px),
-    repeating-linear-gradient(-45deg, rgba(203, 170, 106, 0.018) 0px, rgba(203, 170, 106, 0.018) 1px, transparent 1px, transparent 34px);
   color: var(--color-paper-100);
   font-family: var(--font-num);
+}
+
+:root {
+  --mesa:
+    radial-gradient(95% 52% at 50% 0%, rgba(226, 150, 62, 0.34), rgba(150, 84, 28, 0.13) 52%, transparent 100%),
+    url('/madera.webp') center top / 600px 100% repeat-x,
+    linear-gradient(180deg, #2b1809, #1a0f06 55%, #110a04);
+  /* Las barras pegadas abajo (pestañas, escribir en el chat, confirmar equipo). */
+  --barra: linear-gradient(180deg, #4a2c12, #2c190a);
+  --barra-sombra: inset 0 1px 0 rgba(255, 226, 176, 0.22), 0 -14px 28px rgba(0, 0, 0, 0.55);
+}
+
+/* La mesa: luz cálida arriba, veta y madera. Va en una capa fija aparte (y no
+   en el fondo del body, ni con background-attachment: fixed, que iOS ignora)
+   para que quede quieta mientras se scrollea. La veta es una imagen chica
+   semitransparente estirada a todo el alto: repetida a lo alto se le notaba
+   la costura. */
+body::before {
+  content: '';
+  background: var(--mesa);
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
 }
 
 .font-poster {
@@ -124,16 +144,104 @@ body {
   min-height: calc(100dvh - 120px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
 }
 
-.paper-card {
-  background-color: var(--color-paper-100);
-  background-image:
-    radial-gradient(rgba(0, 0, 0, 0.04) 1px, transparent 1px),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.5), transparent 40%);
-  background-size: 3px 3px, auto;
-  color: var(--color-wood-900);
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.5) inset,
-    0 12px 28px rgba(0, 0, 0, 0.5),
-    0 0 0 6px rgba(201, 162, 39, 0.1);
+/* Las piezas que van sobre la mesa. En @layer components para que cualquier
+   clase de Tailwind puesta en el elemento les gane. */
+@layer components {
+  /* Tarjeta o lista: tapa la veta casi del todo, para que se lea bien. */
+  .panel {
+    border: 1px solid rgba(255, 220, 160, 0.09);
+    background: linear-gradient(180deg, rgba(80, 48, 21, 0.95), rgba(52, 30, 13, 0.95));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 226, 176, 0.14),
+      0 10px 22px -10px rgba(0, 0, 0, 0.75);
+  }
+
+  /* Bandeja hundida en la madera: el fondo de los fósforos. */
+  .bandeja {
+    border-radius: 22px;
+    background: linear-gradient(180deg, rgba(14, 8, 3, 0.72), rgba(22, 13, 6, 0.6));
+    box-shadow:
+      inset 0 3px 14px rgba(0, 0, 0, 0.8),
+      inset 0 0 0 1px rgba(0, 0, 0, 0.4),
+      0 1px 0 rgba(255, 226, 176, 0.16);
+  }
+
+  /* Un cuadrado de cinco fósforos: seis en alto y dos a lo ancho tienen que
+     entrar en la bandeja, así que sigue a la medida más justa del celular. */
+  .fosforos {
+    width: clamp(34px, min(13.3vw, 6.1dvh), 60px);
+    aspect-ratio: 1;
+  }
+
+  /* Botón principal (uno por pantalla): laca roja. */
+  .btn-laca {
+    color: var(--color-paper-50);
+    background: linear-gradient(180deg, #cf4a3c, #a5302a 58%, #8d2622);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 214, 190, 0.5),
+      inset 0 -3px 0 rgba(60, 8, 6, 0.45),
+      0 10px 20px -10px rgba(0, 0, 0, 0.85),
+      0 0 30px -8px rgba(207, 74, 60, 0.45);
+  }
+
+  /* Botón común: madera con relieve. */
+  .btn-madera {
+    color: var(--color-paper-50);
+    background: linear-gradient(180deg, #6b421d, #472a11);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 226, 176, 0.26),
+      inset 0 -3px 0 rgba(20, 10, 3, 0.45),
+      0 8px 16px -10px rgba(0, 0, 0, 0.8);
+  }
+
+  /* Lo elegido o ganado: oro. */
+  .btn-oro {
+    color: #2a1a0c;
+    background: linear-gradient(180deg, #f0cb62, #cb9b24);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 248, 214, 0.75),
+      0 6px 14px -6px rgba(0, 0, 0, 0.7);
+  }
+
+  /* Borrar, sacar, cerrar sesión. */
+  .btn-peligro {
+    color: #ffc2b8;
+    background: linear-gradient(180deg, #63231c, #431511);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 190, 176, 0.25),
+      inset 0 -2px 0 rgba(20, 4, 3, 0.45);
+  }
+
+  /* Al apretarlos se hunden. */
+  button:is(.btn-laca, .btn-madera, .btn-peligro):active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: inset 0 1px 0 rgba(255, 226, 176, 0.2);
+  }
+
+  /* Donde se escribe: hundido. */
+  .campo {
+    border: 1px solid rgba(255, 220, 160, 0.2);
+    color: var(--color-paper-50);
+    background: rgba(12, 7, 3, 0.5);
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5);
+  }
+  .campo:focus-within {
+    border-color: var(--color-ember-500);
+  }
+}
+
+/* Movimiento: solo cuando pasa algo (cae un fósforo, termina el partido), y
+   nada para quien pidió menos movimiento en el celular. */
+@media (prefers-reduced-motion: no-preference) {
+  .fosforo-cae {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: fosforo-cae 0.28s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+  }
+}
+@keyframes fosforo-cae {
+  from {
+    opacity: 0;
+    transform: translateY(-9px) rotate(38deg) scale(1.5);
+  }
 }

@@ -37,7 +37,7 @@ export function SeasonsScreen({ currentUser, onBack }: { currentUser: User; onBa
       <ScreenHeader title="Temporadas" onBack={onBack} />
 
       {error && (
-        <p className="text-sm text-center py-4" style={{ color: '#d9695f' }}>
+        <p className="text-sm text-center py-4" style={{ color: '#ef8a7e' }}>
           No se pudieron cargar las temporadas.
         </p>
       )}
@@ -46,8 +46,7 @@ export function SeasonsScreen({ currentUser, onBack }: { currentUser: User; onBa
       {!error && years !== null && years.length === 0 && (
         <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center px-6">
           <div
-            className="w-16 h-16 rounded-2xl flex items-center justify-center border"
-            style={{ borderColor: 'var(--color-ember-600)', backgroundColor: 'rgba(203, 170, 106, 0.08)' }}
+            className="panel w-16 h-16 rounded-2xl flex items-center justify-center"
           >
             <CalendarIcon className="w-8 h-8" style={{ color: 'var(--color-ember-500)' }} />
           </div>
@@ -59,7 +58,7 @@ export function SeasonsScreen({ currentUser, onBack }: { currentUser: User; onBa
 
       {!error && years !== null && years.length > 0 && (
         <div className="flex flex-col gap-4 mt-2">
-          <div className="divide-y" style={{ borderColor: 'rgba(203, 170, 106, 0.15)' }}>
+          <div className="panel rounded-2xl px-4 divide-y" style={{ borderColor: 'rgba(203, 170, 106, 0.15)' }}>
             {years.map((y) => (
               <button
                 key={y}
@@ -68,8 +67,7 @@ export function SeasonsScreen({ currentUser, onBack }: { currentUser: User; onBa
                 className="w-full flex items-center gap-3 py-3.5 text-left"
               >
                 <div
-                  className="w-10 h-10 rounded-xl flex items-center justify-center border shrink-0"
-                  style={{ borderColor: 'var(--color-ember-600)', backgroundColor: 'rgba(203, 170, 106, 0.08)' }}
+                  className="panel w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
                 >
                   <CalendarIcon className="w-5 h-5" style={{ color: 'var(--color-ember-500)' }} />
                 </div>

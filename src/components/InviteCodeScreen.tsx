@@ -28,7 +28,7 @@ export function InviteCodeScreen({ currentUser, currentGroup, onBack }: { curren
 
       <div className="flex-1 flex flex-col justify-center gap-4 min-h-0">
         {error && (
-          <p className="text-sm text-center" style={{ color: '#d9695f' }}>
+          <p className="text-sm text-center" style={{ color: '#ef8a7e' }}>
             {error}
           </p>
         )}
@@ -41,7 +41,7 @@ export function InviteCodeScreen({ currentUser, currentGroup, onBack }: { curren
             const shareText = `Unite a "${currentGroup.name}" en Osobuco. Código: ${info.inviteCode} — ${window.location.origin}/?join=${info.inviteCode}`
             const waUrl = `https://wa.me/?text=${encodeURIComponent(shareText)}`
             return (
-              <div className="rounded-xl border p-5 space-y-4" style={{ borderColor: 'rgba(203, 170, 106, 0.25)' }}>
+              <div className="panel rounded-xl p-5 space-y-4">
                 <div className="text-center">
                   <p className="font-poster text-3xl tracking-[0.2em]" style={{ color: 'var(--color-ember-500)' }}>
                     {info.inviteCode}
@@ -59,8 +59,7 @@ export function InviteCodeScreen({ currentUser, currentGroup, onBack }: { curren
                         setTimeout(() => setCopied(false), 1500)
                       })
                     }}
-                    className="flex-1 text-sm font-bold py-2.5 rounded-lg border"
-                    style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+                    className="btn-madera flex-1 text-sm font-bold py-2.5 rounded-lg"
                   >
                     {copied ? 'Copiado' : 'Copiar código'}
                   </button>
@@ -68,8 +67,7 @@ export function InviteCodeScreen({ currentUser, currentGroup, onBack }: { curren
                     href={waUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex-1 flex items-center justify-center gap-1.5 text-sm font-bold py-2.5 rounded-lg border"
-                    style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+                    className="btn-madera flex-1 flex items-center justify-center gap-1.5 text-sm font-bold py-2.5 rounded-lg"
                   >
                     <ShareIcon className="w-3.5 h-3.5" />
                     WhatsApp

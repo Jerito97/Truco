@@ -23,12 +23,7 @@ export function Overlay({ children, onDismiss }: { children: ReactNode; onDismis
       }}
     >
       <div
-        className="w-full max-w-sm rounded-2xl border p-5"
-        style={{
-          backgroundColor: 'var(--color-wood-900)',
-          borderColor: 'rgba(203, 170, 106, 0.3)',
-          boxShadow: '0 12px 32px rgba(0,0,0,0.5)',
-        }}
+        className="panel w-full max-w-sm rounded-2xl p-5"
       >
         {children}
       </div>
@@ -56,8 +51,7 @@ export function DialogButtons({
       <button
         type="button"
         onClick={onCancel}
-        className="py-2.5 rounded-xl font-bold border"
-        style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+        className="btn-madera py-2.5 rounded-xl font-bold"
       >
         {cancelLabel}
       </button>
@@ -65,12 +59,7 @@ export function DialogButtons({
         type="button"
         onClick={onConfirm}
         disabled={confirmDisabled}
-        className="py-2.5 rounded-xl font-bold border-2 disabled:opacity-40"
-        style={
-          danger
-            ? { borderColor: '#8a3f38', color: '#d9695f' }
-            : { borderColor: 'var(--color-ember-600)', backgroundColor: 'var(--color-rojo-600)', color: 'var(--color-paper-50)' }
-        }
+        className={`py-2.5 rounded-xl font-bold disabled:opacity-40 ${danger ? 'btn-peligro' : 'btn-laca'}`}
       >
         {confirmLabel}
       </button>
@@ -161,12 +150,7 @@ export function PromptDialog({
         onKeyDown={(e) => e.key === 'Enter' && submit()}
         placeholder={placeholder}
         autoFocus
-        className="w-full rounded-lg px-3 py-2.5 border outline-none"
-        style={{
-          borderColor: 'rgba(203, 170, 106, 0.35)',
-          backgroundColor: 'rgba(0,0,0,0.2)',
-          color: 'var(--color-paper-50)',
-        }}
+        className="campo w-full rounded-lg px-3 py-2.5 outline-none"
       />
       <DialogButtons
         cancelLabel={cancelLabel}

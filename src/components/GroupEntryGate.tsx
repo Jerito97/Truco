@@ -15,14 +15,6 @@ type Step =
   | { kind: 'join-code' }
   | { kind: 'join-confirm'; lookup: JoinLookup; code: string }
 
-function inputStyle() {
-  return {
-    borderColor: 'rgba(203, 170, 106, 0.35)',
-    backgroundColor: 'rgba(0,0,0,0.2)',
-    color: 'var(--color-paper-50)',
-  }
-}
-
 function PrimaryButton({
   children,
   onClick,
@@ -37,8 +29,7 @@ function PrimaryButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="w-full py-3 rounded-xl font-poster text-xl tracking-[0.1em] uppercase border-2 disabled:opacity-40"
-      style={{ borderColor: 'var(--color-ember-600)', backgroundColor: 'var(--color-rojo-600)', color: 'var(--color-paper-50)' }}
+      className="btn-laca w-full py-3 rounded-xl font-poster text-lg tracking-[0.05em] uppercase disabled:opacity-40"
     >
       {children}
     </button>
@@ -50,8 +41,7 @@ function SecondaryButton({ children, onClick }: { children: string; onClick: () 
     <button
       type="button"
       onClick={onClick}
-      className="w-full py-2.5 rounded-xl font-bold border"
-      style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+      className="btn-madera w-full py-2.5 rounded-xl font-bold"
     >
       {children}
     </button>
@@ -224,8 +214,7 @@ function CreateGroupStep({
             placeholder="Ej: Los de la cuadra"
             maxLength={60}
             autoFocus
-            className="w-full rounded-lg px-3 py-2.5 border outline-none"
-            style={inputStyle()}
+            className="campo w-full rounded-lg px-3 py-2.5 outline-none"
           />
         </div>
 
@@ -237,13 +226,12 @@ function CreateGroupStep({
             onKeyDown={(e) => e.key === 'Enter' && valid && !loading && onSubmit(name, emoji, color, creatorName)}
             placeholder="Como te van a ver los demás"
             maxLength={40}
-            className="w-full rounded-lg px-3 py-2.5 border outline-none"
-            style={inputStyle()}
+            className="campo w-full rounded-lg px-3 py-2.5 outline-none"
           />
         </div>
 
         {error && (
-          <p className="text-sm" style={{ color: '#d9695f' }}>
+          <p className="text-sm" style={{ color: '#ef8a7e' }}>
             {error}
           </p>
         )}
@@ -280,7 +268,7 @@ export function GroupCreatedStep({
       <p className="text-sm opacity-70 mb-6">Tu grupo está listo. Ya quedaste como admin.</p>
 
       <div className="w-full max-w-xs space-y-4">
-        <div className="rounded-xl border px-4 py-5" style={{ borderColor: 'var(--color-ember-600)', backgroundColor: 'rgba(203, 170, 106, 0.08)' }}>
+        <div className="panel rounded-xl px-4 py-5">
           <p className="text-xs font-bold uppercase opacity-60 mb-2">Código de invitación</p>
           <p className="font-poster text-3xl tracking-[0.2em]" style={{ color: 'var(--color-ember-500)' }}>
             {inviteCode}
@@ -296,8 +284,7 @@ export function GroupCreatedStep({
               setTimeout(() => setCopied(false), 1500)
             })
           }}
-          className="w-full py-2.5 rounded-xl font-bold border"
-          style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+          className="btn-madera w-full py-2.5 rounded-xl font-bold"
         >
           {copied ? 'Copiado' : 'Copiar código'}
         </button>
@@ -306,8 +293,7 @@ export function GroupCreatedStep({
           href={waUrl}
           target="_blank"
           rel="noreferrer"
-          className="w-full flex items-center justify-center gap-2 py-3 rounded-xl font-poster text-lg tracking-wide border-2"
-          style={{ borderColor: 'var(--color-ember-600)', backgroundColor: 'var(--color-rojo-600)', color: 'var(--color-paper-50)' }}
+          className="btn-laca w-full flex items-center justify-center gap-2 py-3 rounded-xl font-poster text-lg tracking-wide"
         >
           <ShareIcon className="w-5 h-5" />
           Compartir por WhatsApp
@@ -356,11 +342,10 @@ function JoinCodeStep({
           placeholder="XXXXXXXX"
           maxLength={8}
           autoFocus
-          className="w-full rounded-lg px-3 py-3 border outline-none text-center font-poster text-2xl tracking-[0.2em]"
-          style={inputStyle()}
+          className="campo w-full rounded-lg px-3 py-3 outline-none text-center font-poster text-2xl tracking-[0.2em]"
         />
         {(localError || error) && (
-          <p className="text-sm" style={{ color: '#d9695f' }}>
+          <p className="text-sm" style={{ color: '#ef8a7e' }}>
             {localError ?? error}
           </p>
         )}
@@ -428,8 +413,7 @@ function JoinConfirmStep({
                   type="button"
                   onClick={() => pickExisting(m.id)}
                   disabled={loading}
-                  className="w-full text-left px-3 py-2.5 rounded-lg border disabled:opacity-40"
-                  style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+                  className="btn-madera w-full text-left px-3 py-2.5 rounded-lg disabled:opacity-40"
                 >
                   {m.name}
                 </button>
@@ -453,8 +437,7 @@ function JoinConfirmStep({
               placeholder="Como te van a ver los demás"
               maxLength={40}
               autoFocus
-              className="w-full rounded-lg px-3 py-2.5 border outline-none"
-              style={inputStyle()}
+              className="campo w-full rounded-lg px-3 py-2.5 outline-none"
             />
             {lookup.members.length > 0 && (
               <button
@@ -472,7 +455,7 @@ function JoinConfirmStep({
         )}
 
         {(localError || error) && (
-          <p className="text-sm text-center" style={{ color: '#d9695f' }}>
+          <p className="text-sm text-center" style={{ color: '#ef8a7e' }}>
             {localError ?? error}
           </p>
         )}

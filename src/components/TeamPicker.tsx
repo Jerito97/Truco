@@ -167,11 +167,6 @@ export function TeamPicker({
   }
 
   const remaining = teamSize - selected.length
-  const inputStyle = {
-    borderColor: 'rgba(203, 170, 106, 0.35)',
-    backgroundColor: 'rgba(0,0,0,0.2)',
-    color: 'var(--color-paper-50)',
-  }
 
   return (
     <>
@@ -200,12 +195,8 @@ export function TeamPicker({
                 key={i}
                 type="button"
                 onClick={() => id && toggle(id)}
-                className="w-24 h-24 sm:w-28 sm:h-28 shrink-0 rounded-2xl border flex flex-col items-center justify-center gap-1.5 px-1"
-                style={{
-                  borderStyle: id ? 'solid' : 'dashed',
-                  borderColor: id ? 'var(--color-ember-600)' : 'rgba(203, 170, 106, 0.35)',
-                  backgroundColor: id ? 'rgba(203, 170, 106, 0.08)' : 'transparent',
-                }}
+                className={`w-[min(96px,27vw)] h-[min(96px,27vw)] sm:w-28 sm:h-28 shrink-0 rounded-2xl flex flex-col items-center justify-center gap-1.5 px-1 ${id ? 'panel' : 'border border-dashed'}`}
+                style={{ borderColor: id ? 'var(--color-ember-500)' : 'rgba(255, 220, 160, 0.35)' }}
               >
                 {id ? (
                   <>
@@ -252,8 +243,7 @@ export function TeamPicker({
               {matchingPresets.map((preset) => (
                 <div
                   key={preset.id}
-                  className="flex items-center rounded-full border pl-1"
-                  style={{ borderColor: 'var(--color-wood-600)' }}
+                  className="btn-madera flex items-center rounded-full pl-1"
                 >
                   <button
                     type="button"
@@ -288,8 +278,7 @@ export function TeamPicker({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Buscar jugador registrado..."
-                className="w-full rounded-lg pl-9 pr-3 py-2.5 border outline-none"
-                style={inputStyle}
+                className="campo w-full rounded-lg pl-9 pr-3 py-2.5 outline-none"
               />
             </div>
 
@@ -301,12 +290,8 @@ export function TeamPicker({
               }}
               disabled={registering || remaining === 0}
               aria-label="Registrar jugador nuevo"
-              className="shrink-0 flex items-center gap-1.5 rounded-lg border px-3 text-sm font-bold disabled:opacity-30"
-              style={{
-                borderColor: 'var(--color-ember-600)',
-                color: 'var(--color-ember-500)',
-                backgroundColor: 'rgba(201, 162, 39, 0.12)',
-              }}
+              className="shrink-0 flex items-center gap-1.5 rounded-lg px-3 text-sm font-bold disabled:opacity-30 btn-madera"
+              style={{ color: 'var(--color-ember-400)' }}
             >
               <PlusIcon className="w-3.5 h-3.5 shrink-0" />
               {registering ? '...' : 'Nuevo'}
@@ -314,7 +299,7 @@ export function TeamPicker({
           </div>
 
           {searchError && (
-            <p className="text-sm text-center py-2" style={{ color: '#d9695f' }}>
+            <p className="text-sm text-center py-2" style={{ color: '#ef8a7e' }}>
               No se pudo buscar jugadores. Revisá la conexión e intentá de nuevo.
             </p>
           )}
@@ -326,7 +311,7 @@ export function TeamPicker({
           )}
 
           {registerError && (
-            <p className="text-sm text-center" style={{ color: '#d9695f' }}>
+            <p className="text-sm text-center" style={{ color: '#ef8a7e' }}>
               {registerError}
             </p>
           )}
@@ -343,11 +328,8 @@ export function TeamPicker({
                       type="button"
                       onClick={() => toggle(u.id)}
                       disabled={!isSelected && selected.length >= teamSize}
-                      className="w-full flex items-center gap-3 rounded-2xl border px-4 py-3 text-left disabled:opacity-30"
-                      style={{
-                        borderColor: isSelected ? 'var(--color-ember-600)' : 'rgba(203, 170, 106, 0.2)',
-                        backgroundColor: isSelected ? 'rgba(203, 170, 106, 0.08)' : 'transparent',
-                      }}
+                      className="panel w-full flex items-center gap-3 rounded-2xl px-4 py-3 text-left disabled:opacity-30"
+                      style={isSelected ? { borderColor: 'var(--color-ember-500)' } : undefined}
                     >
                       <div
                         className="w-11 h-11 rounded-full border flex items-center justify-center font-bold text-sm shrink-0"
@@ -368,7 +350,7 @@ export function TeamPicker({
                       <span
                         className="w-6 h-6 rounded-full border flex items-center justify-center text-sm font-bold shrink-0"
                         style={{
-                          borderColor: isSelected ? 'var(--color-ember-500)' : 'var(--color-wood-600)',
+                          borderColor: isSelected ? 'var(--color-ember-500)' : 'rgba(255, 220, 160, 0.35)',
                           backgroundColor: isSelected ? 'var(--color-ember-500)' : 'transparent',
                           color: isSelected ? 'var(--color-wood-950)' : 'transparent',
                         }}
@@ -390,21 +372,15 @@ export function TeamPicker({
         className="fixed left-0 right-0 z-10 px-4 py-3"
         style={{
           bottom: TABBAR_SAFE_BOTTOM,
-          backgroundColor: 'var(--color-wood-900)',
-          borderTop: '1px solid rgba(203, 170, 106, 0.2)',
-          boxShadow: '0 -8px 20px rgba(0,0,0,0.35)',
+          background: 'var(--barra)',
+          boxShadow: 'var(--barra-sombra)',
         }}
       >
         <button
           type="button"
           onClick={() => onConfirm(selected, known)}
           disabled={remaining > 0}
-          className="w-full max-w-md mx-auto flex items-center justify-center gap-2 py-3.5 rounded-xl font-poster text-lg tracking-wide border-2 disabled:opacity-50"
-          style={{
-            borderColor: 'var(--color-ember-600)',
-            backgroundColor: remaining > 0 ? 'transparent' : 'var(--color-rojo-600)',
-            color: remaining > 0 ? 'var(--color-ember-500)' : 'var(--color-paper-50)',
-          }}
+          className={`w-full max-w-md mx-auto flex items-center justify-center gap-2 py-3.5 rounded-xl font-poster text-lg tracking-wide disabled:opacity-60 ${remaining > 0 ? 'btn-madera' : 'btn-laca'}`}
         >
           <CardsIcon className="w-5 h-5" />
           {remaining > 0 ? `Seleccioná ${remaining} jugador${remaining === 1 ? '' : 'es'}` : 'Confirmar equipo'}

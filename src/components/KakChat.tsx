@@ -10,12 +10,7 @@ function Bubble({ role, content }: { role: 'user' | 'kak'; content: string }) {
   return (
     <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
       <div
-        className="max-w-[80%] rounded-2xl px-4 py-2.5 text-sm"
-        style={
-          isUser
-            ? { backgroundColor: 'var(--color-ember-600)', color: 'var(--color-wood-950)' }
-            : { border: '1px solid rgba(203, 170, 106, 0.3)', color: 'var(--color-paper-100)' }
-        }
+        className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm ${isUser ? 'btn-oro' : 'panel'}`}
       >
         {content}
       </div>
@@ -73,7 +68,7 @@ export function KakChat({ onBack }: { onBack: () => void }) {
           ))}
           {loading && <Bubble role="kak" content="Pensando..." />}
           {error && (
-            <p className="text-sm text-center" style={{ color: '#d9695f' }}>
+            <p className="text-sm text-center" style={{ color: '#ef8a7e' }}>
               {error}
             </p>
           )}
@@ -88,9 +83,8 @@ export function KakChat({ onBack }: { onBack: () => void }) {
           className="-mx-4 px-4 pt-3 flex items-center gap-2 shrink-0"
           style={{
             paddingBottom: keyboardOpen ? '0.75rem' : 'calc(0.75rem + env(safe-area-inset-bottom, 0px))',
-            backgroundColor: 'var(--color-wood-900)',
-            borderTop: '1px solid rgba(203, 170, 106, 0.2)',
-            boxShadow: '0 -8px 20px rgba(0,0,0,0.35)',
+            background: 'var(--barra)',
+            boxShadow: 'var(--barra-sombra)',
           }}
         >
           <input
@@ -99,24 +93,14 @@ export function KakChat({ onBack }: { onBack: () => void }) {
             onKeyDown={(e) => e.key === 'Enter' && submit()}
             placeholder="Preguntale a Kak..."
             disabled={loading}
-            className="flex-1 min-w-0 rounded-xl px-3 py-2.5 border outline-none disabled:opacity-50"
-            style={{
-              borderColor: 'rgba(203, 170, 106, 0.35)',
-              backgroundColor: 'rgba(0,0,0,0.2)',
-              color: 'var(--color-paper-50)',
-            }}
+            className="campo flex-1 min-w-0 rounded-xl px-3 py-2.5 outline-none disabled:opacity-50"
           />
           <button
             type="button"
             onClick={submit}
             disabled={!draft.trim() || loading}
             aria-label="Enviar"
-            className="w-11 h-11 shrink-0 rounded-full border-2 flex items-center justify-center disabled:opacity-40"
-            style={{
-              borderColor: 'var(--color-ember-600)',
-              backgroundColor: 'var(--color-rojo-600)',
-              color: 'var(--color-paper-50)',
-            }}
+            className="btn-laca w-11 h-11 shrink-0 rounded-full flex items-center justify-center disabled:opacity-40"
           >
             <ChatIcon className="w-5 h-5" />
           </button>

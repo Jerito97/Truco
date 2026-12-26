@@ -77,7 +77,7 @@ function PairStatsList({ stats, mode, emptyText }: { stats: PairStat[] | null; m
   const sorted = sortPairStats(stats, mode)
 
   return (
-    <div className="divide-y" style={{ borderColor: 'rgba(203, 170, 106, 0.15)' }}>
+    <div className="panel rounded-2xl px-4 divide-y" style={{ borderColor: 'rgba(203, 170, 106, 0.15)' }}>
       {sorted.map((o) => {
         const lost = o.played - o.won
         const pct = Math.round((o.won / o.played) * 100)
@@ -127,11 +127,7 @@ export function StatsScreen({
             key={s}
             type="button"
             onClick={() => setSection(s)}
-            className="py-2.5 rounded-lg font-bold text-sm border"
-            style={{
-              borderColor: section === s ? 'var(--color-ember-600)' : 'var(--color-wood-600)',
-              color: section === s ? 'var(--color-ember-500)' : 'var(--color-paper-100)',
-            }}
+            className={`py-2.5 rounded-lg font-bold text-sm ${section === s ? 'btn-oro' : 'btn-madera'}`}
           >
             {SECTION_LABEL[s]}
           </button>
@@ -144,11 +140,7 @@ export function StatsScreen({
             key={m}
             type="button"
             onClick={() => setSortMode(m)}
-            className="py-2 rounded-lg font-bold text-xs border"
-            style={{
-              borderColor: sortMode === m ? 'var(--color-ember-600)' : 'var(--color-wood-600)',
-              color: sortMode === m ? 'var(--color-ember-500)' : 'var(--color-paper-100)',
-            }}
+            className={`py-2 rounded-lg font-bold text-xs ${sortMode === m ? 'btn-oro' : 'btn-madera'}`}
           >
             {SORT_LABEL[m]}
           </button>

@@ -14,11 +14,11 @@ import {
   PlayerStatBlocks,
   TierTag,
 } from './PlayerStats'
-import { PersonIcon } from './icons'
+import { PlayerCoin } from './PlayerCoin'
 import { useScrollToTop } from '../state/useScrollToTop'
 import { ScreenHeader } from './ScreenHeader'
 
-const LOST_COLOR = '#d9695f'
+const LOST_COLOR = '#ef8a7e'
 
 function signed(n: number): string {
   return n > 0 ? `+${n}` : String(n)
@@ -40,7 +40,7 @@ function HeadToHeadCard({ currentUser, player }: { currentUser: User; player: Us
   if (matches === null) return null
   if (matches.length === 0) {
     return (
-      <div className="rounded-2xl border p-4 text-center" style={{ borderColor: 'rgba(203, 170, 106, 0.25)', backgroundColor: 'rgba(203, 170, 106, 0.04)' }}>
+      <div className="panel rounded-2xl p-4 text-center">
         <p className="text-sm opacity-60">Todavía no jugaron uno contra el otro.</p>
       </div>
     )
@@ -55,8 +55,7 @@ function HeadToHeadCard({ currentUser, player }: { currentUser: User; player: Us
 
   return (
     <div
-      className="rounded-2xl border p-4 text-center space-y-1"
-      style={{ borderColor: 'rgba(203, 170, 106, 0.25)', backgroundColor: 'rgba(203, 170, 106, 0.04)' }}
+      className="panel rounded-2xl p-4 text-center space-y-1"
     >
       <p className="text-sm opacity-70">Vos vs {player.name}</p>
       <p className="font-num text-2xl font-bold" style={{ color: 'var(--color-paper-50)' }}>
@@ -124,14 +123,9 @@ export function PlayerProfileScreen({
       <div className="flex-1 flex flex-col justify-center gap-6 min-h-0">
         {/* Fila compacta: avatar + nombre + tier, todo junto — el peso
             visual va para las tarjetas de estadísticas de abajo. */}
-        <div className="flex items-center gap-3">
-          <div
-            className="w-14 h-14 rounded-full flex items-center justify-center border shrink-0"
-            style={{ borderColor: 'var(--color-ember-600)' }}
-          >
-            <PersonIcon className="w-7 h-7" style={{ color: 'var(--color-ember-500)' }} />
-          </div>
-          <h3 className="font-poster text-xl truncate flex-1 min-w-0" style={{ color: 'var(--color-paper-50)' }}>
+        <div className="flex items-center gap-4 pt-1">
+          <PlayerCoin name={player.name} />
+          <h3 className="font-poster text-[26px] leading-tight truncate flex-1 min-w-0" style={{ color: 'var(--color-paper-50)' }}>
             {player.name}
           </h3>
           {streaks &&

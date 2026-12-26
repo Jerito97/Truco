@@ -35,8 +35,7 @@ export function ShareVariantPicker({
               type="button"
               disabled={disabled}
               onClick={() => onPick(v)}
-              className="w-full flex items-center gap-3 rounded-xl border px-4 py-3 text-left disabled:opacity-50"
-              style={{ borderColor: 'rgba(203, 170, 106, 0.3)' }}
+              className="panel w-full flex items-center gap-3 rounded-xl px-4 py-3 text-left disabled:opacity-50"
             >
               <div className="flex-1 min-w-0">
                 <p className="font-bold text-sm" style={{ color: 'var(--color-ember-500)' }}>
@@ -56,8 +55,7 @@ export function ShareVariantPicker({
         type="button"
         onClick={onCancel}
         disabled={disabled}
-        className="w-full mt-4 py-2.5 rounded-xl font-bold border disabled:opacity-40"
-        style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+        className="btn-madera w-full mt-4 py-2.5 rounded-xl font-bold disabled:opacity-40"
       >
         Cancelar
       </button>

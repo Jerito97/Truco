@@ -12,7 +12,6 @@ interface SeasonResponse extends SeasonSummary {
   closed: boolean
 }
 
-const CARD_STYLE = { borderColor: 'rgba(203, 170, 106, 0.25)', backgroundColor: 'rgba(203, 170, 106, 0.04)' }
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
@@ -94,7 +93,7 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
       />
 
       {error && (
-        <p className="text-sm text-center py-4" style={{ color: '#d9695f' }}>
+        <p className="text-sm text-center py-4" style={{ color: '#ef8a7e' }}>
           No se pudo cargar la temporada.
         </p>
       )}
@@ -106,11 +105,7 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
       {!error && data && data.champion && (
         <div className="flex flex-col gap-5 pb-4">
           <div
-            className="rounded-2xl border px-5 py-7 text-center"
-            style={{
-              borderColor: 'var(--color-ember-600)',
-              background: 'linear-gradient(180deg, rgba(203, 170, 106, 0.12), rgba(203, 170, 106, 0.03))',
-            }}
+            className="panel rounded-2xl px-5 py-7 text-center"
           >
             <CrownIcon className="w-7 h-7 mx-auto mb-2" style={{ color: 'var(--color-ember-500)' }} />
             <p
@@ -138,7 +133,7 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
 
           <div>
             <SectionLabel>Posición final</SectionLabel>
-            <div className="rounded-2xl border px-4" style={CARD_STYLE}>
+            <div className="panel rounded-2xl px-4">
               <div className="divide-y" style={{ borderColor: 'rgba(203, 170, 106, 0.12)' }}>
                 {data.standings.slice(0, 5).map((s, i) => (
                   <div key={s.userId} className="flex items-center gap-3 py-2.5">
@@ -171,8 +166,7 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
 
             {myStanding && (
               <div
-                className="rounded-2xl border px-4 py-2.5 mt-2 flex items-center gap-3"
-                style={{ borderColor: 'var(--color-ember-600)', backgroundColor: 'rgba(203, 170, 106, 0.08)' }}
+                className="panel rounded-2xl px-4 py-2.5 mt-2 flex items-center gap-3"
               >
                 <span className="font-num text-sm font-bold w-4 text-center shrink-0" style={{ color: 'var(--color-ember-500)' }}>
                   {myIndex + 1}
@@ -198,7 +192,7 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
               <SectionLabel>Destacados de la temporada</SectionLabel>
               <div className="grid grid-cols-2 gap-2.5">
                 {data.peakElo && (
-                  <div className="rounded-2xl border text-center px-2 py-4" style={CARD_STYLE}>
+                  <div className="panel rounded-2xl text-center px-2 py-4">
                     <p className="text-[10px] uppercase tracking-wide opacity-55 mb-2">Pico de Elo</p>
                     <p className="font-bold mb-0.5 truncate" style={{ color: 'var(--color-paper-50)' }}>
                       {data.peakElo.name}
@@ -209,7 +203,7 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
                   </div>
                 )}
                 {data.bestStreak && (
-                  <div className="rounded-2xl border text-center px-2 py-4" style={CARD_STYLE}>
+                  <div className="panel rounded-2xl text-center px-2 py-4">
                     <p className="text-[10px] uppercase tracking-wide opacity-55 mb-2">Mejor racha</p>
                     <p className="font-bold mb-0.5 truncate" style={{ color: 'var(--color-paper-50)' }}>
                       {data.bestStreak.name}
@@ -220,7 +214,7 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
                   </div>
                 )}
                 {data.mostActive && (
-                  <div className="rounded-2xl border text-center px-2 py-4" style={CARD_STYLE}>
+                  <div className="panel rounded-2xl text-center px-2 py-4">
                     <p className="text-[10px] uppercase tracking-wide opacity-55 mb-2">El más activo</p>
                     <p className="font-bold mb-0.5 truncate" style={{ color: 'var(--color-paper-50)' }}>
                       {data.mostActive.name}
@@ -231,7 +225,7 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
                   </div>
                 )}
                 {data.mostImproved && (
-                  <div className="rounded-2xl border text-center px-2 py-4" style={CARD_STYLE}>
+                  <div className="panel rounded-2xl text-center px-2 py-4">
                     <p className="text-[10px] uppercase tracking-wide opacity-55 mb-2">El que más mejoró</p>
                     <p className="font-bold mb-0.5 truncate" style={{ color: 'var(--color-paper-50)' }}>
                       {data.mostImproved.name}
@@ -242,7 +236,7 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
                   </div>
                 )}
                 {data.bestWinRate && (
-                  <div className="rounded-2xl border text-center px-2 py-4" style={CARD_STYLE}>
+                  <div className="panel rounded-2xl text-center px-2 py-4">
                     <p className="text-[10px] uppercase tracking-wide opacity-55 mb-2">Mejor rendimiento</p>
                     <p className="font-bold mb-0.5 truncate" style={{ color: 'var(--color-paper-50)' }}>
                       {data.bestWinRate.name}
@@ -253,7 +247,7 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
                   </div>
                 )}
                 {data.mostWins && (
-                  <div className="rounded-2xl border text-center px-2 py-4" style={CARD_STYLE}>
+                  <div className="panel rounded-2xl text-center px-2 py-4">
                     <p className="text-[10px] uppercase tracking-wide opacity-55 mb-2">Más victorias</p>
                     <p className="font-bold mb-0.5 truncate" style={{ color: 'var(--color-paper-50)' }}>
                       {data.mostWins.name}
@@ -269,15 +263,11 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
 
           {(data.myStats || data.myEvolution.length >= 2) && (
             <div
-              className="rounded-3xl border p-4 flex flex-col gap-4"
-              style={{
-                borderColor: 'var(--color-ember-600)',
-                background: 'linear-gradient(180deg, rgba(203, 170, 106, 0.1), rgba(203, 170, 106, 0.02))',
-              }}
+              className="panel rounded-3xl p-4 flex flex-col gap-4"
             >
               <ChapterDivider>Tu temporada</ChapterDivider>
               {data.myStats && (
-              <div className="rounded-2xl border p-4" style={CARD_STYLE}>
+              <div className="panel rounded-2xl p-4">
                 <div className="grid grid-cols-3 gap-2 text-center mb-3">
                   <div>
                     <p className="font-num font-bold text-xl" style={{ color: 'var(--color-paper-50)' }}>
@@ -320,7 +310,7 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
                   {data.myNemesis && (
                     <div className="flex items-center justify-between py-2 gap-2">
                       <span className="text-xs opacity-60 shrink-0">Tu verdugo</span>
-                      <span className="text-xs text-right" style={{ color: '#d9695f' }}>
+                      <span className="text-xs text-right" style={{ color: '#ef8a7e' }}>
                         {data.myNemesis.rivalName} ({data.myNemesis.lost} de {data.myNemesis.played})
                       </span>
                     </div>
@@ -344,8 +334,7 @@ export function SeasonRecapScreen({ year, currentUser, onBack }: { year: number;
           <button
             type="button"
             onClick={() => setShowFunFacts(true)}
-            className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl border"
-            style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+            className="btn-madera w-full flex items-center justify-center gap-2 py-3 rounded-2xl"
           >
             <span className="text-sm font-bold">Ver datos curiosos del año</span>
             <ChevronRightIcon className="w-4 h-4 opacity-60" />

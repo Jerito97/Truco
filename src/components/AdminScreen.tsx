@@ -152,8 +152,7 @@ function MergeUserDialog({
       <select
         value={intoId}
         onChange={(e) => setIntoId(e.target.value)}
-        className="w-full rounded-lg px-3 py-2.5 border outline-none text-sm"
-        style={scoreInputStyle}
+        className="campo w-full rounded-lg px-3 py-2.5 outline-none text-sm"
       >
         <option value="" disabled>
           Elegí la cuenta que queda
@@ -310,7 +309,7 @@ function UsersPanel({ currentUser }: { currentUser: User }) {
   return (
     <div>
       {error && (
-        <p className="text-sm text-center py-2" style={{ color: '#d9695f' }}>
+        <p className="text-sm text-center py-2" style={{ color: '#ef8a7e' }}>
           {error}
         </p>
       )}
@@ -323,8 +322,7 @@ function UsersPanel({ currentUser }: { currentUser: User }) {
             <div className="mb-4">
               <p className="text-xs font-bold uppercase tracking-wide opacity-50 pl-1 mb-2.5">Últimos registrados</p>
               <div
-                className="rounded-xl border divide-y"
-                style={{ borderColor: 'rgba(203, 170, 106, 0.15)' }}
+                className="panel rounded-xl divide-y"
               >
                 {recentUsers.map((u) => (
                   <div
@@ -356,12 +354,11 @@ function UsersPanel({ currentUser }: { currentUser: User }) {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Buscar usuario..."
-              className="w-full rounded-lg pl-9 pr-3 py-2 border outline-none text-sm"
-              style={scoreInputStyle}
+              className="campo w-full rounded-lg pl-9 pr-3 py-2 outline-none text-sm"
             />
           </div>
 
-          <div className="divide-y" style={{ borderColor: 'rgba(203, 170, 106, 0.15)' }}>
+          <div className="panel rounded-2xl px-4 divide-y" style={{ borderColor: 'rgba(203, 170, 106, 0.15)' }}>
             {visibleUsers?.map((u) => (
               <div key={u.id} className="flex items-center gap-2 py-3">
                 {editingId === u.id ? (
@@ -372,12 +369,7 @@ function UsersPanel({ currentUser }: { currentUser: User }) {
                     onBlur={() => saveEdit(u.id)}
                     autoFocus
                     maxLength={40}
-                    className="flex-1 rounded-md px-2 py-1 border outline-none"
-                    style={{
-                      borderColor: 'var(--color-ember-600)',
-                      backgroundColor: 'rgba(0,0,0,0.2)',
-                      color: 'var(--color-paper-50)',
-                    }}
+                    className="campo flex-1 rounded-md px-2 py-1 outline-none"
                   />
                 ) : (
                   <button
@@ -400,11 +392,7 @@ function UsersPanel({ currentUser }: { currentUser: User }) {
                   type="button"
                   onClick={() => setAdmin(u, !u.is_admin)}
                   disabled={busyId === u.id}
-                  className="text-xs font-bold px-2 py-1.5 rounded-md border shrink-0 disabled:opacity-30"
-                  style={{
-                    borderColor: u.is_admin ? '#8a3f38' : 'var(--color-wood-600)',
-                    color: u.is_admin ? '#d9695f' : 'var(--color-paper-100)',
-                  }}
+                  className={`text-xs font-bold px-2 py-1.5 rounded-md shrink-0 disabled:opacity-30 ${u.is_admin ? 'btn-peligro' : 'btn-madera'}`}
                 >
                   {u.is_admin ? 'Quitar admin' : 'Hacer admin'}
                 </button>
@@ -412,8 +400,7 @@ function UsersPanel({ currentUser }: { currentUser: User }) {
                   type="button"
                   onClick={() => setMergingUser(u)}
                   disabled={busyId === u.id || (users?.length ?? 0) < 2}
-                  className="text-xs font-bold px-2 py-1.5 rounded-md border shrink-0 disabled:opacity-30"
-                  style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+                  className="btn-madera text-xs font-bold px-2 py-1.5 rounded-md shrink-0 disabled:opacity-30"
                 >
                   Fusionar
                 </button>
@@ -421,8 +408,7 @@ function UsersPanel({ currentUser }: { currentUser: User }) {
                   type="button"
                   onClick={() => setPendingDelete(u)}
                   disabled={busyId === u.id}
-                  className="text-xs font-bold px-2 py-1.5 rounded-md border shrink-0 disabled:opacity-30"
-                  style={{ borderColor: '#8a3f38', color: '#d9695f' }}
+                  className="btn-peligro text-xs font-bold px-2 py-1.5 rounded-md shrink-0 disabled:opacity-30"
                 >
                   Borrar
                 </button>
@@ -467,12 +453,6 @@ interface MatchEditFields {
   teamBPlayerNames?: string[]
   picaPicaTotalA?: number
   picaPicaTotalB?: number
-}
-
-const scoreInputStyle = {
-  borderColor: 'rgba(203, 170, 106, 0.35)',
-  backgroundColor: 'rgba(0,0,0,0.2)',
-  color: 'var(--color-paper-50)',
 }
 
 interface PlayerSearchResult {
@@ -521,7 +501,7 @@ function PlayerSlot({
   }, [editing, query])
 
   return (
-    <div className="rounded-lg border px-2.5 py-2" style={{ borderColor: 'rgba(203, 170, 106, 0.2)' }}>
+    <div className="panel rounded-lg px-2.5 py-2">
       <div className="flex items-center gap-2">
         <span className="flex-1 truncate text-sm" style={{ color: 'var(--color-paper-100)' }}>
           {name}
@@ -533,8 +513,7 @@ function PlayerSlot({
             setQuery('')
             setResults([])
           }}
-          className="text-xs font-bold px-2 py-1 rounded-md border shrink-0"
-          style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+          className="btn-madera text-xs font-bold px-2 py-1 rounded-md shrink-0"
         >
           {editing ? 'Cerrar' : 'Cambiar'}
         </button>
@@ -546,8 +525,7 @@ function PlayerSlot({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscar jugador..."
             autoFocus
-            className="w-full rounded-md px-2 py-1.5 border outline-none text-sm"
-            style={scoreInputStyle}
+            className="campo w-full rounded-md px-2 py-1.5 outline-none text-sm"
           />
           <div className="mt-1.5 max-h-32 overflow-y-auto space-y-1">
             {results.map((u) => (
@@ -654,8 +632,7 @@ function EditMatchDialog({
           onChange={(e) => setTeamAName(e.target.value)}
           placeholder="Nombre del equipo A"
           maxLength={40}
-          className="w-full rounded-lg px-3 py-2 border outline-none text-sm"
-          style={scoreInputStyle}
+          className="campo w-full rounded-lg px-3 py-2 outline-none text-sm"
         />
         <div className="space-y-1.5">
           {teamANames.map((n, i) => (
@@ -674,8 +651,7 @@ function EditMatchDialog({
           onChange={(e) => setTeamBName(e.target.value)}
           placeholder="Nombre del equipo B"
           maxLength={40}
-          className="w-full rounded-lg px-3 py-2 border outline-none text-sm"
-          style={scoreInputStyle}
+          className="campo w-full rounded-lg px-3 py-2 outline-none text-sm"
         />
         <div className="space-y-1.5">
           {teamBNames.map((n, i) => (
@@ -695,8 +671,7 @@ function EditMatchDialog({
             inputMode="numeric"
             value={scoreA}
             onChange={(e) => setScoreA(e.target.value)}
-            className="w-full rounded-lg px-3 py-2 border outline-none text-center font-num"
-            style={scoreInputStyle}
+            className="campo w-full rounded-lg px-3 py-2 outline-none text-center font-num"
           />
           <span className="opacity-50 shrink-0">-</span>
           <input
@@ -704,13 +679,12 @@ function EditMatchDialog({
             inputMode="numeric"
             value={scoreB}
             onChange={(e) => setScoreB(e.target.value)}
-            className="w-full rounded-lg px-3 py-2 border outline-none text-center font-num"
-            style={scoreInputStyle}
+            className="campo w-full rounded-lg px-3 py-2 outline-none text-center font-num"
           />
         </div>
         <p
           className="text-xs text-center font-bold py-1"
-          style={{ color: tied ? '#d9695f' : 'var(--color-ember-500)' }}
+          style={{ color: tied ? '#ef8a7e' : 'var(--color-ember-500)' }}
         >
           {tied
             ? 'El marcador no puede quedar empatado'
@@ -718,7 +692,7 @@ function EditMatchDialog({
         </p>
 
         {match.pica_pica_played && (
-          <div className="rounded-lg border px-2.5 py-2" style={{ borderColor: 'rgba(203, 170, 106, 0.2)' }}>
+          <div className="panel rounded-lg px-2.5 py-2">
             <p className="text-xs opacity-60 mb-1.5">Pica-pica (total)</p>
             <div className="flex items-center gap-2">
               <input
@@ -726,8 +700,7 @@ function EditMatchDialog({
                 inputMode="numeric"
                 value={picaPicaTotalA}
                 onChange={(e) => setPicaPicaTotalA(e.target.value)}
-                className="w-full rounded-lg px-3 py-2 border outline-none text-center font-num text-sm"
-                style={scoreInputStyle}
+                className="campo w-full rounded-lg px-3 py-2 outline-none text-center font-num text-sm"
               />
               <span className="opacity-50 shrink-0">-</span>
               <input
@@ -735,8 +708,7 @@ function EditMatchDialog({
                 inputMode="numeric"
                 value={picaPicaTotalB}
                 onChange={(e) => setPicaPicaTotalB(e.target.value)}
-                className="w-full rounded-lg px-3 py-2 border outline-none text-center font-num text-sm"
-                style={scoreInputStyle}
+                className="campo w-full rounded-lg px-3 py-2 outline-none text-center font-num text-sm"
               />
             </div>
           </div>
@@ -904,7 +876,7 @@ function MatchesPanel({ currentUser }: { currentUser: User }) {
   return (
     <div>
       {error && (
-        <p className="text-sm text-center py-2" style={{ color: '#d9695f' }}>
+        <p className="text-sm text-center py-2" style={{ color: '#ef8a7e' }}>
           {error}
         </p>
       )}
@@ -922,8 +894,7 @@ function MatchesPanel({ currentUser }: { currentUser: User }) {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Buscar por jugador o equipo..."
-              className="w-full rounded-lg pl-9 pr-3 py-2 border outline-none text-sm"
-              style={scoreInputStyle}
+              className="campo w-full rounded-lg pl-9 pr-3 py-2 outline-none text-sm"
             />
           </div>
 
@@ -931,12 +902,8 @@ function MatchesPanel({ currentUser }: { currentUser: User }) {
             type="button"
             onClick={() => setOnlyDuplicates((v) => !v)}
             disabled={duplicateIds.size === 0}
-            className="w-full text-xs font-bold py-2 mb-2 rounded-lg border disabled:opacity-40"
-            style={{
-              borderColor: duplicateIds.size > 0 ? '#8a6a2e' : 'var(--color-wood-600)',
-              color: duplicateIds.size > 0 ? 'var(--color-ember-500)' : 'var(--color-paper-100)',
-              backgroundColor: onlyDuplicates ? 'rgba(203, 170, 106, 0.1)' : 'transparent',
-            }}
+            className={`w-full text-xs font-bold py-2 mb-2 rounded-lg disabled:opacity-40 ${onlyDuplicates ? 'btn-oro' : 'btn-madera'}`}
+            style={duplicateIds.size > 0 && !onlyDuplicates ? { color: 'var(--color-ember-400)' } : undefined}
           >
             {duplicateIds.size === 0
               ? 'No se encontraron posibles duplicados'
@@ -950,8 +917,7 @@ function MatchesPanel({ currentUser }: { currentUser: User }) {
               type="button"
               onClick={() => setConfirmingBulkDelete(true)}
               disabled={selected.size === 0 || bulkDeleting}
-              className="w-full text-xs font-bold py-2 mb-2 rounded-lg border disabled:opacity-40"
-              style={{ borderColor: '#8a3f38', color: '#d9695f' }}
+              className="btn-peligro w-full text-xs font-bold py-2 mb-2 rounded-lg disabled:opacity-40"
             >
               {bulkDeleting
                 ? 'Borrando...'
@@ -961,7 +927,7 @@ function MatchesPanel({ currentUser }: { currentUser: User }) {
             </button>
           )}
 
-          <div className="divide-y" style={{ borderColor: 'rgba(203, 170, 106, 0.15)' }}>
+          <div className="panel rounded-2xl px-4 divide-y" style={{ borderColor: 'rgba(203, 170, 106, 0.15)' }}>
             {visibleMatches?.map((m) => (
               <div key={m.id} className="flex items-center gap-2 py-3">
                 {onlyDuplicates && (
@@ -977,7 +943,7 @@ function MatchesPanel({ currentUser }: { currentUser: User }) {
                     {m.team_a_player_names.join(', ')} <span className="opacity-40">vs</span>{' '}
                     {m.team_b_player_names.join(', ')}
                     {duplicateIds.has(m.id) && (
-                      <span className="ml-2 text-xs font-bold" style={{ color: '#d9695f' }}>
+                      <span className="ml-2 text-xs font-bold" style={{ color: '#ef8a7e' }}>
                         ¿duplicado?
                       </span>
                     )}
@@ -993,8 +959,7 @@ function MatchesPanel({ currentUser }: { currentUser: User }) {
                   type="button"
                   onClick={() => setEditingMatch(m)}
                   disabled={busyId === m.id}
-                  className="text-xs font-bold px-2 py-1.5 rounded-md border shrink-0 disabled:opacity-30"
-                  style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+                  className="btn-madera text-xs font-bold px-2 py-1.5 rounded-md shrink-0 disabled:opacity-30"
                 >
                   Editar
                 </button>
@@ -1002,8 +967,7 @@ function MatchesPanel({ currentUser }: { currentUser: User }) {
                   type="button"
                   onClick={() => setPendingDelete(m)}
                   disabled={busyId === m.id}
-                  className="text-xs font-bold px-2 py-1.5 rounded-md border shrink-0 disabled:opacity-30"
-                  style={{ borderColor: '#8a3f38', color: '#d9695f' }}
+                  className="btn-peligro text-xs font-bold px-2 py-1.5 rounded-md shrink-0 disabled:opacity-30"
                 >
                   Borrar
                 </button>
@@ -1019,8 +983,7 @@ function MatchesPanel({ currentUser }: { currentUser: User }) {
               type="button"
               onClick={loadMore}
               disabled={loadingMore}
-              className="w-full text-xs font-bold py-2 mt-2 rounded-lg border disabled:opacity-40"
-              style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+              className="btn-madera w-full text-xs font-bold py-2 mt-2 rounded-lg disabled:opacity-40"
             >
               {loadingMore ? 'Cargando...' : 'Cargar más partidos'}
             </button>
@@ -1105,14 +1068,14 @@ function TournamentsPanel({ currentUser }: { currentUser: User }) {
   return (
     <div>
       {error && (
-        <p className="text-sm text-center py-2" style={{ color: '#d9695f' }}>
+        <p className="text-sm text-center py-2" style={{ color: '#ef8a7e' }}>
           {error}
         </p>
       )}
       {tournaments === null && !error && <p className="text-center opacity-60 py-6">Cargando...</p>}
       {tournaments && tournaments.length === 0 && <p className="text-center opacity-60 py-6">No hay torneos.</p>}
       {tournaments && tournaments.length > 0 && (
-        <div className="divide-y" style={{ borderColor: 'rgba(203, 170, 106, 0.15)' }}>
+        <div className="panel rounded-2xl px-4 divide-y" style={{ borderColor: 'rgba(203, 170, 106, 0.15)' }}>
           {tournaments.map((t) => (
             <div key={t.id} className="flex items-center gap-2 py-3">
               <TrophyIcon className="w-4 h-4 shrink-0" style={{ color: 'var(--color-ember-500)' }} />
@@ -1130,8 +1093,7 @@ function TournamentsPanel({ currentUser }: { currentUser: User }) {
                 type="button"
                 onClick={() => setPendingDelete(t)}
                 disabled={busyId === t.id}
-                className="text-xs font-bold px-2 py-1.5 rounded-md border shrink-0 disabled:opacity-30"
-                style={{ borderColor: '#8a3f38', color: '#d9695f' }}
+                className="btn-peligro text-xs font-bold px-2 py-1.5 rounded-md shrink-0 disabled:opacity-30"
               >
                 Borrar
               </button>
@@ -1186,15 +1148,14 @@ function GroupIdentityEditor({
   const valid = name.trim().length > 0
 
   return (
-    <div className="rounded-xl border p-3 space-y-3" style={{ borderColor: 'rgba(203, 170, 106, 0.25)' }}>
+    <div className="panel rounded-xl p-3 space-y-3">
       <input
         value={name}
         onChange={(e) => setName(e.target.value)}
         placeholder="Nombre del grupo"
         maxLength={60}
         autoFocus
-        className="w-full rounded-lg px-3 py-2 border outline-none text-sm"
-        style={scoreInputStyle}
+        className="campo w-full rounded-lg px-3 py-2 outline-none text-sm"
       />
       <div className="flex flex-wrap gap-2">
         {EMOJI_OPTIONS.map((e) => (
@@ -1202,8 +1163,7 @@ function GroupIdentityEditor({
             key={e}
             type="button"
             onClick={() => setEmoji(e)}
-            className="w-9 h-9 rounded-lg border flex items-center justify-center text-lg"
-            style={{ borderColor: emoji === e ? 'var(--color-ember-500)' : 'var(--color-wood-600)' }}
+            className={`w-9 h-9 rounded-lg flex items-center justify-center text-lg ${emoji === e ? 'btn-oro' : 'btn-madera'}`}
           >
             {e}
           </button>
@@ -1225,8 +1185,7 @@ function GroupIdentityEditor({
         <button
           type="button"
           onClick={onCancel}
-          className="flex-1 text-sm font-bold py-2 rounded-lg border"
-          style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+          className="btn-madera flex-1 text-sm font-bold py-2 rounded-lg"
         >
           Cancelar
         </button>
@@ -1234,8 +1193,8 @@ function GroupIdentityEditor({
           type="button"
           onClick={() => valid && onSave(name.trim(), emoji, color)}
           disabled={!valid}
-          className="flex-1 text-sm font-bold py-2 rounded-lg border disabled:opacity-40"
-          style={{ borderColor: 'var(--color-ember-600)', color: 'var(--color-ember-500)' }}
+          className="btn-madera flex-1 text-sm font-bold py-2 rounded-lg disabled:opacity-40"
+          style={{ color: 'var(--color-ember-400)' }}
         >
           Guardar
         </button>
@@ -1372,7 +1331,7 @@ function GroupPanel({
 
   if (error && !info) {
     return (
-      <p className="text-sm text-center py-6" style={{ color: '#d9695f' }}>
+      <p className="text-sm text-center py-6" style={{ color: '#ef8a7e' }}>
         {error}
       </p>
     )
@@ -1391,7 +1350,7 @@ function GroupPanel({
   return (
     <div className="space-y-4">
       {error && (
-        <p className="text-sm text-center" style={{ color: '#d9695f' }}>
+        <p className="text-sm text-center" style={{ color: '#ef8a7e' }}>
           {error}
         </p>
       )}
@@ -1405,7 +1364,7 @@ function GroupPanel({
             onSave={saveIdentity}
           />
         ) : (
-          <div className="rounded-xl border p-3 flex items-center gap-3" style={{ borderColor: 'rgba(203, 170, 106, 0.25)' }}>
+          <div className="panel rounded-xl p-3 flex items-center gap-3">
             <span className="text-2xl shrink-0">{info.emoji}</span>
             <p className="flex-1 font-bold truncate" style={{ color: 'var(--color-paper-50)' }}>
               {info.name}
@@ -1414,8 +1373,7 @@ function GroupPanel({
               type="button"
               onClick={() => setEditingIdentity(true)}
               disabled={savingIdentity}
-              className="text-xs font-bold px-2 py-1.5 rounded-md border shrink-0 disabled:opacity-30"
-              style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+              className="btn-madera text-xs font-bold px-2 py-1.5 rounded-md shrink-0 disabled:opacity-30"
             >
               {savingIdentity ? 'Guardando...' : 'Editar'}
             </button>
@@ -1425,7 +1383,7 @@ function GroupPanel({
 
       <div>
         <p className="text-xs font-bold uppercase tracking-wide opacity-50 pl-1 mb-2.5">Invitar</p>
-        <div className="rounded-xl border p-3 space-y-3" style={{ borderColor: 'rgba(203, 170, 106, 0.25)' }}>
+        <div className="panel rounded-xl p-3 space-y-3">
           <div className="text-center">
             <p className="font-poster text-2xl tracking-[0.2em]" style={{ color: 'var(--color-ember-500)' }}>
               {info.inviteCode}
@@ -1443,8 +1401,7 @@ function GroupPanel({
                   setTimeout(() => setCopied(false), 1500)
                 })
               }}
-              className="flex-1 text-sm font-bold py-2 rounded-lg border"
-              style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+              className="btn-madera flex-1 text-sm font-bold py-2 rounded-lg"
             >
               {copied ? 'Copiado' : 'Copiar código'}
             </button>
@@ -1452,8 +1409,7 @@ function GroupPanel({
               href={waUrl}
               target="_blank"
               rel="noreferrer"
-              className="flex-1 flex items-center justify-center gap-1.5 text-sm font-bold py-2 rounded-lg border"
-              style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+              className="btn-madera flex-1 flex items-center justify-center gap-1.5 text-sm font-bold py-2 rounded-lg"
             >
               <ShareIcon className="w-3.5 h-3.5" />
               WhatsApp
@@ -1463,8 +1419,8 @@ function GroupPanel({
             type="button"
             onClick={() => setConfirmingRegenerate(true)}
             disabled={regenerating}
-            className="w-full flex items-center justify-center gap-1.5 text-sm font-bold py-2 rounded-lg border disabled:opacity-40"
-            style={{ borderColor: 'var(--color-ember-600)', color: 'var(--color-ember-500)' }}
+            className="btn-madera w-full flex items-center justify-center gap-1.5 text-sm font-bold py-2 rounded-lg disabled:opacity-40"
+            style={{ color: 'var(--color-ember-400)' }}
           >
             <RefreshIcon className="w-3.5 h-3.5" />
             {regenerating ? 'Regenerando...' : 'Regenerar código'}
@@ -1476,7 +1432,7 @@ function GroupPanel({
         <p className="text-xs font-bold uppercase tracking-wide opacity-50 pl-1 mb-2.5">
           Miembros ({activeMembers.length})
         </p>
-        <div className="divide-y" style={{ borderColor: 'rgba(203, 170, 106, 0.15)' }}>
+        <div className="panel rounded-2xl px-4 divide-y" style={{ borderColor: 'rgba(203, 170, 106, 0.15)' }}>
           {activeMembers.map((m) => (
             <div key={m.id} className="flex items-center gap-2 py-3">
               <div className="flex-1 min-w-0">
@@ -1495,8 +1451,7 @@ function GroupPanel({
                   type="button"
                   onClick={() => promote(m)}
                   disabled={busyMemberId === m.id}
-                  className="text-xs font-bold px-2 py-1.5 rounded-md border shrink-0 disabled:opacity-30"
-                  style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+                  className="btn-madera text-xs font-bold px-2 py-1.5 rounded-md shrink-0 disabled:opacity-30"
                 >
                   Hacer admin
                 </button>
@@ -1506,8 +1461,7 @@ function GroupPanel({
                   type="button"
                   onClick={() => setPendingKick(m)}
                   disabled={busyMemberId === m.id}
-                  className="text-xs font-bold px-2 py-1.5 rounded-md border shrink-0 disabled:opacity-30"
-                  style={{ borderColor: '#8a3f38', color: '#d9695f' }}
+                  className="btn-peligro text-xs font-bold px-2 py-1.5 rounded-md shrink-0 disabled:opacity-30"
                 >
                   Echar
                 </button>
@@ -1522,7 +1476,7 @@ function GroupPanel({
           <p className="text-xs font-bold uppercase tracking-wide opacity-50 pl-1 mb-2.5">
             Ex miembros ({exMembers.length})
           </p>
-          <div className="divide-y" style={{ borderColor: 'rgba(203, 170, 106, 0.15)' }}>
+          <div className="panel rounded-2xl px-4 divide-y" style={{ borderColor: 'rgba(203, 170, 106, 0.15)' }}>
             {exMembers.map((m) => (
               <div key={m.id} className="flex items-center gap-2 py-3">
                 <p className="flex-1 truncate text-sm opacity-50" style={{ color: 'var(--color-paper-100)' }}>
@@ -1654,7 +1608,7 @@ function ActivityPanel({ currentUser }: { currentUser: User }) {
     <div>
       <p className="text-xs opacity-50 mb-2 px-1">Qué hizo cada administrador desde este panel.</p>
       {error && (
-        <p className="text-sm text-center py-2" style={{ color: '#d9695f' }}>
+        <p className="text-sm text-center py-2" style={{ color: '#ef8a7e' }}>
           {error}
         </p>
       )}
@@ -1662,7 +1616,7 @@ function ActivityPanel({ currentUser }: { currentUser: User }) {
       {entries && entries.length === 0 && <p className="text-center opacity-60 py-6">Todavía no hay nada registrado.</p>}
       {entries && entries.length > 0 && (
         <>
-          <div className="divide-y" style={{ borderColor: 'rgba(203, 170, 106, 0.15)' }}>
+          <div className="panel rounded-2xl px-4 divide-y" style={{ borderColor: 'rgba(203, 170, 106, 0.15)' }}>
             {entries.map((entry) => (
               <div key={entry.id} className="py-3">
                 <p className="text-sm" style={{ color: 'var(--color-paper-100)' }}>
@@ -1680,8 +1634,7 @@ function ActivityPanel({ currentUser }: { currentUser: User }) {
               type="button"
               onClick={loadMore}
               disabled={loadingMore}
-              className="w-full text-xs font-bold py-2 mt-2 rounded-lg border disabled:opacity-40"
-              style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+              className="btn-madera w-full text-xs font-bold py-2 mt-2 rounded-lg disabled:opacity-40"
             >
               {loadingMore ? 'Cargando...' : 'Cargar más'}
             </button>
@@ -1719,13 +1672,13 @@ function RecomputeEloButton({ currentUser }: { currentUser: User }) {
   }
 
   return (
-    <div className="rounded-xl border p-3" style={{ borderColor: 'rgba(203, 170, 106, 0.25)' }}>
+    <div className="panel rounded-xl p-3">
       <button
         type="button"
         onClick={trigger}
         disabled={status === 'loading'}
-        className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border font-bold text-sm disabled:opacity-50"
-        style={{ borderColor: 'var(--color-ember-600)', color: 'var(--color-ember-500)' }}
+        className="btn-madera w-full flex items-center justify-center gap-2 py-2.5 rounded-xl font-bold text-sm disabled:opacity-50"
+        style={{ color: 'var(--color-ember-400)' }}
       >
         <RefreshIcon className="w-4 h-4" />
         {status === 'loading' ? 'Recalculando...' : 'Recalcular Elo ahora'}
@@ -1736,7 +1689,7 @@ function RecomputeEloButton({ currentUser }: { currentUser: User }) {
         </p>
       )}
       {status === 'error' && (
-        <p className="text-xs text-center mt-2" style={{ color: '#d9695f' }}>
+        <p className="text-xs text-center mt-2" style={{ color: '#ef8a7e' }}>
           No se pudo recalcular. Probá de nuevo.
         </p>
       )}
@@ -1795,8 +1748,7 @@ export function AdminScreen({
           <button
             type="button"
             onClick={() => setPreviewSeason(true)}
-            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border font-bold text-sm"
-            style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+            className="btn-madera w-full flex items-center justify-center gap-2 py-2.5 rounded-xl font-bold text-sm"
           >
             <CalendarIcon className="w-4 h-4" />
             Vista previa: Temporada {new Date().getFullYear()} (en curso)
@@ -1806,8 +1758,7 @@ export function AdminScreen({
             <button
               type="button"
               onClick={onOpenKak}
-              className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border font-bold text-sm"
-              style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+              className="btn-madera w-full flex items-center justify-center gap-2 py-2.5 rounded-xl font-bold text-sm"
             >
               <ChatIcon className="w-4 h-4" />
               Probar Kak
@@ -1825,11 +1776,7 @@ export function AdminScreen({
             key={s.id}
             type="button"
             onClick={() => setSection(s.id)}
-            className="py-2 rounded-lg font-bold border text-sm"
-            style={{
-              borderColor: section === s.id ? 'var(--color-ember-600)' : 'var(--color-wood-600)',
-              color: section === s.id ? 'var(--color-ember-500)' : 'var(--color-paper-100)',
-            }}
+            className={`py-2 rounded-lg font-bold text-sm ${section === s.id ? 'btn-oro' : 'btn-madera'}`}
           >
             {s.label}
           </button>

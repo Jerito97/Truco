@@ -97,11 +97,8 @@ export function GroupSwitcherScreen({
               onSwitch(m.group.id)
               onBack()
             }}
-            className="w-full flex items-center gap-3 rounded-2xl border p-3.5 text-left"
-            style={{
-              borderColor: m.group.id === currentGroupId ? 'var(--color-ember-500)' : 'rgba(203, 170, 106, 0.25)',
-              backgroundColor: 'rgba(203, 170, 106, 0.04)',
-            }}
+            className="panel w-full flex items-center gap-3 rounded-2xl p-3.5 text-left"
+            style={m.group.id === currentGroupId ? { borderColor: 'var(--color-ember-500)' } : undefined}
           >
             <span className="text-xl shrink-0">{m.group.emoji}</span>
             <div className="flex-1 min-w-0">
@@ -123,16 +120,14 @@ export function GroupSwitcherScreen({
         <button
           type="button"
           onClick={() => setView({ kind: 'join' })}
-          className="w-full py-2.5 rounded-xl font-bold border"
-          style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+          className="btn-madera w-full py-2.5 rounded-xl font-bold"
         >
           Unirme a otro grupo
         </button>
         <button
           type="button"
           onClick={() => setView({ kind: 'create' })}
-          className="w-full py-2.5 rounded-xl font-bold border"
-          style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+          className="btn-madera w-full py-2.5 rounded-xl font-bold"
         >
           Crear grupo
         </button>

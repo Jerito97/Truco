@@ -57,10 +57,9 @@ export function MatchLive({
               type="button"
               onClick={onOpenMatchChat}
               aria-label="Chat del partido"
-              className="relative flex items-center justify-center w-9 h-9 shrink-0 rounded-full border"
-              style={{ borderColor: 'var(--color-ember-600)', backgroundColor: 'var(--color-wood-700)' }}
+              className="relative flex items-center justify-center w-9 h-9 shrink-0 rounded-full btn-madera"
             >
-              <ChatIcon className="w-4 h-4" style={{ color: 'var(--color-ember-500)' }} />
+              <ChatIcon className="w-4 h-4" style={{ color: 'var(--color-ember-400)' }} />
               {!!unreadMatchChat && (
                 <span
                   className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold flex items-center justify-center"
@@ -77,18 +76,17 @@ export function MatchLive({
             <button
               type="button"
               onClick={onOpenKak}
-              className="flex items-center gap-1.5 shrink-0 rounded-full border px-3 py-1.5"
-              style={{
-                borderColor: 'var(--color-ember-600)',
-                backgroundColor: 'var(--color-wood-700)',
-                color: 'var(--color-ember-500)',
-              }}
+              className="flex items-center gap-1.5 shrink-0 rounded-full btn-madera px-3 py-1.5"
+              style={{ color: 'var(--color-ember-400)' }}
             >
               <ChatIcon className="w-3.5 h-3.5" />
               <span className="text-xs font-bold whitespace-nowrap" style={{ color: 'var(--color-paper-50)' }}>
                 Kak
               </span>
-              <BetaBadge />
+              {/* En celulares angostos no entra al lado del título. */}
+              <span className="hidden min-[380px]:inline-flex">
+                <BetaBadge />
+              </span>
             </button>
           )
         }
@@ -125,8 +123,8 @@ export function MatchLive({
         <button
           type="button"
           onClick={onEnterPicaPica}
-          className="w-full py-3 rounded-xl font-poster text-xl tracking-wide border"
-          style={{ borderColor: 'var(--color-ember-600)', color: 'var(--color-ember-500)' }}
+          className="btn-madera w-full py-3.5 mt-3 rounded-2xl font-poster text-xl tracking-wide"
+          style={{ color: 'var(--color-ember-400)' }}
         >
           Pica-pica
         </button>

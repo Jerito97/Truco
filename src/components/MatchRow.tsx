@@ -20,8 +20,7 @@ export function MatchRow({ match, onSelect }: { match: FinishedMatch; onSelect: 
     <button
       type="button"
       onClick={() => onSelect(match)}
-      className="w-full flex items-center gap-3 rounded-2xl border px-4 py-3 text-left"
-      style={{ borderColor: 'rgba(203, 170, 106, 0.2)' }}
+      className="panel w-full flex items-center gap-3 rounded-2xl px-4 py-3 text-left"
     >
       {/* Cada puntaje en el renglón de su equipo: como el ganador va siempre
           arriba, un "11 - 30" en orden A - B parecía decir que perdió. */}

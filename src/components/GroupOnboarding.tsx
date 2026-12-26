@@ -94,8 +94,7 @@ export function GroupOnboarding({
       </button>
 
       <div
-        className="w-16 h-16 rounded-full flex items-center justify-center mb-5 border-2"
-        style={{ borderColor: 'var(--color-ember-600)' }}
+        className="w-16 h-16 rounded-full flex items-center justify-center mb-5 panel"
       >
         {step.icon}
       </div>
@@ -117,8 +116,7 @@ export function GroupOnboarding({
       <button
         type="button"
         onClick={() => (isLast ? onFinish() : setI((v) => v + 1))}
-        className="w-full max-w-xs py-3 rounded-xl font-poster text-xl tracking-[0.1em] uppercase border-2"
-        style={{ borderColor: 'var(--color-ember-600)', backgroundColor: 'var(--color-rojo-600)', color: 'var(--color-paper-50)' }}
+        className="btn-laca w-full max-w-xs py-3 rounded-xl font-poster text-xl tracking-[0.1em] uppercase"
       >
         {isLast ? 'Entendido' : 'Siguiente'}
       </button>

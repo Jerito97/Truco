@@ -17,8 +17,7 @@ function TournamentRow({ tournament, onSelect }: { tournament: Tournament; onSel
     <button
       type="button"
       onClick={() => onSelect(tournament)}
-      className="w-full flex items-center gap-3 rounded-2xl border px-4 py-3.5 text-left"
-      style={{ borderColor: 'rgba(203, 170, 106, 0.2)' }}
+      className="panel w-full flex items-center gap-3 rounded-2xl px-4 py-3.5 text-left"
     >
       <TrophyIcon
         className="w-6 h-6 shrink-0"
@@ -58,12 +57,7 @@ export function TournamentsListScreen({
       <button
         type="button"
         onClick={onCreateNew}
-        className="w-full flex items-center justify-center gap-2 py-3 rounded-xl font-poster text-lg tracking-wide border-2"
-        style={{
-          borderColor: 'var(--color-ember-600)',
-          backgroundColor: 'var(--color-rojo-600)',
-          color: 'var(--color-paper-50)',
-        }}
+        className="btn-laca w-full flex items-center justify-center gap-2 py-3 rounded-xl font-poster text-lg tracking-wide"
       >
         <PlusIcon className="w-5 h-5" />
         Nuevo torneo
@@ -71,7 +65,7 @@ export function TournamentsListScreen({
 
       <div className="flex-1 flex flex-col min-h-0" style={{ justifyContent: 'safe center' }}>
         {error && (
-          <p className="text-sm text-center py-4" style={{ color: '#d9695f' }}>
+          <p className="text-sm text-center py-4" style={{ color: '#ef8a7e' }}>
             No se pudieron cargar los torneos.
           </p>
         )}

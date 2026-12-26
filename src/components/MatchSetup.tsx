@@ -27,7 +27,7 @@ function TeamCard({
   onOpen: () => void
 }) {
   return (
-    <div className="rounded-2xl border px-4 py-4" style={{ borderColor: 'rgba(203, 170, 106, 0.3)' }}>
+    <div className="panel rounded-2xl px-4 py-4">
       {name !== null && (
         <input
           value={name}
@@ -179,11 +179,7 @@ export function MatchSetup({
               key={size}
               type="button"
               onClick={() => changeTeamSize(size)}
-              className="py-2 rounded-lg font-bold border text-sm"
-              style={{
-                borderColor: teamSize === size ? 'var(--color-ember-600)' : 'var(--color-wood-600)',
-                color: teamSize === size ? 'var(--color-ember-500)' : 'var(--color-paper-100)',
-              }}
+              className={`py-2 rounded-xl font-bold  text-sm ${teamSize === size ? 'btn-oro' : 'btn-madera'}`}
             >
               {size} vs {size}
             </button>
@@ -212,7 +208,7 @@ export function MatchSetup({
         </div>
 
         {ready && teamSize === 3 && (
-          <div className="rounded-2xl p-4 sm:p-5 border" style={{ borderColor: 'rgba(203, 170, 106, 0.25)' }}>
+          <div className="panel rounded-2xl p-4 sm:p-5">
             <h2 className="font-poster text-xl mb-1" style={{ color: 'var(--color-paper-50)' }}>
               Parejas para pica-pica
             </h2>
@@ -227,12 +223,7 @@ export function MatchSetup({
                   <select
                     value={effectivePairing[i]}
                     onChange={(e) => setPairSlot(i, e.target.value)}
-                    className="flex-1 rounded-md px-2 py-1.5 border"
-                    style={{
-                      borderColor: 'rgba(203, 170, 106, 0.35)',
-                      backgroundColor: 'rgba(0,0,0,0.2)',
-                      color: 'var(--color-paper-50)',
-                    }}
+                    className="campo flex-1 rounded-md px-2 py-1.5"
                   >
                     {teamBIds.map((bId) => (
                       <option key={bId} value={bId} style={{ color: 'black' }}>
@@ -250,12 +241,7 @@ export function MatchSetup({
           type="button"
           onClick={handleStart}
           disabled={!canStart}
-          className="w-full py-3 rounded-xl font-poster text-xl tracking-wide border-2 disabled:opacity-30"
-          style={{
-            borderColor: 'var(--color-ember-600)',
-            backgroundColor: 'var(--color-rojo-600)',
-            color: 'var(--color-paper-50)',
-          }}
+          className="btn-laca w-full py-4 rounded-2xl font-poster text-[22px] tracking-wide disabled:opacity-40"
         >
           Empezar partido
         </button>

@@ -30,13 +30,12 @@ import { EloHelpScreen } from './EloHelpScreen'
 import { ConfirmDialog } from './Dialog'
 import { ScreenHeader } from './ScreenHeader'
 
-const cardStyle = { borderColor: 'rgba(203, 170, 106, 0.25)', backgroundColor: 'rgba(203, 170, 106, 0.04)' }
 const iconBoxStyle = { backgroundColor: 'rgba(203, 170, 106, 0.14)' }
 const GREEN = '#4caf6a'
 
 function SectionLabel({ children }: { children: string }) {
   return (
-    <p className="text-xs font-bold uppercase tracking-wide opacity-50 pl-1">{children}</p>
+    <p className="text-[13px] font-bold opacity-70 pl-1">{children}</p>
   )
 }
 
@@ -57,8 +56,7 @@ function MenuCard({
     <button
       type="button"
       onClick={onClick}
-      className="w-full flex items-center gap-3 rounded-2xl border p-3.5 text-left"
-      style={cardStyle}
+      className="w-full flex items-center gap-3 px-3.5 py-3 text-left"
     >
       <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={iconBoxStyle}>
         {icon}
@@ -80,7 +78,7 @@ function Switch({ on }: { on: boolean }) {
     <span
       className="w-9 h-5 rounded-full border shrink-0 flex items-center px-0.5"
       style={{
-        borderColor: on ? 'var(--color-ember-600)' : 'var(--color-wood-600)',
+        borderColor: on ? 'var(--color-ember-500)' : 'rgba(255, 220, 160, 0.35)',
         backgroundColor: on ? 'rgba(203, 170, 106, 0.25)' : 'transparent',
         justifyContent: on ? 'flex-end' : 'flex-start',
       }}
@@ -124,11 +122,10 @@ function AdminUnlock({
           onKeyDown={(e) => e.key === 'Enter' && submit()}
           placeholder="Código"
           autoFocus
-          className="w-full rounded-lg px-3 py-3 border outline-none text-center font-num text-lg"
-          style={{ borderColor: 'rgba(203, 170, 106, 0.35)', backgroundColor: 'rgba(0,0,0,0.2)', color: 'var(--color-paper-50)' }}
+          className="campo w-full rounded-lg px-3 py-3 outline-none text-center font-num text-lg"
         />
         {error && (
-          <p className="text-sm text-center" style={{ color: '#d9695f' }}>
+          <p className="text-sm text-center" style={{ color: '#ef8a7e' }}>
             {error}
           </p>
         )}
@@ -136,12 +133,7 @@ function AdminUnlock({
           type="button"
           onClick={submit}
           disabled={!code.trim() || loading}
-          className="w-full py-3 rounded-xl font-poster text-xl tracking-wide border-2 disabled:opacity-40"
-          style={{
-            borderColor: 'var(--color-ember-600)',
-            backgroundColor: 'var(--color-rojo-600)',
-            color: 'var(--color-paper-50)',
-          }}
+          className="btn-laca w-full py-3 rounded-xl font-poster text-xl tracking-wide disabled:opacity-40"
         >
           {loading ? 'Verificando...' : 'Desbloquear'}
         </button>
@@ -287,8 +279,7 @@ export function MasTab({
 
       {user.is_admin && (
         <div
-          className="rounded-xl border px-4 py-2.5 flex items-center gap-2"
-          style={{ borderColor: 'var(--color-ember-600)', backgroundColor: 'rgba(203, 170, 106, 0.1)' }}
+          className="panel rounded-xl px-4 py-2.5 flex items-center gap-2"
         >
           <ShieldIcon className="w-4 h-4 shrink-0" style={{ color: 'var(--color-ember-500)' }} />
           <span className="text-xs font-bold" style={{ color: 'var(--color-ember-500)' }}>
@@ -297,8 +288,9 @@ export function MasTab({
         </div>
       )}
 
-      <div className="space-y-2.5">
+      <div className="space-y-2">
         <SectionLabel>Tu juego</SectionLabel>
+        <div className="panel rounded-2xl divide-y overflow-hidden">
         <MenuCard
           icon={<CardsIcon className="w-5 h-5" style={{ color: 'var(--color-ember-500)' }} />}
           label="Mis partidos"
@@ -317,10 +309,12 @@ export function MasTab({
           subtitle="Récord y diferencial contra cada rival"
           onClick={() => setView('picaPica')}
         />
+        </div>
       </div>
 
-      <div className="space-y-2.5">
+      <div className="space-y-2">
         <SectionLabel>Competencia y comunidad</SectionLabel>
+        <div className="panel rounded-2xl divide-y overflow-hidden">
         <MenuCard
           icon={<CrownIcon className="w-5 h-5" style={{ color: 'var(--color-ember-500)' }} />}
           label="Ranking general"
@@ -382,10 +376,12 @@ export function MasTab({
           subtitle="Código del grupo, para compartir"
           onClick={() => setView('inviteCode')}
         />
+        </div>
       </div>
 
-      <div className="space-y-2.5">
+      <div className="space-y-2">
         <SectionLabel>Gestión y cuenta</SectionLabel>
+        <div className="panel rounded-2xl divide-y overflow-hidden">
         <MenuCard
           icon={<ShieldIcon className="w-5 h-5" style={{ color: 'var(--color-ember-500)' }} />}
           label="Modo administrador"
@@ -424,10 +420,11 @@ export function MasTab({
             setConfirmingLeave(true)
           }}
         />
+        </div>
       </div>
 
       {leaveError && (
-        <p className="text-sm text-center" style={{ color: '#d9695f' }}>
+        <p className="text-sm text-center" style={{ color: '#ef8a7e' }}>
           {leaveError}
         </p>
       )}
@@ -435,8 +432,8 @@ export function MasTab({
       <button
         type="button"
         onClick={() => setConfirmingLogout(true)}
-        className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl border font-bold"
-        style={{ borderColor: '#d9695f', color: '#d9695f' }}
+        className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl font-bold"
+        style={{ color: '#ef8a7e' }}
       >
         <LogoutIcon className="w-5 h-5" />
         Cerrar sesión

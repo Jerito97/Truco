@@ -10,7 +10,7 @@ const PAD_TOP = 10
 const PAD_BOTTOM = 10
 const PLOT_W = VIEW_W - PAD_LEFT - PAD_RIGHT
 const PLOT_H = VIEW_H - PAD_TOP - PAD_BOTTOM
-const LOST_COLOR = '#d9695f'
+const LOST_COLOR = '#ef8a7e'
 
 // Divide [min, max] en marcas "redondas" (múltiplos de una potencia de 10),
 // mismo criterio que usan la mayoría de las librerías de gráficos: así el
@@ -61,7 +61,7 @@ export function EloEvolutionChart({ points }: { points: EloEvolutionPoint[] }) {
   const hoverX = hoverIndex != null ? mapX(hoverIndex) : null
 
   return (
-    <div className="rounded-2xl border p-4" style={{ borderColor: 'rgba(203, 170, 106, 0.25)' }}>
+    <div className="panel rounded-2xl p-4">
       <h3 className="font-poster text-lg mb-2 text-center" style={{ color: 'var(--color-ember-500)' }}>
         Evolución del Elo
       </h3>

@@ -17,9 +17,9 @@ export function ScoreColumn({ score, align }: { score: number; align: 'left' | '
         return (
           <div key={i} className="contents">
             {i === BUENAS_START_GROUP && (
-              <div className="w-full h-0.5 rounded-full shrink-0" style={{ backgroundColor: 'rgba(203, 170, 106, 0.3)' }} />
+              <div className="w-full h-0.5 rounded-full shrink-0" style={{ backgroundColor: 'rgba(243, 229, 195, 0.45)' }} />
             )}
-            <div className="w-12 h-12 sm:w-16 sm:h-16 shrink-0">
+            <div className="fosforos shrink-0">
               <TallyGroup count={count} />
             </div>
           </div>

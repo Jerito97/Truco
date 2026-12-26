@@ -57,14 +57,14 @@ function FixtureRow({
 }) {
   if (state === 'tbd') {
     return (
-      <div className="rounded-xl border px-4 py-3 opacity-50" style={{ borderColor: 'rgba(203, 170, 106, 0.2)' }}>
+      <div className="panel rounded-xl px-4 py-3 opacity-50">
         <p className="text-sm">Por definir</p>
       </div>
     )
   }
   if (state === 'bye') {
     return (
-      <div className="rounded-xl border px-4 py-3" style={{ borderColor: 'rgba(203, 170, 106, 0.2)' }}>
+      <div className="panel rounded-xl px-4 py-3">
         <p className="text-sm" style={{ color: 'var(--color-paper-100)' }}>
           {teamAName} <span className="opacity-50">pasa de ronda</span>
         </p>
@@ -78,7 +78,7 @@ function FixtureRow({
     // cada uno en el celular de sus jugadores, sin pisarse entre sí.
     if (!canPlay) {
       return (
-        <div className="w-full flex items-center justify-between rounded-xl border px-4 py-3" style={{ borderColor: 'rgba(203, 170, 106, 0.2)' }}>
+        <div className="panel w-full flex items-center justify-between rounded-xl px-4 py-3">
           <span className="text-sm truncate opacity-70" style={{ color: 'var(--color-paper-100)' }}>
             {teamAName} <span className="opacity-40">vs</span> {teamBName}
           </span>
@@ -92,8 +92,7 @@ function FixtureRow({
       <button
         type="button"
         onClick={onPlay}
-        className="w-full flex items-center justify-between rounded-xl border px-4 py-3 text-left"
-        style={{ borderColor: 'var(--color-ember-600)' }}
+        className="w-full flex items-center justify-between rounded-xl px-4 py-3 text-left btn-madera"
       >
         <span className="text-sm truncate" style={{ color: 'var(--color-paper-100)' }}>
           {teamAName} <span className="opacity-40">vs</span> {teamBName}
@@ -106,7 +105,7 @@ function FixtureRow({
   }
   const aWon = state.winner === 'A'
   return (
-    <div className="rounded-xl border px-4 py-3" style={{ borderColor: 'rgba(203, 170, 106, 0.2)' }}>
+    <div className="panel rounded-xl px-4 py-3">
       <p className="text-sm truncate">
         <span style={{ color: aWon ? 'var(--color-ember-500)' : 'var(--color-paper-100)', fontWeight: aWon ? 700 : 400, opacity: aWon ? 1 : 0.6 }}>
           {teamAName}
@@ -139,7 +138,7 @@ export function TournamentView({
       <div className="screen-fill flex flex-col">
         <ScreenHeader title="Torneo" onBack={onBack} />
         <div className="flex-1 flex flex-col justify-center min-h-0">
-          <p className="text-sm text-center py-6" style={{ color: '#d9695f' }}>
+          <p className="text-sm text-center py-6" style={{ color: '#ef8a7e' }}>
             No se pudo cargar el torneo.
           </p>
         </div>
@@ -189,8 +188,7 @@ export function TournamentView({
 
       {tournament.status === 'finalizado' && (
         <div
-          className="rounded-2xl border p-4 text-center space-y-1"
-          style={{ borderColor: 'var(--color-ember-600)', backgroundColor: 'rgba(203, 170, 106, 0.08)' }}
+          className="panel rounded-2xl p-4 text-center space-y-1"
         >
           {championName ? (
             <>
@@ -268,8 +266,8 @@ function BracketBox({
 
   const card = (
     <div
-      className="rounded-lg border px-2 py-1.5 w-full"
-      style={{ borderColor: canPlayNow ? 'var(--color-ember-600)' : 'rgba(203, 170, 106, 0.25)' }}
+      className="panel rounded-lg px-2 py-1.5 w-full"
+      style={canPlayNow ? { borderColor: 'var(--color-ember-500)' } : undefined}
     >
       <p className="text-xs truncate" style={rowStyle('A')}>
         {teamAName ?? 'Por definir'}
@@ -422,7 +420,7 @@ function RoundRobinView({
         <h3 className="font-poster text-lg" style={{ color: 'var(--color-ember-500)' }}>
           Tabla de posiciones
         </h3>
-        <div className="divide-y" style={{ borderColor: 'rgba(203, 170, 106, 0.15)' }}>
+        <div className="panel rounded-2xl px-4 divide-y" style={{ borderColor: 'rgba(203, 170, 106, 0.15)' }}>
           {standings.map((s, i) => (
             <div key={s.teamIndex} className="flex items-center gap-3 py-2.5">
               <span className="text-sm w-5 text-center shrink-0 opacity-70">{i + 1}</span>

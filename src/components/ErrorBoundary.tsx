@@ -27,8 +27,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { hasError
         <button
           type="button"
           onClick={() => window.location.reload()}
-          className="py-3 px-8 rounded-xl font-poster text-lg tracking-[0.1em] uppercase border-2"
-          style={{ borderColor: 'var(--color-ember-600)', backgroundColor: 'var(--color-rojo-600)', color: 'var(--color-paper-50)' }}
+          className="btn-laca py-3 px-8 rounded-xl font-poster text-lg tracking-[0.1em] uppercase"
         >
           Recargar
         </button>

@@ -3,7 +3,8 @@ import type { User } from '../types'
 import { useMatches } from '../state/useMatches'
 import { useStreaks } from '../state/useStreaks'
 import { buildEloEvolution } from '../lib/eloEvolution'
-import { PencilIcon, PersonIcon } from './icons'
+import { PencilIcon } from './icons'
+import { PlayerCoin } from './PlayerCoin'
 import {
   computePicaPicaMatchRecord,
   computePicaPicaPointDiff,
@@ -74,13 +75,8 @@ export function ProfileTab({
       {/* Fila compacta: avatar + nombre (editable) + tier, todo junto en vez
           de apilado y centrado — el peso visual va para las tarjetas de
           estadísticas de abajo. */}
-      <div className="flex items-center gap-3">
-        <div
-          className="w-14 h-14 rounded-full flex items-center justify-center border shrink-0"
-          style={{ borderColor: 'var(--color-ember-600)' }}
-        >
-          <PersonIcon className="w-7 h-7" style={{ color: 'var(--color-ember-500)' }} />
-        </div>
+      <div className="flex items-center gap-4 pt-1">
+        <PlayerCoin name={user.name} />
         <div className="flex-1 min-w-0">
           {editingName ? (
             <input
@@ -96,14 +92,14 @@ export function ProfileTab({
             />
           ) : (
             <button type="button" onClick={startEditName} className="inline-flex items-center gap-2 max-w-full">
-              <h3 className="font-poster text-xl truncate" style={{ color: 'var(--color-paper-50)' }}>
+              <h3 className="font-poster text-[26px] leading-tight truncate" style={{ color: 'var(--color-paper-50)' }}>
                 {user.name}
               </h3>
               <PencilIcon className="w-4 h-4 opacity-40 shrink-0" style={{ color: 'var(--color-paper-100)' }} />
             </button>
           )}
           {renameError && (
-            <p className="text-xs mt-1" style={{ color: '#d9695f' }}>
+            <p className="text-xs mt-1" style={{ color: '#ef8a7e' }}>
               {renameError}
             </p>
           )}
