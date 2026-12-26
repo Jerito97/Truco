@@ -1,62 +1,65 @@
 import { Overlay } from './Dialog'
-import { SHARE_VARIANT_INFO, type ShareVariant } from '../lib/shareImage'
-import { ChevronRightIcon } from './icons'
+import { SHARE_VARIANT_TITLE, type ShareVariant } from '../lib/shareImage'
 
+// Muestra las imágenes ya armadas, tal como se van a compartir: se elige
+// mirando, no leyendo una descripción.
 export function ShareVariantPicker({
   open,
   variants,
-  disabled,
+  previews,
+  failed,
   onPick,
   onCancel,
 }: {
   open: boolean
   variants: ShareVariant[]
-  disabled: boolean
+  // La dirección de cada imagen; falta mientras se está armando.
+  previews: Partial<Record<ShareVariant, string>>
+  failed: boolean
   onPick: (variant: ShareVariant) => void
   onCancel: () => void
 }) {
   if (!open) return null
 
   return (
-    <Overlay onDismiss={disabled ? undefined : onCancel}>
-      <h3 className="font-poster text-xl mb-1" style={{ color: 'var(--color-paper-50)' }}>
+    <Overlay onDismiss={onCancel}>
+      <h3 className="font-poster text-xl mb-1 text-center" style={{ color: 'var(--color-paper-50)' }}>
         Compartir resultado
       </h3>
-      <p className="text-sm opacity-70 mb-4" style={{ color: 'var(--color-paper-100)' }}>
-        Elegí cómo armar la imagen.
+      <p className="text-sm opacity-70 mb-4 text-center" style={{ color: 'var(--color-paper-100)' }}>
+        {failed
+          ? 'No se pudo armar la imagen. Probá de nuevo.'
+          : variants.length > 1
+            ? 'Tocá la que quieras mandar.'
+            : 'Tocá la imagen para mandarla.'}
       </p>
 
-      <div className="space-y-2.5">
-        {variants.map((v) => {
-          const info = SHARE_VARIANT_INFO[v]
-          return (
+      {!failed && (
+        <div className="flex justify-center gap-3">
+          {variants.map((v) => (
             <button
               key={v}
               type="button"
-              disabled={disabled}
+              disabled={!previews[v]}
               onClick={() => onPick(v)}
-              className="panel w-full flex items-center gap-3 rounded-xl px-4 py-3 text-left disabled:opacity-50"
+              className="flex-1 min-w-0 max-w-[170px] active:scale-[0.97] transition-transform"
             >
-              <div className="flex-1 min-w-0">
-                <p className="font-bold text-sm" style={{ color: 'var(--color-ember-500)' }}>
-                  {info.title}
-                </p>
-                <p className="text-xs opacity-70 mt-0.5" style={{ color: 'var(--color-paper-100)' }}>
-                  {info.caption}
-                </p>
-              </div>
-              <ChevronRightIcon className="w-4 h-4 shrink-0 opacity-50" style={{ color: 'var(--color-paper-100)' }} />
+              <span className="bandeja block aspect-[9/16] overflow-hidden" style={{ borderRadius: 14 }}>
+                {previews[v] ? (
+                  <img src={previews[v]} alt="" className="block w-full h-full" />
+                ) : (
+                  <span className="flex h-full items-center justify-center text-xs opacity-60">Armando...</span>
+                )}
+              </span>
+              <span className="block mt-2 text-sm font-bold" style={{ color: 'var(--color-ember-400)' }}>
+                {SHARE_VARIANT_TITLE[v]}
+              </span>
             </button>
-          )
-        })}
-      </div>
+          ))}
+        </div>
+      )}
 
-      <button
-        type="button"
-        onClick={onCancel}
-        disabled={disabled}
-        className="btn-madera w-full mt-4 py-2.5 rounded-xl font-bold disabled:opacity-40"
-      >
+      <button type="button" onClick={onCancel} className="btn-madera w-full mt-4 py-2.5 rounded-xl font-bold">
         Cancelar
       </button>
     </Overlay>

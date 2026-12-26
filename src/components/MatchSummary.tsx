@@ -58,7 +58,7 @@ export function MatchSummary({
     picaPicaDuels: aggregatePicaPicaRounds(match.picaPicaRoundsHistory),
   }
 
-  const shareText = `${headline} ${match.scoreA} - ${match.scoreB}`
+  const shareText = `${headline} ${Math.max(match.scoreA, match.scoreB)} - ${Math.min(match.scoreA, match.scoreB)}`
 
   const actions = tournamentId ? (
     <div className="grid gap-2.5">
@@ -69,7 +69,7 @@ export function MatchSummary({
       >
         Volver al torneo
       </button>
-      <ShareResultButton match={shareableMatch} shareText={shareText} tone="ember" />
+      <ShareResultButton match={shareableMatch} shareText={shareText} />
     </div>
   ) : (
     <div className="grid gap-2.5">
@@ -82,7 +82,7 @@ export function MatchSummary({
         Revancha
       </button>
       <div className="grid grid-cols-2 gap-2.5 text-sm">
-        <ShareResultButton match={shareableMatch} shareText={shareText} tone="ember" label="Compartir" />
+        <ShareResultButton match={shareableMatch} shareText={shareText} label="Compartir" />
         <button
           type="button"
           onClick={onNewMatch}
