@@ -73,8 +73,7 @@ export function MatchDetailScreen({ match, onBack }: { match: FinishedMatch; onB
 
         <ShareResultButton
           match={shareableMatch}
-          shareText={`${headline} ${match.score_a} - ${match.score_b}`}
-          tone="muted"
+          shareText={`${headline} ${Math.max(match.score_a, match.score_b)} - ${Math.min(match.score_a, match.score_b)}`}
         />
       </div>
     </div>
