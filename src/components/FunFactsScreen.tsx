@@ -24,7 +24,6 @@ interface FunFactsResponse {
   funFacts: SeasonFunFacts
 }
 
-const CARD_STYLE = { borderColor: 'rgba(203, 170, 106, 0.25)', backgroundColor: 'rgba(203, 170, 106, 0.04)' }
 
 const MONTH_NAMES = [
   'enero',
@@ -61,12 +60,10 @@ function FactCard({
     <Wrapper
       type={onClick ? 'button' : undefined}
       onClick={onClick}
-      className="w-full text-left rounded-2xl border p-4 flex gap-3 items-start"
-      style={CARD_STYLE}
+      className="panel w-full text-left rounded-2xl p-4 flex gap-3 items-start"
     >
       <div
-        className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border"
-        style={{ borderColor: 'rgba(203, 170, 106, 0.3)', backgroundColor: 'rgba(203, 170, 106, 0.08)' }}
+        className="panel w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
       >
         {icon}
       </div>
@@ -142,7 +139,7 @@ export function FunFactsScreen({
       <div className="screen-fill flex flex-col">
         <ScreenHeader title="Partido" onBack={closeMatch} />
         {matchLoadError ? (
-          <p className="text-sm text-center py-4" style={{ color: '#d9695f' }}>
+          <p className="text-sm text-center py-4" style={{ color: '#ef8a7e' }}>
             No se pudo cargar el partido.
           </p>
         ) : (
@@ -159,7 +156,7 @@ export function FunFactsScreen({
       <ScreenHeader title="Datos curiosos" subtitle={`Temporada ${year} · el año del grupo`} onBack={onBack} />
 
       {error && (
-        <p className="text-sm text-center py-4" style={{ color: '#d9695f' }}>
+        <p className="text-sm text-center py-4" style={{ color: '#ef8a7e' }}>
           No se pudieron cargar los datos curiosos.
         </p>
       )}

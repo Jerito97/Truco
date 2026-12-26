@@ -1,7 +1,7 @@
 import type { EloPlayerDelta } from '../lib/eloDisplay'
 
 const WON_COLOR = 'var(--color-ember-500)'
-const LOST_COLOR = '#d9695f'
+const LOST_COLOR = '#ef8a7e'
 
 function signed(n: number): string {
   return n > 0 ? `+${n}` : String(n)
@@ -26,7 +26,7 @@ export function EloDeltaCard({
   if (deltas.length === 0) return null
 
   return (
-    <div className="rounded-2xl p-4 border" style={{ borderColor: 'rgba(203, 170, 106, 0.25)' }}>
+    <div className="panel rounded-2xl p-4">
       <h3 className="font-poster text-lg mb-1 text-center" style={{ color: 'var(--color-ember-500)' }}>
         Elo
       </h3>

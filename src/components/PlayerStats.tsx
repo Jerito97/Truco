@@ -259,26 +259,23 @@ export function StatBlock({ value, label, valueColor }: { value: ReactNode; labe
 
 // Rojo suave usado para "perdió" en todo el resto de la app (TournamentView,
 // mensajes de error).
-const LOST_COLOR = '#d9695f'
+const LOST_COLOR = '#ef8a7e'
 
 function signed(n: number): string {
   return n > 0 ? `+${n}` : String(n)
 }
 
 const dividerStyle = { backgroundColor: 'rgba(203, 170, 106, 0.25)' }
-// Un fondo apenas tintado (no solo el borde) para que cada tarjeta se note
-// como un bloque propio, separado de los demás.
-const blockStyle = { borderColor: 'rgba(203, 170, 106, 0.25)', backgroundColor: 'rgba(203, 170, 106, 0.04)' }
 
 // La opacidad va incluida acá (no un "tier === N ? ... : ..." repetido en
 // cada lugar que lo pinta): va bajando a medida que el tier empeora, para
 // que Tier 1 brille y Tier 5 se note apagado de un vistazo.
 export const TIER_STYLE: Record<Tier, { label: string; color: string; border: string; opacity: number }> = {
   1: { label: 'Tier 1', color: 'var(--color-ember-500)', border: 'var(--color-ember-600)', opacity: 1 },
-  2: { label: 'Tier 2', color: 'var(--color-paper-100)', border: 'var(--color-wood-600)', opacity: 1 },
-  3: { label: 'Tier 3', color: 'var(--color-paper-100)', border: 'var(--color-wood-700)', opacity: 0.85 },
-  4: { label: 'Tier 4', color: 'var(--color-paper-100)', border: 'var(--color-wood-700)', opacity: 0.7 },
-  5: { label: 'Tier 5', color: 'var(--color-paper-100)', border: 'var(--color-wood-800)', opacity: 0.55 },
+  2: { label: 'Tier 2', color: 'var(--color-paper-100)', border: 'rgba(255, 220, 160, 0.4)', opacity: 1 },
+  3: { label: 'Tier 3', color: 'var(--color-paper-100)', border: 'rgba(255, 220, 160, 0.28)', opacity: 0.85 },
+  4: { label: 'Tier 4', color: 'var(--color-paper-100)', border: 'rgba(255, 220, 160, 0.2)', opacity: 0.75 },
+  5: { label: 'Tier 5', color: 'var(--color-paper-100)', border: 'rgba(255, 220, 160, 0.16)', opacity: 0.65 },
 }
 
 // Versión chica para meter en una fila de lista (PlayersScreen, TeamPicker):
@@ -296,7 +293,7 @@ export function TierTag({ tier, previousTier }: { tier: Tier; previousTier?: Tie
       {change && (
         <span
           className="text-xs font-bold"
-          style={{ color: change === 'up' ? '#4caf6a' : '#d9695f' }}
+          style={{ color: change === 'up' ? '#4caf6a' : '#ef8a7e' }}
           aria-label={change === 'up' ? 'Subió de tier' : 'Bajó de tier'}
         >
           {change === 'up' ? '▲' : '▼'}
@@ -352,7 +349,7 @@ export function PlayerStatBlocks({
       {/* Hero: la única tarjeta grande, con el % de victorias destacado por
           encima de los otros dos números (mismo dato, pero es el que más
           importa de un vistazo). */}
-      <div className="flex rounded-2xl border py-5" style={blockStyle}>
+      <div className="panel flex rounded-2xl py-5">
         <StatBlock value={String(played)} label="Partidos jugados" />
         <div className="w-px" style={dividerStyle} />
         <StatBlock value={String(won)} label="Partidos ganados" />
@@ -364,7 +361,7 @@ export function PlayerStatBlocks({
           para que no compitan en tamaño con la hero de arriba. */}
       {streaks && played > 0 && (
         <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-xl border py-3" style={blockStyle}>
+          <div className="panel rounded-xl py-3">
             <StatBlock
               value={
                 streaks.current > 0 ? (
@@ -379,14 +376,14 @@ export function PlayerStatBlocks({
               label="Racha actual"
             />
           </div>
-          <div className="rounded-xl border py-3" style={blockStyle}>
+          <div className="panel rounded-xl py-3">
             <StatBlock value={String(streaks.best)} label="Mejor racha" />
           </div>
         </div>
       )}
 
       {myElo != null && myPeakElo != null && (
-        <div className="flex rounded-xl border py-3" style={blockStyle}>
+        <div className="panel flex rounded-xl py-3">
           <StatBlock value={String(myElo)} label="Elo actual" valueColor="var(--color-ember-500)" />
           <div className="w-px" style={dividerStyle} />
           <StatBlock value={String(myPeakElo)} label="Pico de Elo" />
@@ -396,7 +393,7 @@ export function PlayerStatBlocks({
       {eloEvolution && <EloEvolutionChart points={eloEvolution} />}
 
       {picaPicaMatchRecord && picaPicaMatchRecord.played > 0 && (
-        <div className="w-full rounded-2xl border p-4 space-y-3" style={blockStyle}>
+        <div className="panel w-full rounded-2xl p-4 space-y-3">
           <div className="flex items-center justify-between">
             <span className="font-poster text-lg" style={{ color: 'var(--color-paper-50)' }}>
               Pica-Pica
@@ -424,7 +421,7 @@ export function PlayerStatBlocks({
       )}
 
       {rivalStats && (rivalStats.best || rivalStats.worst) && (
-        <div className="rounded-2xl border p-4 space-y-3" style={blockStyle}>
+        <div className="panel rounded-2xl p-4 space-y-3">
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm opacity-70">{bestLabel}</span>
             <span className="font-bold text-sm text-right truncate" style={{ color: 'var(--color-ember-500)' }}>

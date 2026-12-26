@@ -8,7 +8,7 @@ import { winnerHeadline } from '../lib/winnerHeadline'
 import { MatchProgressionChart } from './MatchProgressionChart'
 import { SunEmblem } from './SunEmblem'
 
-const LOST_COLOR = '#d9695f'
+const LOST_COLOR = '#ef8a7e'
 
 function signed(n: number): string {
   return n > 0 ? `+${n}` : String(n)
@@ -70,14 +70,14 @@ export function MatchResultCard({
 
   return (
     <>
-      <div className="rounded-2xl p-5 text-center border" style={{ borderColor: 'var(--color-ember-600)' }}>
+      <div className="panel rounded-2xl p-5 text-center">
         <span
           className="inline-block px-4 py-1 rounded-full border text-[11px] font-bold tracking-widest uppercase mb-3"
           style={{ borderColor: 'rgba(203, 170, 106, 0.4)', color: 'var(--color-paper-100)' }}
         >
           {eyebrow}
         </span>
-        <h2 className={`font-poster mb-4 text-balance wrap-break-word ${headline.length > 32 ? 'text-lg' : 'text-2xl'}`} style={{ color: 'var(--color-ember-500)' }}>
+        <h2 className={`font-poster mb-4 text-balance wrap-break-word ${headline.length > 32 ? 'text-xl' : 'text-[27px] leading-tight'}`} style={{ color: 'var(--color-ember-400)' }}>
           {headline}
         </h2>
 
@@ -87,23 +87,17 @@ export function MatchResultCard({
           <SunEmblem className="absolute left-1/2 top-2 -translate-x-1/2 w-6 h-6" />
           <div className="row-span-4 grid grid-rows-subgrid justify-items-center min-w-0">
             <div
-              className="max-w-full font-poster text-lg truncate rounded-full border px-2.5"
-              style={{
-                color: 'var(--color-paper-50)',
-                backgroundColor: 'var(--color-wood-700)',
-                borderColor: 'var(--color-ember-600)',
-              }}
+              className="max-w-full font-poster text-xl truncate" style={{ color: 'var(--color-paper-50)' }}
             >
               {teamAName}
             </div>
             <TeamPlayers teamName={teamAName} playerNames={teamAPlayerNames} />
-            <div className="font-num text-5xl font-bold mt-1.5" style={{ color: 'var(--color-paper-50)' }}>
+            <div className="font-num text-[64px] leading-none font-bold mt-3" style={{ color: aWins ? 'var(--color-ember-400)' : 'var(--color-paper-100)', opacity: aWins ? 1 : 0.55 }}>
               {scoreA}
             </div>
             {aWins && (
               <span
-                className="inline-block mt-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wide uppercase"
-                style={{ backgroundColor: 'var(--color-ember-600)', color: 'var(--color-wood-950)' }}
+                className="btn-oro inline-block mt-2.5 px-3 py-1 rounded-full text-[11px] font-bold tracking-wide uppercase"
               >
                 Ganador
               </span>
@@ -111,23 +105,17 @@ export function MatchResultCard({
           </div>
           <div className="row-span-4 grid grid-rows-subgrid justify-items-center min-w-0">
             <div
-              className="max-w-full font-poster text-lg truncate rounded-full border px-2.5"
-              style={{
-                color: 'var(--color-paper-50)',
-                backgroundColor: 'var(--color-wood-700)',
-                borderColor: 'var(--color-ember-600)',
-              }}
+              className="max-w-full font-poster text-xl truncate" style={{ color: 'var(--color-paper-50)' }}
             >
               {teamBName}
             </div>
             <TeamPlayers teamName={teamBName} playerNames={teamBPlayerNames} />
-            <div className="font-num text-5xl font-bold mt-1.5" style={{ color: 'var(--color-paper-50)' }}>
+            <div className="font-num text-[64px] leading-none font-bold mt-3" style={{ color: !aWins ? 'var(--color-ember-400)' : 'var(--color-paper-100)', opacity: !aWins ? 1 : 0.55 }}>
               {scoreB}
             </div>
             {!aWins && (
               <span
-                className="inline-block mt-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wide uppercase"
-                style={{ backgroundColor: 'var(--color-ember-600)', color: 'var(--color-wood-950)' }}
+                className="btn-oro inline-block mt-2.5 px-3 py-1 rounded-full text-[11px] font-bold tracking-wide uppercase"
               >
                 Ganador
               </span>
@@ -179,7 +167,7 @@ export function MatchResultCard({
       />
 
       {picaPicaTotals.length > 0 && (
-        <div className="rounded-2xl p-4 border" style={{ borderColor: 'rgba(203, 170, 106, 0.25)' }}>
+        <div className="panel rounded-2xl p-4">
           <h3 className="font-poster text-lg mb-3 text-center" style={{ color: 'var(--color-ember-500)' }}>
             Mano a mano
           </h3>

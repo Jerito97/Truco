@@ -32,9 +32,8 @@ export function TabBar({ active, onChange }: { active: Tab; onChange: (t: Tab) =
       style={{
         height: TABBAR_SAFE_BOTTOM,
         paddingBottom: 'env(safe-area-inset-bottom, 0px)',
-        backgroundColor: 'var(--color-wood-900)',
-        borderTop: '1px solid rgba(203, 170, 106, 0.2)',
-        boxShadow: '0 -8px 20px rgba(0,0,0,0.35)',
+        background: 'var(--barra)',
+        boxShadow: 'var(--barra-sombra)',
         // Bug viejo y conocido de WebKit/iOS: un position:fixed se puede
         // "despegar" un instante durante un scroll rápido/con inercia y
         // aparecer como si scrolleara junto con el contenido (en vez de
@@ -51,20 +50,21 @@ export function TabBar({ active, onChange }: { active: Tab; onChange: (t: Tab) =
       <div className="max-w-md mx-auto grid grid-cols-4 px-2 py-3">
         {TABS.map((t) => {
           const isActive = active === t.id
-          const color = isActive ? 'var(--color-ember-500)' : 'var(--color-paper-200)'
+          const color = isActive ? 'var(--color-ember-400)' : 'var(--color-paper-200)'
           return (
             <button
               key={t.id}
               type="button"
               onClick={() => onChange(t.id)}
-              className="flex flex-col items-center gap-1 py-1 mx-1 rounded-xl border transition-colors"
+              className="relative flex flex-col items-center gap-1 py-1 transition-colors"
               style={{
                 color,
                 opacity: isActive ? 1 : 0.6,
-                backgroundColor: isActive ? 'var(--color-wood-700)' : 'transparent',
-                borderColor: isActive ? 'var(--color-ember-600)' : 'transparent',
               }}
             >
+              {isActive && (
+                <span className="absolute -top-[17px] w-2.5 h-2.5 rotate-45 btn-oro" />
+              )}
               <t.Icon className="w-6 h-6" />
               <span className={`text-xs ${isActive ? 'font-bold' : 'font-medium'}`}>{t.label}</span>
             </button>

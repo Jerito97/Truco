@@ -63,23 +63,17 @@ function PlayerSearchInput({
         onChange={(e) => setQuery(e.target.value)}
         placeholder={placeholder}
         autoFocus
-        className="w-full rounded-lg pl-9 pr-3 py-2.5 border outline-none"
-        style={{
-          borderColor: 'rgba(203, 170, 106, 0.35)',
-          backgroundColor: 'rgba(0,0,0,0.2)',
-          color: 'var(--color-paper-50)',
-        }}
+        className="campo w-full rounded-lg pl-9 pr-3 py-2.5 outline-none"
       />
       {query.trim() && searchError && (
-        <p className="text-xs text-center mt-2" style={{ color: '#d9695f' }}>
+        <p className="text-xs text-center mt-2" style={{ color: '#ef8a7e' }}>
           No se pudo buscar. Revisá la conexión e intentá de nuevo.
         </p>
       )}
 
       {query.trim() && !searchError && results.length > 0 && (
         <div
-          className="absolute z-10 mt-1 w-full rounded-lg border overflow-hidden"
-          style={{ borderColor: 'rgba(203, 170, 106, 0.35)', backgroundColor: 'var(--color-wood-900)' }}
+          className="panel absolute z-10 mt-1 w-full rounded-lg overflow-hidden"
         >
           {results.map((u) => (
             <button
@@ -132,8 +126,8 @@ function PlayerFilterBar({
     const record = matches ? headToHeadRecord(matches, filter.id) : null
     return (
       <div className="flex flex-col items-center gap-1">
-        <div className="flex items-center rounded-full border pl-3" style={{ borderColor: 'var(--color-ember-600)' }}>
-          <span className="text-sm font-bold py-1.5" style={{ color: 'var(--color-ember-500)' }}>
+        <div className="btn-madera flex items-center rounded-full pl-3">
+          <span className="text-sm font-bold py-1.5" style={{ color: 'var(--color-ember-400)' }}>
             {filter.name} vs {against.name}
           </span>
           <button
@@ -157,8 +151,8 @@ function PlayerFilterBar({
 
   return (
     <div className="flex flex-col items-center gap-2">
-      <div className="flex items-center rounded-full border pl-3" style={{ borderColor: 'var(--color-ember-600)' }}>
-        <span className="text-sm font-bold py-1.5" style={{ color: 'var(--color-ember-500)' }}>
+      <div className="btn-madera flex items-center rounded-full pl-3">
+        <span className="text-sm font-bold py-1.5" style={{ color: 'var(--color-ember-400)' }}>
           Partidos de {filter.name}
         </span>
         <button
@@ -314,8 +308,7 @@ export function HistorialTab({ user, refreshKey }: { user: User; refreshKey: num
                   <button
                     type="button"
                     onClick={() => setShowAll(true)}
-                    className="w-full py-3 rounded-xl font-bold border text-sm"
-                    style={{ borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }}
+                    className="btn-madera w-full py-3 rounded-xl font-bold text-sm"
                   >
                     Ver historial completo
                   </button>

@@ -15,12 +15,7 @@ function Bubble({ message, isMine }: { message: MatchMessage; isMine: boolean })
           </p>
         )}
         <div
-          className="rounded-2xl px-4 py-2.5 text-sm break-words"
-          style={
-            isMine
-              ? { backgroundColor: 'var(--color-ember-600)', color: 'var(--color-wood-950)' }
-              : { border: '1px solid rgba(203, 170, 106, 0.3)', color: 'var(--color-paper-100)' }
-          }
+          className={`rounded-2xl px-4 py-2.5 text-sm break-words ${isMine ? 'btn-oro' : 'panel'}`}
         >
           {message.content}
         </div>
@@ -70,7 +65,7 @@ export function MatchChat({
   return (
     <div
       className="fixed left-0 right-0 z-50 flex flex-col"
-      style={{ top, height, paddingTop: 'env(safe-area-inset-top, 0px)', backgroundColor: 'var(--color-wood-950)' }}
+      style={{ top, height, paddingTop: 'env(safe-area-inset-top, 0px)', background: 'var(--mesa)' }}
     >
       <div className="max-w-md mx-auto w-full px-4 flex-1 flex flex-col gap-4 min-h-0">
         <ScreenHeader title="Chat del partido" onBack={onBack} />
@@ -83,7 +78,7 @@ export function MatchChat({
             <Bubble key={m.id} message={m} isMine={m.user_id === userId} />
           ))}
           {error && (
-            <p className="text-sm text-center" style={{ color: '#d9695f' }}>
+            <p className="text-sm text-center" style={{ color: '#ef8a7e' }}>
               {error}
             </p>
           )}
@@ -94,9 +89,8 @@ export function MatchChat({
           className="-mx-4 px-4 pt-3 flex items-center gap-2 shrink-0"
           style={{
             paddingBottom: keyboardOpen ? '0.75rem' : 'calc(0.75rem + env(safe-area-inset-bottom, 0px))',
-            backgroundColor: 'var(--color-wood-900)',
-            borderTop: '1px solid rgba(203, 170, 106, 0.2)',
-            boxShadow: '0 -8px 20px rgba(0,0,0,0.35)',
+            background: 'var(--barra)',
+            boxShadow: 'var(--barra-sombra)',
           }}
         >
           <input
@@ -104,24 +98,14 @@ export function MatchChat({
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && submit()}
             placeholder="Escribí un mensaje..."
-            className="flex-1 min-w-0 rounded-xl px-3 py-2.5 border outline-none"
-            style={{
-              borderColor: 'rgba(203, 170, 106, 0.35)',
-              backgroundColor: 'rgba(0,0,0,0.2)',
-              color: 'var(--color-paper-50)',
-            }}
+            className="campo flex-1 min-w-0 rounded-xl px-3 py-2.5 outline-none"
           />
           <button
             type="button"
             onClick={submit}
             disabled={!draft.trim() || sending}
             aria-label="Enviar"
-            className="w-11 h-11 shrink-0 rounded-full border-2 flex items-center justify-center disabled:opacity-40"
-            style={{
-              borderColor: 'var(--color-ember-600)',
-              backgroundColor: 'var(--color-rojo-600)',
-              color: 'var(--color-paper-50)',
-            }}
+            className="btn-laca w-11 h-11 shrink-0 rounded-full flex items-center justify-center disabled:opacity-40"
           >
             <ChatIcon className="w-5 h-5" />
           </button>

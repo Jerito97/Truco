@@ -21,7 +21,7 @@ export default defineConfig({
       workbox: {
         // Por defecto solo cachea js/css/html: sin esto el logo, los íconos
         // y el manifest quedarían rotos al abrir la app sin señal.
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,webmanifest,woff2}'],
         // No cachear /api/*: esas respuestas deben ser siempre en vivo (o
         // fallar explícitamente si no hay señal) para no mostrar datos
         // viejos como si fueran actuales.

@@ -1,11 +1,10 @@
 import { ScreenHeader } from './ScreenHeader'
 import { useScrollToTop } from '../state/useScrollToTop'
 
-const cardStyle = { borderColor: 'rgba(203, 170, 106, 0.25)', backgroundColor: 'rgba(203, 170, 106, 0.04)' }
 
 function Section({ title, children }: { title: string; children: string }) {
   return (
-    <div className="rounded-2xl border p-4" style={cardStyle}>
+    <div className="panel rounded-2xl p-4">
       <h3 className="font-poster text-base mb-1.5" style={{ color: 'var(--color-ember-500)' }}>
         {title}
       </h3>

@@ -65,7 +65,7 @@ export function SuperAdminScreen({
 
       <div className="flex-1 overflow-y-auto min-h-0 space-y-2.5 pb-4">
         {error && (
-          <p className="text-sm text-center" style={{ color: '#d9695f' }}>
+          <p className="text-sm text-center" style={{ color: '#ef8a7e' }}>
             {error}
           </p>
         )}
@@ -79,8 +79,7 @@ export function SuperAdminScreen({
           return (
             <div
               key={g.id}
-              className="rounded-xl border p-3.5 flex items-center gap-3"
-              style={{ borderColor: 'rgba(203, 170, 106, 0.25)', backgroundColor: 'rgba(203, 170, 106, 0.04)' }}
+              className="panel rounded-xl p-3.5 flex items-center gap-3"
             >
               <div className="flex-1 min-w-0">
                 <p className="font-bold truncate" style={{ color: 'var(--color-paper-50)' }}>
@@ -98,8 +97,7 @@ export function SuperAdminScreen({
                   type="button"
                   onClick={() => setPendingDelete(g)}
                   disabled={busyId === g.id}
-                  className="text-xs font-bold px-2 py-1.5 rounded-md border shrink-0 disabled:opacity-30"
-                  style={{ borderColor: '#8a3f38', color: '#d9695f' }}
+                  className="btn-peligro text-xs font-bold px-2 py-1.5 rounded-md shrink-0 disabled:opacity-30"
                 >
                   Borrar
                 </button>

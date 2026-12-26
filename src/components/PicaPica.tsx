@@ -26,13 +26,8 @@ function DuelButton({
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
-      className="flex items-center justify-center rounded-full w-[clamp(38px,12vw,46px)] h-[clamp(38px,12vw,46px)] shrink-0 text-2xl font-bold select-none
-        active:scale-95 transition-transform disabled:opacity-30 border"
-      style={
-        variant === 'add'
-          ? { backgroundColor: 'var(--color-rojo-600)', borderColor: 'var(--color-ember-600)', color: 'var(--color-paper-50)' }
-          : { backgroundColor: 'transparent', borderColor: 'var(--color-wood-600)', color: 'var(--color-paper-100)' }
-      }
+      className={`flex items-center justify-center rounded-full w-[clamp(38px,12vw,46px)] h-[clamp(38px,12vw,46px)] shrink-0 text-2xl font-bold select-none
+        active:scale-95 transition-transform disabled:opacity-30 ${variant === 'add' ? 'btn-laca' : 'btn-madera'}`}
     >
       {variant === 'add' ? '+' : '−'}
     </button>
@@ -65,7 +60,7 @@ function DuelCard({
   onToggleReveal: () => void
 }) {
   return (
-    <div className="rounded-xl border px-1 py-3" style={{ borderColor: 'rgba(203, 170, 106, 0.25)' }}>
+    <div className="panel rounded-xl px-1 py-3">
       <div className="flex items-center justify-between">
         <div className="flex-1 text-center min-w-0">
           <p className="text-[15px] font-bold mb-2 px-1 truncate" style={{ color: 'var(--color-paper-100)' }}>
@@ -205,12 +200,7 @@ export function PicaPica({
         <button
           type="button"
           onClick={onClose}
-          className="w-full py-2.5 rounded-xl font-bold border-2"
-          style={{
-            borderColor: 'var(--color-ember-600)',
-            backgroundColor: 'var(--color-rojo-600)',
-            color: 'var(--color-paper-50)',
-          }}
+          className="btn-laca w-full py-2.5 rounded-xl font-bold"
         >
           Cerrar ronda
         </button>
