@@ -40,6 +40,45 @@ describe('computeSeasonSummary', () => {
     expect(summary.champion?.userId).toBe('c')
   })
 
+  it('el tier sale de comparar al grupo entre sí (como el Ranking), no de bandas fijas de Elo', () => {
+    // Cinco jugadores ya calibrados: uno por tier, aunque estén casi empatados.
+    const ids = ['p1', 'p2', 'p3', 'p4', 'p5']
+    const elos = [1095, 1094, 1093, 1092, 1091]
+    const matches = [1, 2, 3, 4, 5].map((n) =>
+      match({ id: `m${n}`, playedAt: `2026-01-0${n}`, teamAPlayerIds: ids.slice(0, 2), teamBPlayerIds: ids.slice(2) }),
+    )
+    matches.push(match({ id: 'm6', playedAt: '2026-01-06', teamAPlayerIds: ['nuevo'], teamBPlayerIds: ['p5'] }))
+    const eloRows: SeasonEloRow[] = matches.slice(0, 5).flatMap((m) =>
+      ids.map((userId, i) => ({ matchId: m.id, userId, eloBefore: 1000, eloTeamDelta: 0, eloPicaDelta: 0, eloAfter: elos[i] })),
+    )
+    eloRows.push({ matchId: 'm6', userId: 'nuevo', eloBefore: 1000, eloTeamDelta: 200, eloPicaDelta: 0, eloAfter: 1200 })
+    const { standings } = computeSeasonSummary(matches, eloRows, USERS)
+    expect(standings.map((s) => [s.userId, s.tier])).toEqual([
+      ['nuevo', null],
+      ['p1', 1],
+      ['p2', 2],
+      ['p3', 3],
+      ['p4', 4],
+      ['p5', 5],
+    ])
+  })
+
+  it('con el mismo Elo, el de mejor tier va primero', () => {
+    const ids = ['p1', 'p2', 'p3', 'p4', 'p5']
+    const users = ids.map((id, i) => ({ id, name: ['Zoe', 'Ana', 'Beto', 'Cata', 'Dani'][i] }))
+    const matches = [1, 2, 3, 4, 5].map((n) =>
+      match({ id: `m${n}`, playedAt: `2026-01-0${n}`, teamAPlayerIds: ids.slice(0, 2), teamBPlayerIds: ids.slice(2) }),
+    )
+    // Todos terminan en 1000, pero Zoe llegó a tocar 1100: el desempate del
+    // tier la pone arriba, aunque por orden alfabético vaya última.
+    const eloRows: SeasonEloRow[] = matches.flatMap((m, k) =>
+      ids.map((userId) => ({ matchId: m.id, userId, eloBefore: 1000, eloTeamDelta: 0, eloPicaDelta: 0, eloAfter: k === 0 && userId === 'p1' ? 1100 : 1000 })),
+    )
+    const { standings } = computeSeasonSummary(matches, eloRows, users)
+    expect(standings[0]).toMatchObject({ name: 'Zoe', tier: 1 })
+    expect(standings.map((s) => s.tier)).toEqual([1, 2, 3, 4, 5])
+  })
+
   it('calibrating en standings se basa en partidos de ESTA temporada, no en el total', () => {
     const matches: SeasonMatchRow[] = [
       match({ id: 'm1', playedAt: '2026-01-01' }),
@@ -361,12 +400,39 @@ describe('computeFunFacts', () => {
       matchId: 'm2',
       playedAt: '2026-01-02',
       winnerNames: ['Dani'],
-      winnerTier: 1,
+      winnerTiers: [null],
       loserNames: ['Cata'],
-      loserTier: 5,
+      loserTiers: [null],
       scoreWinner: 15,
       scoreLoser: 5,
       eloSwing: 41,
+    })
+  })
+
+  it('el batacazo dice el tier que tenía cada uno ANTES de ese partido, no el de ahora', () => {
+    const ids = ['p1', 'p2', 'p3', 'p4', 'p5']
+    const users = [...ids, 'nuevo'].map((id) => ({ id, name: id }))
+    const teams = { teamAPlayerIds: ['p1', 'p2'], teamBPlayerIds: ['p3', 'p4', 'p5'] }
+    const matches = [1, 2, 3, 4, 5].map((n) => match({ id: `m${n}`, playedAt: `2026-01-0${n}`, ...teams }))
+    // Antes del batacazo p1 era el mejor y p5 el peor; ahí p5 pasa a ser el
+    // mejor. "nuevo" todavía estaba calibrando.
+    matches.push(match({ id: 'm6', playedAt: '2026-01-06', teamAPlayerIds: ['p1', 'p2'], teamBPlayerIds: ['p5', 'nuevo'], winner: 'B' }))
+    matches.push(match({ id: 'm7', playedAt: '2026-01-07', ...teams }))
+    const row = (matchId: string, userId: string, eloTeamDelta: number, eloAfter: number): SeasonEloRow => ({
+      matchId, userId, eloBefore: eloAfter - eloTeamDelta, eloTeamDelta, eloPicaDelta: 0, eloAfter,
+    })
+    const eloRows = [
+      ...matches.slice(0, 5).flatMap((m) => ids.map((id, i) => row(m.id, id, 0, 1050 - i * 10))),
+      row('m6', 'p1', -90, 960), row('m6', 'p2', -90, 950), row('m6', 'p5', 90, 1100), row('m6', 'nuevo', 90, 1090),
+      row('m7', 'p1', 1, 961),
+    ]
+    const { biggestUpset } = computeFunFacts(matches, eloRows, users)
+    expect(biggestUpset).toMatchObject({
+      matchId: 'm6',
+      winnerNames: ['p5', 'nuevo'],
+      winnerTiers: [5, null],
+      loserNames: ['p1', 'p2'],
+      loserTiers: [1, 2],
     })
   })
 

@@ -2,9 +2,8 @@
 // los jugadores en 5 bloques de tamaño lo más parejo posible según cómo
 // quedan ordenados entre sí. Por eso es un cálculo de TODOS los jugadores a
 // la vez, no uno por jugador suelto — y por eso se recalcula y se guarda
-// (ver api/_lib/eloRecompute.ts) en vez de derivarse al toque como
-// eloTierFromRating: alguien puede cambiar de tier sin haber jugado, porque
-// se movieron los demás.
+// (ver api/_lib/eloRecompute.ts) en vez de derivarse al toque: alguien puede
+// cambiar de tier sin haber jugado, porque se movieron los demás.
 
 import { CALIBRATION_GAMES } from './elo.js'
 
