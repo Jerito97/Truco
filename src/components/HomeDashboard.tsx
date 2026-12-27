@@ -1,3 +1,4 @@
+import { DuelRows } from './DuelRows'
 import { useState } from 'react'
 import type { ActiveMatch } from '../types'
 import type { LiveMatch } from '../state/useLiveMatches'
@@ -184,14 +185,13 @@ export function HomeDashboard({
               {viewingLive.team_b_name}
             </span>
           </div>
-          {viewingLive.pica_pica_played && (
-            <p className="text-center font-num text-xs opacity-70 mb-2" style={{ color: 'var(--color-paper-100)' }}>
-              {viewingLive.pica_pica_total_a === viewingLive.pica_pica_total_b && 'Pica-pica: empatado'}
-              {viewingLive.pica_pica_total_a > viewingLive.pica_pica_total_b &&
-                `Pica-pica: +${viewingLive.pica_pica_total_a - viewingLive.pica_pica_total_b} para ${viewingLive.team_a_name}`}
-              {viewingLive.pica_pica_total_a < viewingLive.pica_pica_total_b &&
-                `Pica-pica: +${viewingLive.pica_pica_total_b - viewingLive.pica_pica_total_a} para ${viewingLive.team_b_name}`}
-            </p>
+          {viewingLive.pica_pica_duels.length > 0 && (
+            <div className="mb-4">
+              <h3 className="font-poster text-base mb-2 text-center" style={{ color: 'var(--color-ember-400)' }}>
+                Pica-pica
+              </h3>
+              <DuelRows duels={viewingLive.pica_pica_duels} />
+            </div>
           )}
           {viewingLive.score_events.length > 0 ? (
             <MatchProgressionChart

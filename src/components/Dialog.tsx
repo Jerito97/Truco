@@ -23,7 +23,7 @@ export function Overlay({ children, onDismiss }: { children: ReactNode; onDismis
       }}
     >
       <div
-        className="panel w-full max-w-sm rounded-2xl p-5"
+        className="panel w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl p-5"
       >
         {children}
       </div>

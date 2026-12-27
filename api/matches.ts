@@ -49,6 +49,21 @@ function isValidPicaPicaRounds(rounds: unknown): rounds is EloRound[] {
       (round as { duels: unknown[] }).duels.every(isValidDuel),
   )
 }
+
+// Los mano a mano de un partido en vivo, para mostrar. Si algo no tiene la
+// forma esperada se guarda vacío en vez de rechazar el marcador entero.
+function liveDuels(duels: unknown) {
+  if (!Array.isArray(duels) || duels.length > 3) return []
+  const valid = duels.every(
+    (d) =>
+      isValidDuel(d) &&
+      typeof (d as { aName?: unknown }).aName === 'string' &&
+      typeof (d as { bName?: unknown }).bName === 'string',
+  )
+  if (!valid) return []
+  return duels.map(({ aName, bName, scoreA, scoreB }) => ({ aName, bName, scoreA, scoreB }))
+}
+
 import {
   applyEliminationResult,
   applyRoundRobinResult,
@@ -492,6 +507,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       picaPicaPlayed,
       picaPicaTotalA,
       picaPicaTotalB,
+      picaPicaDuels,
     } = b
 
     const valid =
@@ -529,9 +545,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     await pool.query(
       `insert into live_matches (
          id, team_a_name, team_b_name, team_a_player_names, team_b_player_names, score_a, score_b,
-         score_events, started_at, pica_pica_played, pica_pica_total_a, pica_pica_total_b, updated_at, group_id
+         score_events, started_at, pica_pica_played, pica_pica_total_a, pica_pica_total_b, updated_at, group_id,
+         pica_pica_duels
        )
-       values ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12, now(), $13)
+       values ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12, now(), $13, $14::jsonb)
        on conflict (id) do update set
          team_a_name = excluded.team_a_name,
          team_b_name = excluded.team_b_name,
@@ -544,6 +561,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
          pica_pica_played = excluded.pica_pica_played,
          pica_pica_total_a = excluded.pica_pica_total_a,
          pica_pica_total_b = excluded.pica_pica_total_b,
+         pica_pica_duels = excluded.pica_pica_duels,
          updated_at = now()`,
       [
         id,
@@ -559,6 +577,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         picaPicaTotalA || 0,
         picaPicaTotalB || 0,
         groupId,
+        JSON.stringify(liveDuels(picaPicaDuels)),
       ],
     )
     res.status(200).json({ ok: true })
@@ -619,7 +638,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const liveResult = await pool.query(
         `select lm.id, lm.team_a_name, lm.team_b_name, lm.team_a_player_names, lm.team_b_player_names,
                 lm.score_a, lm.score_b, lm.score_events, lm.started_at, lm.updated_at,
-                lm.pica_pica_played, lm.pica_pica_total_a, lm.pica_pica_total_b,
+                lm.pica_pica_played, lm.pica_pica_total_a, lm.pica_pica_total_b, lm.pica_pica_duels,
                 coalesce(mc.cnt, 0)::int as message_count
          from live_matches lm
          left join (select match_id, count(*) as cnt from match_messages group by match_id) mc on mc.match_id = lm.id
