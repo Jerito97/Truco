@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { ActiveMatch } from '../types'
+import { livePicaPicaDuels } from '../lib/picaPica'
 
 // Agrupa varios cambios de marcador seguidos (doble toque, deshacer) en un
 // solo pedido en vez de uno por cada punto.
@@ -49,6 +50,7 @@ export function useLiveMatchSync(activeMatch: ActiveMatch | null): void {
           picaPicaPlayed: activeMatch.picaPicaRoundsHistory.length > 0,
           picaPicaTotalA: activeMatch.picaPicaTotalA,
           picaPicaTotalB: activeMatch.picaPicaTotalB,
+          picaPicaDuels: livePicaPicaDuels(activeMatch),
         }),
       }).catch(() => {})
     }, DEBOUNCE_MS)

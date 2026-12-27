@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { ScoreEvent } from '../types'
+import type { PicaPicaDuelResult, ScoreEvent } from '../types'
 
 export interface LiveMatch {
   id: string
@@ -14,11 +14,9 @@ export interface LiveMatch {
   score_events: ScoreEvent[]
   started_at: string | null
   updated_at: string
-  // false/0 en los partidos en vivo que empezaron antes de este campo, igual
-  // que score_events arriba.
-  pica_pica_played: boolean
-  pica_pica_total_a: number
-  pica_pica_total_b: number
+  // Cuánto va cada mano a mano del pica-pica, contando la ronda que se está
+  // jugando. Vacío si no hubo, o si quien anota todavía tiene la app vieja.
+  pica_pica_duels: PicaPicaDuelResult[]
   // Total de comentarios del chat de este partido (ver match_messages): para
   // el numerito de "no leídos" sin tener que traer los mensajes enteros en
   // cada sondeo — ver useChatReadState.

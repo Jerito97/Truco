@@ -321,13 +321,13 @@ async function createSchema(): Promise<void> {
   await pool.query('alter table group_members enable row level security')
 
   // ===== Pica-pica en vivo =====
-  // Para que quien mira "en vivo ahora" desde Inicio vea cómo va el
-  // diferencial total del pica-pica (no cada mano, eso ya lo muestra la
-  // pantalla de pica-pica de quien juega), igual que se ve al terminar el
-  // partido (pica_pica_total_a/b en la tabla matches).
+  // Para que quien mira "en vivo ahora" desde Inicio vea cuánto va cada mano a
+  // mano (pica_pica_duels, con la ronda en juego incluida). Los totales quedan
+  // para los celulares que todavía tienen la versión que mostraba solo eso.
   await pool.query('alter table live_matches add column if not exists pica_pica_played boolean not null default false')
   await pool.query('alter table live_matches add column if not exists pica_pica_total_a int not null default 0')
   await pool.query('alter table live_matches add column if not exists pica_pica_total_b int not null default 0')
+  await pool.query("alter table live_matches add column if not exists pica_pica_duels jsonb not null default '[]'::jsonb")
 
   // ===== Chat de partido =====
   // Comentarios atados a un partido EN VIVO (match_id es el id de

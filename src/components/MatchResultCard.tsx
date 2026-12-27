@@ -1,3 +1,4 @@
+import { DuelRows } from './DuelRows'
 import type { ReactNode } from 'react'
 import type { PicaPicaRoundResult, ScoreEvent } from '../types'
 import { ClockIcon } from './icons'
@@ -171,35 +172,7 @@ export function MatchResultCard({
           <h3 className="font-poster text-lg mb-3 text-center" style={{ color: 'var(--color-ember-500)' }}>
             Mano a mano
           </h3>
-          <div className="space-y-2">
-            {picaPicaTotals.map((d, j) => {
-              const aWon = d.scoreA > d.scoreB
-              const bWon = d.scoreB > d.scoreA
-              return (
-                <div
-                  key={j}
-                  className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm rounded-xl px-3 py-2"
-                  style={{ backgroundColor: 'rgba(0, 0, 0, 0.15)' }}
-                >
-                  <span
-                    className="truncate text-right"
-                    style={{ color: aWon ? 'var(--color-ember-500)' : 'var(--color-paper-100)', fontWeight: aWon ? 700 : 400 }}
-                  >
-                    {d.aName}
-                  </span>
-                  <span className="font-num shrink-0 opacity-70 px-1">
-                    {d.scoreA} - {d.scoreB}
-                  </span>
-                  <span
-                    className="truncate text-left"
-                    style={{ color: bWon ? 'var(--color-ember-500)' : 'var(--color-paper-100)', fontWeight: bWon ? 700 : 400 }}
-                  >
-                    {d.bName}
-                  </span>
-                </div>
-              )
-            })}
-          </div>
+          <DuelRows duels={picaPicaTotals} />
         </div>
       )}
     </>

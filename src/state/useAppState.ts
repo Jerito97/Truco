@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useEffect, useState } from 'react'
 import { makeId } from '../lib/id'
+import { currentPicaPicaRound } from '../lib/picaPica'
 import type { ActiveMatch, AppState, Pairing, ScoreEvent, TournamentContext } from '../types'
 import { TARGET_SCORE } from '../types'
 import { useSyncQueue } from './useSyncQueue'
@@ -296,16 +297,6 @@ export function useAppState(currentUserId?: string) {
             { team: winnerTeam, atSeconds: elapsedSeconds(m.startedAt), delta: Math.abs(diff), picaPica: true as const },
           ]
         : m.scoreEvents
-      const roundResult = {
-        duels: m.pairings.map((p, i) => ({
-          aId: p.teamAPlayerId,
-          bId: p.teamBPlayerId,
-          aName: p.teamAPlayerName,
-          bName: p.teamBPlayerName,
-          scoreA: m.picaPicaDuels[i]?.scoreA ?? 0,
-          scoreB: m.picaPicaDuels[i]?.scoreB ?? 0,
-        })),
-      }
       const updated: ActiveMatch = {
         ...m,
         scoreA: m.scoreA + (diff > 0 ? diff : 0),
@@ -315,7 +306,7 @@ export function useAppState(currentUserId?: string) {
         picaPicaTotalA: m.picaPicaTotalA + sumA,
         picaPicaTotalB: m.picaPicaTotalB + sumB,
         picaPicaRounds: m.picaPicaRounds + 1,
-        picaPicaRoundsHistory: [...m.picaPicaRoundsHistory, roundResult],
+        picaPicaRoundsHistory: [...m.picaPicaRoundsHistory, currentPicaPicaRound(m)],
         scoreEvents,
       }
       return { ...s, activeMatch: confirmIfNeeded(updated) }
