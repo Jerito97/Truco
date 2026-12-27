@@ -4,7 +4,6 @@ import {
   RULESET_2027,
   RULESET_CUTOFF_YEAR,
   computeMatchDeltas,
-  eloTierFromRating,
   expectedScore,
   individualMultiplier,
   recomputeEloHistory,
@@ -15,19 +14,6 @@ import {
   type EloMatchInput,
   type PlayerState,
 } from '../../api/_lib/elo.js'
-
-describe('eloTierFromRating', () => {
-  it('reproduce las bandas acordadas', () => {
-    expect(eloTierFromRating(919)).toBe(5)
-    expect(eloTierFromRating(920)).toBe(4)
-    expect(eloTierFromRating(979)).toBe(4)
-    expect(eloTierFromRating(980)).toBe(3)
-    expect(eloTierFromRating(1029)).toBe(3)
-    expect(eloTierFromRating(1030)).toBe(2)
-    expect(eloTierFromRating(1099)).toBe(2)
-    expect(eloTierFromRating(1100)).toBe(1)
-  })
-})
 
 describe('expectedScore', () => {
   it('con el mismo rating, espera 0.5', () => {

@@ -1,7 +1,8 @@
+import type { Tier } from '../../api/_lib/tier'
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import type { FinishedMatch, User } from '../types'
-import type { SeasonFunFacts } from '../../api/_lib/season'
+import type { SeasonFunFacts, SeasonUpset } from '../../api/_lib/season'
 import { formatDate } from '../lib/formatDate'
 import { formatDuration } from '../lib/formatDuration'
 import { joinNames } from '../lib/joinNames'
@@ -79,6 +80,18 @@ function FactCard({
 
 const ICON_CLASS = 'w-5 h-5'
 const ICON_STYLE = { color: 'var(--color-ember-500)' }
+
+// "Nara (Tier 3), Chope (Tier 4) y Will (en calibración) les ganaron a...": el
+// tier que tenía cada uno ese día. Si fue de los primeros partidos del año y
+// todavía no lo tenía nadie, se aclara una sola vez.
+function upsetDetail(u: SeasonUpset): string {
+  const nobodyHadTier = [...u.winnerTiers, ...u.loserTiers].every((t) => t === null)
+  const team = (names: string[], tiers: (Tier | null)[]) =>
+    joinNames(nobodyHadTier ? names : names.map((n, i) => `${n} (${tiers[i] ? `Tier\u00a0${tiers[i]}` : 'en calibración'})`))
+  const verb = `${u.loserNames.length > 1 ? 'les' : 'le'} ${u.winnerNames.length > 1 ? 'ganaron' : 'ganó'}`
+  const note = nobodyHadTier ? ', cuando todavía nadie tenía tier' : ''
+  return `El batacazo del año: ${team(u.winnerNames, u.winnerTiers)} ${verb} a ${team(u.loserNames, u.loserTiers)}, ${u.scoreWinner}-${u.scoreLoser} el ${formatDate(u.playedAt)}${note}: el mayor salto de Elo de la temporada en un solo partido.`
+}
 
 export function FunFactsScreen({
   year,
@@ -246,7 +259,7 @@ export function FunFactsScreen({
                   <FactCard
                     icon={<BoltIcon className={ICON_CLASS} style={ICON_STYLE} />}
                     stat={`+${f.biggestUpset.eloSwing} Elo`}
-                    detail={`El batacazo del año: ${joinNames(f.biggestUpset.winnerNames)} (Tier ${f.biggestUpset.winnerTier}) le ${f.biggestUpset.winnerNames.length > 1 ? 'ganaron' : 'ganó'} a ${joinNames(f.biggestUpset.loserNames)} (Tier ${f.biggestUpset.loserTier}), ${f.biggestUpset.scoreWinner}-${f.biggestUpset.scoreLoser} el ${formatDate(f.biggestUpset.playedAt)}: el mayor salto de Elo de la temporada en un solo partido.`}
+                    detail={upsetDetail(f.biggestUpset)}
                     onClick={() => setMatchIdToLoad(f.biggestUpset!.matchId)}
                   />
                 )}

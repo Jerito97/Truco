@@ -400,12 +400,39 @@ describe('computeFunFacts', () => {
       matchId: 'm2',
       playedAt: '2026-01-02',
       winnerNames: ['Dani'],
-      winnerTier: 1,
+      winnerTiers: [null],
       loserNames: ['Cata'],
-      loserTier: 5,
+      loserTiers: [null],
       scoreWinner: 15,
       scoreLoser: 5,
       eloSwing: 41,
+    })
+  })
+
+  it('el batacazo dice el tier que tenía cada uno ANTES de ese partido, no el de ahora', () => {
+    const ids = ['p1', 'p2', 'p3', 'p4', 'p5']
+    const users = [...ids, 'nuevo'].map((id) => ({ id, name: id }))
+    const teams = { teamAPlayerIds: ['p1', 'p2'], teamBPlayerIds: ['p3', 'p4', 'p5'] }
+    const matches = [1, 2, 3, 4, 5].map((n) => match({ id: `m${n}`, playedAt: `2026-01-0${n}`, ...teams }))
+    // Antes del batacazo p1 era el mejor y p5 el peor; ahí p5 pasa a ser el
+    // mejor. "nuevo" todavía estaba calibrando.
+    matches.push(match({ id: 'm6', playedAt: '2026-01-06', teamAPlayerIds: ['p1', 'p2'], teamBPlayerIds: ['p5', 'nuevo'], winner: 'B' }))
+    matches.push(match({ id: 'm7', playedAt: '2026-01-07', ...teams }))
+    const row = (matchId: string, userId: string, eloTeamDelta: number, eloAfter: number): SeasonEloRow => ({
+      matchId, userId, eloBefore: eloAfter - eloTeamDelta, eloTeamDelta, eloPicaDelta: 0, eloAfter,
+    })
+    const eloRows = [
+      ...matches.slice(0, 5).flatMap((m) => ids.map((id, i) => row(m.id, id, 0, 1050 - i * 10))),
+      row('m6', 'p1', -90, 960), row('m6', 'p2', -90, 950), row('m6', 'p5', 90, 1100), row('m6', 'nuevo', 90, 1090),
+      row('m7', 'p1', 1, 961),
+    ]
+    const { biggestUpset } = computeFunFacts(matches, eloRows, users)
+    expect(biggestUpset).toMatchObject({
+      matchId: 'm6',
+      winnerNames: ['p5', 'nuevo'],
+      winnerTiers: [5, null],
+      loserNames: ['p1', 'p2'],
+      loserTiers: [1, 2],
     })
   })
 

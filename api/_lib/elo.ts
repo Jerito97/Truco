@@ -95,19 +95,6 @@ export function roundElo(value: number): number {
   return Math.round(value)
 }
 
-export type EloTier = 1 | 2 | 3 | 4 | 5
-
-// Tiers centrados en 1000 (a diferencia del viejo sistema por % de
-// victorias de los últimos 10 partidos): acá el tier es directamente una
-// lectura del Elo actual, no una ventana de partidos recientes.
-export function eloTierFromRating(rating: number): EloTier {
-  if (rating < 920) return 5
-  if (rating < 980) return 4
-  if (rating < 1030) return 3
-  if (rating < 1100) return 2
-  return 1
-}
-
 // Fórmula estándar de Elo: qué fracción de "puntos" se espera que saque
 // "self" contra "opponent" según la diferencia de rating entre los dos.
 export function expectedScore(ratingSelf: number, ratingOpponent: number): number {

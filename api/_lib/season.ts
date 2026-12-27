@@ -5,7 +5,7 @@
 
 import { toArgentina } from './seasonYear.js'
 import { computeTiers, type Tier } from './tier.js'
-import { aggregateMatchPicaPica, CALIBRATION_GAMES, eloTierFromRating, roundElo, type EloRound, type EloTier } from './elo.js'
+import { aggregateMatchPicaPica, CALIBRATION_GAMES, roundElo, type EloRound } from './elo.js'
 import { computeStreaks } from '../streaks.js'
 
 export interface SeasonMatchRow {
@@ -59,9 +59,11 @@ export interface SeasonUpset {
   matchId: string
   playedAt: string
   winnerNames: string[]
-  winnerTier: EloTier
+  // El tier que tenía cada uno justo antes de ese partido, en el mismo orden
+  // que los nombres: null si todavía estaba calibrando.
+  winnerTiers: (Tier | null)[]
   loserNames: string[]
-  loserTier: EloTier
+  loserTiers: (Tier | null)[]
   scoreWinner: number
   scoreLoser: number
   eloSwing: number
@@ -161,6 +163,39 @@ export interface SeasonSummary {
 const MIN_TEAM_GAMES = 3
 const MIN_RIVAL_GAMES = 2
 
+// Cómo quedó parado cada uno después de esos partidos (en orden cronológico):
+// su Elo, su pico y su tier relativo a los demás. Con todos los de la
+// temporada da la tabla final; con los anteriores a un partido, el tier que
+// tenía cada uno en ese momento.
+function standingAfter(matches: SeasonMatchRow[], eloRowsByMatch: Map<string, SeasonEloRow[]>) {
+  const eloByUser = new Map<string, number>()
+  const peakByUser = new Map<string, number>()
+  const reachedAtByUser = new Map<string, string>()
+  const playedByUser = new Map<string, number>()
+  const wonByUser = new Map<string, number>()
+  const addOne = (counts: Map<string, number>, id: string) => counts.set(id, (counts.get(id) ?? 0) + 1)
+  for (const m of matches) {
+    for (const id of [...m.teamAPlayerIds, ...m.teamBPlayerIds]) addOne(playedByUser, id)
+    for (const id of m.winner === 'A' ? m.teamAPlayerIds : m.teamBPlayerIds) addOne(wonByUser, id)
+    for (const row of eloRowsByMatch.get(m.id) ?? []) {
+      eloByUser.set(row.userId, row.eloAfter)
+      reachedAtByUser.set(row.userId, m.playedAt)
+      peakByUser.set(row.userId, Math.max(peakByUser.get(row.userId) ?? -Infinity, row.eloAfter))
+    }
+  }
+  const tiers = computeTiers(
+    [...eloByUser.entries()].map(([userId, elo]) => ({
+      userId,
+      elo,
+      peakElo: peakByUser.get(userId) ?? elo,
+      matchesWon: wonByUser.get(userId) ?? 0,
+      matchesPlayed: playedByUser.get(userId) ?? 0,
+      eloReachedAt: reachedAtByUser.get(userId) ?? '',
+    })),
+  )
+  return { eloByUser, peakByUser, tierByUser: new Map(tiers.map((t) => [t.userId, t.tier])) }
+}
+
 // El llamador garantiza que matches venga ordenado cronológicamente
 // ascendente (mismo contrato que recomputeEloHistory): varios cálculos de
 // acá (standings, evolución) dependen de ese orden.
@@ -195,31 +230,7 @@ export function computeSeasonSummary(
   // --- Standings: el Elo de cada uno después de su último partido de la
   // temporada (recorriendo los partidos en orden, "lo último que se vio" va
   // quedando pisado por lo más reciente).
-  const latestEloByUser = new Map<string, number>()
-  const eloReachedAtByUser = new Map<string, string>()
-  const peakByUser = new Map<string, number>()
-  for (const m of matches) {
-    for (const row of eloRowsByMatch.get(m.id) ?? []) {
-      latestEloByUser.set(row.userId, row.eloAfter)
-      eloReachedAtByUser.set(row.userId, m.playedAt)
-      peakByUser.set(row.userId, Math.max(peakByUser.get(row.userId) ?? -Infinity, row.eloAfter))
-    }
-  }
-  const tierByUser = new Map(
-    computeTiers(
-      [...latestEloByUser.entries()].map(([userId, elo]) => {
-        const played = matchesByPlayer.get(userId) ?? []
-        return {
-          userId,
-          elo,
-          peakElo: peakByUser.get(userId) ?? elo,
-          matchesWon: played.filter((m) => (m.winner === 'A' ? m.teamAPlayerIds : m.teamBPlayerIds).includes(userId)).length,
-          matchesPlayed: played.length,
-          eloReachedAt: eloReachedAtByUser.get(userId) ?? '',
-        }
-      }),
-    ).map((t) => [t.userId, t.tier]),
-  )
+  const { eloByUser: latestEloByUser, peakByUser, tierByUser } = standingAfter(matches, eloRowsByMatch)
   // El orden y el tier se deciden con el Elo preciso (sin redondear); el
   // campo "elo" que se devuelve ya sale redondeado, porque es lo único de
   // este objeto que se muestra tal cual (ver roundElo en api/_lib/elo.ts).
@@ -658,15 +669,15 @@ export function computeFunFacts(
     biggestDelta = row.eloTeamDelta
     const winnerIds = match.winner === 'A' ? match.teamAPlayerIds : match.teamBPlayerIds
     const loserIds = match.winner === 'A' ? match.teamBPlayerIds : match.teamAPlayerIds
-    const eloBeforeOf = new Map((eloRowsByMatch.get(match.id) ?? []).map((r) => [r.userId, r.eloBefore]))
-    const avg = (ids: string[]) => ids.reduce((sum, id) => sum + (eloBeforeOf.get(id) ?? 1000), 0) / ids.length
+    const { tierByUser } = standingAfter(matches.slice(0, matches.indexOf(match)), eloRowsByMatch)
+    const tiersOf = (ids: string[]) => ids.map((id) => tierByUser.get(id) ?? null)
     biggestUpset = {
       matchId: match.id,
       playedAt: match.playedAt,
       winnerNames: winnerIds.map((id) => nameOf.get(id) ?? '???'),
-      winnerTier: eloTierFromRating(avg(winnerIds)),
+      winnerTiers: tiersOf(winnerIds),
       loserNames: loserIds.map((id) => nameOf.get(id) ?? '???'),
-      loserTier: eloTierFromRating(avg(loserIds)),
+      loserTiers: tiersOf(loserIds),
       scoreWinner: match.winner === 'A' ? match.scoreA : match.scoreB,
       scoreLoser: match.winner === 'A' ? match.scoreB : match.scoreA,
       eloSwing: roundElo(row.eloTeamDelta),

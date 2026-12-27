@@ -4,6 +4,7 @@ import { formatDate } from '../lib/formatDate'
 import { BetaBadge } from './BetaBadge'
 import { ConfirmDialog, DialogButtons, Overlay } from './Dialog'
 import { SeasonRecapScreen } from './SeasonRecapScreen'
+import { TierRangesPanel } from './TierRangesPanel'
 import { EMOJI_OPTIONS, COLOR_OPTIONS } from './GroupEntryGate'
 import { useScrollToTop } from '../state/useScrollToTop'
 import { ScreenHeader } from './ScreenHeader'
@@ -1697,7 +1698,7 @@ function RecomputeEloButton({ currentUser }: { currentUser: User }) {
   )
 }
 
-type AdminSection = 'group' | 'users' | 'matches' | 'tournaments' | 'activity'
+type AdminSection = 'group' | 'users' | 'matches' | 'tournaments' | 'activity' | 'tiers'
 
 export function AdminScreen({
   currentUser,
@@ -1734,6 +1735,7 @@ export function AdminScreen({
     { id: 'matches', label: 'Partidos' },
     { id: 'tournaments', label: 'Torneos' },
     { id: 'activity', label: 'Actividad' },
+    { id: 'tiers', label: 'Rangos Elo' },
   ]
 
   return (
@@ -1791,6 +1793,7 @@ export function AdminScreen({
         {section === 'matches' && <MatchesPanel currentUser={currentUser} />}
         {section === 'tournaments' && <TournamentsPanel currentUser={currentUser} />}
         {section === 'activity' && <ActivityPanel currentUser={currentUser} />}
+        {section === 'tiers' && <TierRangesPanel currentUser={currentUser} />}
       </div>
     </div>
   )
