@@ -63,6 +63,22 @@ describe('computeSeasonSummary', () => {
     ])
   })
 
+  it('con el mismo Elo, el de mejor tier va primero', () => {
+    const ids = ['p1', 'p2', 'p3', 'p4', 'p5']
+    const users = ids.map((id, i) => ({ id, name: ['Zoe', 'Ana', 'Beto', 'Cata', 'Dani'][i] }))
+    const matches = [1, 2, 3, 4, 5].map((n) =>
+      match({ id: `m${n}`, playedAt: `2026-01-0${n}`, teamAPlayerIds: ids.slice(0, 2), teamBPlayerIds: ids.slice(2) }),
+    )
+    // Todos terminan en 1000, pero Zoe llegó a tocar 1100: el desempate del
+    // tier la pone arriba, aunque por orden alfabético vaya última.
+    const eloRows: SeasonEloRow[] = matches.flatMap((m, k) =>
+      ids.map((userId) => ({ matchId: m.id, userId, eloBefore: 1000, eloTeamDelta: 0, eloPicaDelta: 0, eloAfter: k === 0 && userId === 'p1' ? 1100 : 1000 })),
+    )
+    const { standings } = computeSeasonSummary(matches, eloRows, users)
+    expect(standings[0]).toMatchObject({ name: 'Zoe', tier: 1 })
+    expect(standings.map((s) => s.tier)).toEqual([1, 2, 3, 4, 5])
+  })
+
   it('calibrating en standings se basa en partidos de ESTA temporada, no en el total', () => {
     const matches: SeasonMatchRow[] = [
       match({ id: 'm1', playedAt: '2026-01-01' }),

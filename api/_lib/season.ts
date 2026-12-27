@@ -232,7 +232,9 @@ export function computeSeasonSummary(
       calibrating: (matchesByPlayer.get(userId)?.length ?? 0) < CALIBRATION_GAMES,
       preciseElo,
     }))
-    .sort((a, b) => b.preciseElo - a.preciseElo || a.name.localeCompare(b.name))
+    // Con el mismo Elo va primero el de mejor tier, para que la lista no quede
+    // con un Tier 1 abajo de un Tier 2.
+    .sort((a, b) => b.preciseElo - a.preciseElo || (a.tier ?? 9) - (b.tier ?? 9) || a.name.localeCompare(b.name))
     .map(({ preciseElo: _preciseElo, ...s }) => s)
   const champion = standings[0] ?? null
 
