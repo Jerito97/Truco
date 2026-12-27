@@ -4,6 +4,7 @@
 // agrega lo que ya quedó calculado y guardado por recomputeElo.
 
 import { toArgentina } from './seasonYear.js'
+import { computeTiers, type Tier } from './tier.js'
 import { aggregateMatchPicaPica, CALIBRATION_GAMES, eloTierFromRating, roundElo, type EloRound, type EloTier } from './elo.js'
 import { computeStreaks } from '../streaks.js'
 
@@ -37,7 +38,9 @@ export interface SeasonStanding {
   userId: string
   name: string
   elo: number
-  tier: EloTier
+  // El mismo tier relativo que muestra el Ranking (ver api/_lib/tier.ts), con
+  // los datos de esta temporada: null si todavía está calibrando.
+  tier: Tier | null
   // Mismo criterio que en Ranking/Jugadores/Perfil (CALIBRATION_GAMES en
   // api/_lib/elo.ts), pero contando solo los partidos DE ESTA temporada:
   // es ese conteo el que de verdad usó el motor para elegir el K-factor al
@@ -193,11 +196,30 @@ export function computeSeasonSummary(
   // temporada (recorriendo los partidos en orden, "lo último que se vio" va
   // quedando pisado por lo más reciente).
   const latestEloByUser = new Map<string, number>()
+  const eloReachedAtByUser = new Map<string, string>()
+  const peakByUser = new Map<string, number>()
   for (const m of matches) {
     for (const row of eloRowsByMatch.get(m.id) ?? []) {
       latestEloByUser.set(row.userId, row.eloAfter)
+      eloReachedAtByUser.set(row.userId, m.playedAt)
+      peakByUser.set(row.userId, Math.max(peakByUser.get(row.userId) ?? -Infinity, row.eloAfter))
     }
   }
+  const tierByUser = new Map(
+    computeTiers(
+      [...latestEloByUser.entries()].map(([userId, elo]) => {
+        const played = matchesByPlayer.get(userId) ?? []
+        return {
+          userId,
+          elo,
+          peakElo: peakByUser.get(userId) ?? elo,
+          matchesWon: played.filter((m) => (m.winner === 'A' ? m.teamAPlayerIds : m.teamBPlayerIds).includes(userId)).length,
+          matchesPlayed: played.length,
+          eloReachedAt: eloReachedAtByUser.get(userId) ?? '',
+        }
+      }),
+    ).map((t) => [t.userId, t.tier]),
+  )
   // El orden y el tier se deciden con el Elo preciso (sin redondear); el
   // campo "elo" que se devuelve ya sale redondeado, porque es lo único de
   // este objeto que se muestra tal cual (ver roundElo en api/_lib/elo.ts).
@@ -206,7 +228,7 @@ export function computeSeasonSummary(
       userId,
       name: nameOf.get(userId) ?? '???',
       elo: roundElo(preciseElo),
-      tier: eloTierFromRating(preciseElo),
+      tier: tierByUser.get(userId) ?? null,
       calibrating: (matchesByPlayer.get(userId)?.length ?? 0) < CALIBRATION_GAMES,
       preciseElo,
     }))
@@ -216,11 +238,6 @@ export function computeSeasonSummary(
 
   // --- Pico de Elo: el valor más alto que tocó cualquiera en algún momento
   // de la temporada (no necesariamente el final).
-  const peakByUser = new Map<string, number>()
-  for (const row of eloRows) {
-    const current = peakByUser.get(row.userId) ?? -Infinity
-    if (row.eloAfter > current) peakByUser.set(row.userId, row.eloAfter)
-  }
   let peakElo: SeasonPeak | null = null
   let peakPreciseValue = -Infinity
   for (const [userId, value] of peakByUser) {

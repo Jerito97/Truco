@@ -40,6 +40,29 @@ describe('computeSeasonSummary', () => {
     expect(summary.champion?.userId).toBe('c')
   })
 
+  it('el tier sale de comparar al grupo entre sí (como el Ranking), no de bandas fijas de Elo', () => {
+    // Cinco jugadores ya calibrados: uno por tier, aunque estén casi empatados.
+    const ids = ['p1', 'p2', 'p3', 'p4', 'p5']
+    const elos = [1095, 1094, 1093, 1092, 1091]
+    const matches = [1, 2, 3, 4, 5].map((n) =>
+      match({ id: `m${n}`, playedAt: `2026-01-0${n}`, teamAPlayerIds: ids.slice(0, 2), teamBPlayerIds: ids.slice(2) }),
+    )
+    matches.push(match({ id: 'm6', playedAt: '2026-01-06', teamAPlayerIds: ['nuevo'], teamBPlayerIds: ['p5'] }))
+    const eloRows: SeasonEloRow[] = matches.slice(0, 5).flatMap((m) =>
+      ids.map((userId, i) => ({ matchId: m.id, userId, eloBefore: 1000, eloTeamDelta: 0, eloPicaDelta: 0, eloAfter: elos[i] })),
+    )
+    eloRows.push({ matchId: 'm6', userId: 'nuevo', eloBefore: 1000, eloTeamDelta: 200, eloPicaDelta: 0, eloAfter: 1200 })
+    const { standings } = computeSeasonSummary(matches, eloRows, USERS)
+    expect(standings.map((s) => [s.userId, s.tier])).toEqual([
+      ['nuevo', null],
+      ['p1', 1],
+      ['p2', 2],
+      ['p3', 3],
+      ['p4', 4],
+      ['p5', 5],
+    ])
+  })
+
   it('calibrating en standings se basa en partidos de ESTA temporada, no en el total', () => {
     const matches: SeasonMatchRow[] = [
       match({ id: 'm1', playedAt: '2026-01-01' }),
