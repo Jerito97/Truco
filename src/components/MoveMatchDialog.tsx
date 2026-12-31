@@ -72,8 +72,8 @@ export function MoveMatchDialog({
       {done ? (
         <div className="text-sm space-y-3" style={{ color: 'var(--color-paper-100)' }}>
           <p>
-            El partido ya está en "{newName}". Pasale este código a {preview?.players.find((p) => p.id === adminId)?.name}: entra,
-            elige su nombre y queda como administrador.
+            El partido ya está en "{newName}". A {preview?.players.find((p) => p.id === adminId)?.name} le aparece solo cuando
+            abra Osobuco. Este código es por si no le aparece:
           </p>
           <p className="font-poster text-2xl tracking-[0.2em] text-center" style={{ color: 'var(--color-ember-500)' }}>
             {done.inviteCode}

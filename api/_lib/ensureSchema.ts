@@ -353,6 +353,11 @@ async function createSchema(): Promise<void> {
   // Null hasta que un admin lo crea (ver api/_lib/widget.ts).
   await pool.query('alter table groups add column if not exists widget_key text')
   await pool.query('create unique index if not exists groups_widget_key_idx on groups (widget_key)')
+
+  // ===== Pasar un partido a otro grupo =====
+  // Quién es esta misma persona en el grupo nuevo (ver api/_lib/moveMatch.ts):
+  // con esto su celular entra solo, sin código.
+  await pool.query('alter table users add column if not exists moved_to_user_id uuid references users(id) on delete set null')
 }
 
 export function ensureSchema(): Promise<void> {

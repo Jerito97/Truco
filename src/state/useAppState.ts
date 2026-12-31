@@ -77,6 +77,13 @@ function confirmIfNeeded(match: ActiveMatch): ActiveMatch {
   return { ...match, status: 'confirming' }
 }
 
+// Hay un partido empezado y sin cerrar en este celular: no hay que cambiarlo
+// de grupo solo, porque se guardaría en el grupo equivocado.
+export function hasMatchInProgress(): boolean {
+  const match = loadState().activeMatch
+  return match !== null && match.status !== 'finished'
+}
+
 export function useAppState(currentUserId?: string) {
   const [state, setState] = useState<AppState>(() => loadState())
   const { enqueue, pendingIds, savedByLocalId } = useSyncQueue()

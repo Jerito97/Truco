@@ -133,6 +133,11 @@ export async function moveMatchToNewGroup(
     )
     await client.query('update users set is_admin = true where id = $1', [newAdminId])
     await client.query('update groups set created_by = $1 where id = $2', [newAdminId, newGroupId])
+    // Si el administrador nuevo se queda también en el original, su celular
+    // tiene que enterarse de que además es otro jugador en el grupo nuevo.
+    if (newAdminId !== adminId) {
+      await client.query('update users set moved_to_user_id = $1 where id = $2', [newAdminId, adminId])
+    }
 
     const moved = remapMatchIds(match, ids)
     await client.query('delete from match_elo where match_id = $1', [matchId])
