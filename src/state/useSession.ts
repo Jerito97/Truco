@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Group, GroupMembership, User } from '../types'
+import { hasMatchInProgress } from './useAppState'
 
 // Pre multi-grupo: un solo usuario por dispositivo. Se sigue leyendo (nunca
 // escribiendo) para migrar solo, sin pedirle nada a nadie, a quien ya tenía
@@ -45,6 +46,8 @@ export function useSession() {
   const [memberships, setMemberships] = useState<GroupMembership[]>(() => loadMemberships())
   const [currentGroupId, setCurrentGroupId] = useState<string | null>(() => loadCurrentGroupId())
   const [migratingLegacy, setMigratingLegacy] = useState(false)
+  // Grupo al que este celular entró solo porque pasaron un partido ahí.
+  const [movedIntoGroupId, setMovedIntoGroupId] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -113,17 +116,26 @@ export function useSession() {
   // grupo" para siempre. Al abrir la app, se valida cada membership contra
   // el servidor (si el usuario ya no existe, es que el grupo que lo tenía
   // fue borrado) y se descartan en silencio las que quedaron huérfanas.
+  //
+  // La misma consulta avisa si a alguien lo pasaron de grupo (ver
+  // api/_lib/moveMatch.ts): si se fue, se corrige el grupo guardado; si está
+  // en los dos, se suma el nuevo y se entra directo ahí esa primera vez.
   const validatedStaleRef = useRef(false)
   useEffect(() => {
     if (validatedStaleRef.current || memberships.length === 0) return
     validatedStaleRef.current = true
     let cancelled = false
     ;(async () => {
+      const movedTo: GroupMembership[] = []
       const alive = await Promise.all(
         memberships.map(async (m) => {
           try {
             const res = await fetch(`/api/users/${m.user.id}`)
-            return res.status === 404 ? null : m
+            if (res.status === 404) return null
+            if (!res.ok) return m
+            const data = (await res.json()) as { group?: Group | null; movedTo?: GroupMembership | null }
+            if (data.movedTo) movedTo.push(data.movedTo)
+            return data.group && data.group.id !== m.group.id ? { ...m, group: data.group } : m
           } catch {
             return m // sin red: no se descarta, se reintenta la próxima vez que se abra la app
           }
@@ -131,7 +143,19 @@ export function useSession() {
       )
       if (cancelled) return
       const survivors = alive.filter((m): m is GroupMembership => m !== null)
-      if (survivors.length !== memberships.length) setMemberships(survivors)
+      const added = movedTo.find((n) => !survivors.some((m) => m.group.id === n.group.id))
+      if (added && !hasMatchInProgress()) {
+        setMemberships([...survivors, added])
+        setCurrentGroupId(added.group.id)
+        setMovedIntoGroupId(added.group.id)
+        return
+      }
+      const changed = survivors.length !== memberships.length || survivors.some((m, i) => m !== memberships[i])
+      if (!changed) return
+      setMemberships(survivors)
+      const currentIndex = alive.findIndex((_, i) => memberships[i].group.id === currentGroupId)
+      const current = alive[currentIndex]
+      if (current) setCurrentGroupId(current.group.id)
     })()
     return () => {
       cancelled = true
@@ -356,6 +380,7 @@ export function useSession() {
     memberships,
     loading,
     migratingLegacy,
+    movedIntoGroupId,
     error,
     createGroup,
     lookupInviteCode,

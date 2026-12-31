@@ -26,7 +26,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // pedirlo: es el mismo nivel de confianza que ya tiene el resto de la app
   // (ids no adivinables).
   if (req.method === 'GET') {
-    const result = await pool.query('select id, name, is_admin, is_super_admin from users where id = $1', [id])
+    // group y movedTo: para que el celular se entere solo si a esta persona la
+    // pasaron de grupo (ver api/_lib/moveMatch.ts y useSession).
+    const result = await pool.query(
+      `select u.id, u.name, u.is_admin, u.is_super_admin,
+         (select json_build_object('id', g.id, 'name', g.name, 'emoji', g.emoji, 'color', g.color)
+          from groups g where g.id = u.group_id) as "group",
+         (select json_build_object(
+            'group', json_build_object('id', g.id, 'name', g.name, 'emoji', g.emoji, 'color', g.color),
+            'user', json_build_object('id', n.id, 'name', n.name, 'created_at', n.created_at, 'is_admin', n.is_admin))
+          from users n
+          join groups g on g.id = n.group_id
+          join group_members gm on gm.user_id = n.id and gm.group_id = g.id and gm.status = 'activo'
+          where n.id = u.moved_to_user_id) as "movedTo"
+       from users u where u.id = $1`,
+      [id],
+    )
     if (result.rows.length === 0) {
       res.status(404).json({ error: 'Usuario no encontrado' })
       return

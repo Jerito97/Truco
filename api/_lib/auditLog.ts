@@ -11,6 +11,7 @@ export type AdminAction =
   | 'set_admin'
   | 'edit_match'
   | 'delete_match'
+  | 'move_match'
   | 'recompute_elo'
   | 'delete_tournament'
   | 'regenerate_invite_code'

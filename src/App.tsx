@@ -40,6 +40,7 @@ function App() {
     memberships,
     loading,
     migratingLegacy,
+    movedIntoGroupId,
     error,
     createGroup,
     lookupInviteCode,
@@ -54,6 +55,14 @@ function App() {
   } = useSession()
   const state = useAppState(user?.id)
   useLiveMatchSync(state.activeMatch)
+
+  // Al entrar solo a un grupo nuevo, el último partido terminado que quedó en
+  // pantalla es del grupo anterior: la revancha saldría con esos jugadores.
+  const clearMatch = state.clearMatch
+  useEffect(() => {
+    if (movedIntoGroupId) clearMatch()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [movedIntoGroupId])
   const online = useOnlineStatus()
   const [historialRefreshKey, setHistorialRefreshKey] = useState(0)
   const [tournamentRoute, setTournamentRoute] = useState<TournamentRoute | null>(null)
