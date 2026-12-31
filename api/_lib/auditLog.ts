@@ -14,6 +14,7 @@ export type AdminAction =
   | 'recompute_elo'
   | 'delete_tournament'
   | 'regenerate_invite_code'
+  | 'set_widget_key'
   | 'rename_group'
   | 'promote_admin'
   | 'kick_member'

@@ -348,6 +348,11 @@ async function createSchema(): Promise<void> {
   `)
   await pool.query('create index if not exists match_messages_match_idx on match_messages (match_id, created_at)')
   await pool.query('alter table match_messages enable row level security')
+
+  // ===== Link para el widget =====
+  // Null hasta que un admin lo crea (ver api/_lib/widget.ts).
+  await pool.query('alter table groups add column if not exists widget_key text')
+  await pool.query('create unique index if not exists groups_widget_key_idx on groups (widget_key)')
 }
 
 export function ensureSchema(): Promise<void> {

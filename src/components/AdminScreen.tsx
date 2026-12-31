@@ -5,6 +5,7 @@ import { BetaBadge } from './BetaBadge'
 import { ConfirmDialog, DialogButtons, Overlay } from './Dialog'
 import { SeasonRecapScreen } from './SeasonRecapScreen'
 import { TierRangesPanel } from './TierRangesPanel'
+import { WidgetLinkPanel } from './WidgetLinkPanel'
 import { EMOJI_OPTIONS, COLOR_OPTIONS } from './GroupEntryGate'
 import { useScrollToTop } from '../state/useScrollToTop'
 import { ScreenHeader } from './ScreenHeader'
@@ -1131,6 +1132,7 @@ interface GroupAdminInfo {
   color: string | null
   inviteCode: string
   inviteCodeExpiresAt: string
+  widgetKey: string | null
   members: GroupMemberRow[]
 }
 
@@ -1493,6 +1495,12 @@ function GroupPanel({
         </div>
       )}
 
+      <WidgetLinkPanel
+        requesterId={currentUser.id}
+        widgetKey={info.widgetKey}
+        onChange={(widgetKey) => setInfo((prev) => (prev ? { ...prev, widgetKey } : prev))}
+      />
+
       <ConfirmDialog
         open={confirmingRegenerate}
         title="¿Regenerar código?"
@@ -1530,6 +1538,7 @@ const ACTION_LABELS: Record<string, string> = {
   recompute_elo: 'Recalculó el Elo',
   delete_tournament: 'Borró el torneo',
   regenerate_invite_code: 'Regeneró el código de invitación del grupo',
+  set_widget_key: 'Creó o cambió el link para el widget',
   rename_group: 'Actualizó los datos del grupo',
   promote_admin: 'Nombró admin a un miembro',
   kick_member: 'Echó a un miembro',
