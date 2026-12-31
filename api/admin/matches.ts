@@ -2,7 +2,9 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getPool } from '../_lib/db.js'
 import { ensureSchema } from '../_lib/ensureSchema.js'
 import { recomputeElo } from '../_lib/eloRecompute.js'
-import { requireGroupAdmin } from '../_lib/requireAdmin.js'
+import { requireGroupAdmin, requireSuperAdmin } from '../_lib/requireAdmin.js'
+import { MoveError, moveMatchToNewGroup, previewMove } from '../_lib/moveMatch.js'
+import { UUID_RE } from '../_lib/validation.js'
 import { logAdminAction } from '../_lib/auditLog.js'
 
 const MATCHES_PAGE_SIZE = 100
@@ -27,6 +29,45 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const groupId = await requireGroupAdmin(pool, requesterId)
   if (!groupId) {
     res.status(403).json({ error: 'No autorizado' })
+    return
+  }
+
+  // Pasar un partido a un grupo nuevo: mueve gente entre grupos, así que no
+  // alcanza con ser admin del grupo, es solo del super admin.
+  if (req.method === 'GET' ? req.query.resource === 'move' : req.body?.action === 'move-match') {
+    if (!(await requireSuperAdmin(pool, requesterId))) {
+      res.status(403).json({ error: 'No autorizado' })
+      return
+    }
+    const matchId = req.method === 'GET' ? req.query.matchId : req.body.matchId
+    if (typeof matchId !== 'string' || !UUID_RE.test(matchId)) {
+      res.status(400).json({ error: 'Partido inválido' })
+      return
+    }
+    try {
+      if (req.method === 'GET') {
+        res.status(200).json(await previewMove(pool, groupId, matchId))
+        return
+      }
+      const { name, stayIds, adminId } = req.body
+      const validName = typeof name === 'string' && name.trim().length > 0 && name.trim().length <= 60
+      if (!validName || !Array.isArray(stayIds) || typeof adminId !== 'string') {
+        res.status(400).json({ error: 'Faltan datos para pasar el partido' })
+        return
+      }
+      const moved = await moveMatchToNewGroup(pool, { groupId, matchId, name: name.trim(), stayIds, adminId })
+      await logAdminAction(pool, {
+        actorUserId: requesterId,
+        groupId,
+        action: 'move_match',
+        targetId: matchId,
+        details: { groupName: name.trim(), moved: moved.moved, stayed: moved.stayed },
+      })
+      res.status(200).json({ inviteCode: moved.inviteCode, eloOk: moved.eloOk })
+    } catch (err) {
+      if (!(err instanceof MoveError)) throw err
+      res.status(409).json({ error: err.message })
+    }
     return
   }
 

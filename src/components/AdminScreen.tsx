@@ -6,6 +6,7 @@ import { ConfirmDialog, DialogButtons, Overlay } from './Dialog'
 import { SeasonRecapScreen } from './SeasonRecapScreen'
 import { TierRangesPanel } from './TierRangesPanel'
 import { WidgetLinkPanel } from './WidgetLinkPanel'
+import { MoveMatchDialog } from './MoveMatchDialog'
 import { EMOJI_OPTIONS, COLOR_OPTIONS } from './GroupEntryGate'
 import { useScrollToTop } from '../state/useScrollToTop'
 import { ScreenHeader } from './ScreenHeader'
@@ -740,7 +741,8 @@ function EditMatchDialog({
   )
 }
 
-function MatchesPanel({ currentUser }: { currentUser: User }) {
+function MatchesPanel({ currentUser, groupName }: { currentUser: User; groupName: string }) {
+  const [movingId, setMovingId] = useState<string | null>(null)
   const [matches, setMatches] = useState<AdminMatch[] | null>(null)
   const [hasMore, setHasMore] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -956,6 +958,16 @@ function MatchesPanel({ currentUser }: { currentUser: User }) {
                   <p className="text-xs opacity-50 mt-0.5">
                     Anotado por: {m.recorded_by_name ?? '—'}
                   </p>
+                  {currentUser.is_super_admin && (
+                    <button
+                      type="button"
+                      onClick={() => setMovingId(m.id)}
+                      disabled={busyId === m.id}
+                      className="btn-madera text-xs font-bold px-2 py-1.5 rounded-md mt-2 disabled:opacity-30"
+                    >
+                      Pasar a otro grupo
+                    </button>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -991,6 +1003,16 @@ function MatchesPanel({ currentUser }: { currentUser: User }) {
             </button>
           )}
         </>
+      )}
+
+      {movingId && (
+        <MoveMatchDialog
+          matchId={movingId}
+          requesterId={currentUser.id}
+          groupName={groupName}
+          onClose={() => setMovingId(null)}
+          onMoved={load}
+        />
       )}
 
       <EditMatchDialog
@@ -1535,6 +1557,7 @@ const ACTION_LABELS: Record<string, string> = {
   set_admin: 'Cambió el rol de admin de',
   edit_match: 'Editó un partido de',
   delete_match: 'Borró un partido de',
+  move_match: 'Pasó un partido a otro grupo',
   recompute_elo: 'Recalculó el Elo',
   delete_tournament: 'Borró el torneo',
   regenerate_invite_code: 'Regeneró el código de invitación del grupo',
@@ -1799,7 +1822,7 @@ export function AdminScreen({
           <GroupPanel currentUser={currentUser} group={currentGroup} onGroupUpdated={onGroupUpdated} />
         )}
         {section === 'users' && <UsersPanel currentUser={currentUser} />}
-        {section === 'matches' && <MatchesPanel currentUser={currentUser} />}
+        {section === 'matches' && <MatchesPanel currentUser={currentUser} groupName={currentGroup.name} />}
         {section === 'tournaments' && <TournamentsPanel currentUser={currentUser} />}
         {section === 'activity' && <ActivityPanel currentUser={currentUser} />}
         {section === 'tiers' && <TierRangesPanel currentUser={currentUser} />}
