@@ -5,6 +5,7 @@ import { ensureSchema } from './_lib/ensureSchema.js'
 import { getUserGroupId, requireGroupAdmin, requireSuperAdmin } from './_lib/requireAdmin.js'
 import { generateInviteCode, inviteCodeExpiry, INVITE_CODE_RE } from './_lib/inviteCode.js'
 import { logAdminAction } from './_lib/auditLog.js'
+import { generateWidgetKey } from './_lib/widget.js'
 import { UUID_RE } from './_lib/validation.js'
 
 // Hasheamos antes de comparar para que timingSafeEqual (que exige buffers del
@@ -148,8 +149,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           res.status(403).json({ error: 'No autorizado' })
           return
         }
-        const fullGroup = await pool.query<GroupRow>(
-          'select id, name, emoji, color, invite_code, invite_code_expires_at, created_by from groups where id = $1',
+        const fullGroup = await pool.query<GroupRow & { widget_key: string | null }>(
+          'select id, name, emoji, color, invite_code, invite_code_expires_at, created_by, widget_key from groups where id = $1',
           [id],
         )
         const members = await pool.query(
@@ -164,6 +165,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           ...result.rows[0],
           inviteCode: fullGroup.rows[0].invite_code,
           inviteCodeExpiresAt: fullGroup.rows[0].invite_code_expires_at,
+          widgetKey: fullGroup.rows[0].widget_key,
           members: members.rows,
         })
         return
@@ -503,6 +505,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     ])
     await logAdminAction(pool, { actorUserId: requesterId, groupId, action: 'regenerate_invite_code' })
     res.status(200).json({ inviteCode: code, inviteCodeExpiresAt: expiresAt })
+    return
+  }
+
+  // Crea el link del widget, o lo cambia si viene replace (el anterior deja
+  // de andar). Sin replace nunca pisa uno que ya exista: si lo creó otro
+  // admin mientras tanto, devuelve ese.
+  if (action === 'set_widget_key') {
+    const updated = await pool.query<{ widget_key: string }>(
+      `update groups set widget_key = case when $2 then $1 else coalesce(widget_key, $1) end
+       where id = $3 returning widget_key`,
+      [generateWidgetKey(), req.body?.replace === true, groupId],
+    )
+    await logAdminAction(pool, { actorUserId: requesterId, groupId, action: 'set_widget_key' })
+    res.status(200).json({ widgetKey: updated.rows[0].widget_key })
     return
   }
 

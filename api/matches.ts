@@ -6,6 +6,7 @@ import { roundElo, validateMatchInput, type EloDuel, type EloRound } from './_li
 import { getUserGroupId } from './_lib/requireAdmin.js'
 import { seasonYearOf } from './_lib/seasonYear.js'
 import { UUID_RE } from './_lib/validation.js'
+import { toWidgetMatch, WIDGET_KEY_RE, WIDGET_MATCH_LIMIT, type WidgetMatchRow } from './_lib/widget.js'
 import { isValidMatchId, isValidMatchMessageContent, MATCH_MESSAGE_MAX_LENGTH } from './_lib/matchChat.js'
 
 // El Elo se guarda sin redondear (ver roundElo en api/_lib/elo.ts); esto
@@ -598,6 +599,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   if (req.method === 'GET') {
+    // ?widget=<clave>: últimos partidos del grupo, para el widget del celular.
+    // La clave es de solo lectura y no es de ningún usuario.
+    if (req.query.widget !== undefined) {
+      const key = typeof req.query.widget === 'string' ? req.query.widget : ''
+      const widgetGroup = WIDGET_KEY_RE.test(key)
+        ? await pool.query<{ id: string }>('select id from groups where widget_key = $1', [key])
+        : { rows: [] }
+      if (widgetGroup.rows.length === 0) {
+        res.status(404).json({ error: 'Este link ya no sirve' })
+        return
+      }
+      const latest = await pool.query<WidgetMatchRow>(
+        `select played_at, team_a_player_names, team_b_player_names, score_a, score_b, winner
+         from matches where group_id = $1 order by played_at desc limit ${WIDGET_MATCH_LIMIT}`,
+        [widgetGroup.rows[0].id],
+      )
+      res.status(200).json({ matches: latest.rows.map(toWidgetMatch) })
+      return
+    }
+
     if (req.query.matchMessages === '1') {
       const matchId = typeof req.query.matchId === 'string' ? req.query.matchId : ''
       if (!isValidMatchId(matchId)) {
