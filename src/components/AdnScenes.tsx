@@ -253,8 +253,19 @@ export function hoursLine({ seconds, secondsEstimated }: Pick<Adn, 'seconds' | '
   const total = hours === 1 ? 'Es 1 hora de truco.' : `Son ${secondsEstimated ? 'unas ' : ''}${hours} horas de truco.`
   if (hours < 3) return `${total} Recién empieza la noche.`
   if (hours < 24) return `${total} Como ver ${Math.floor(hours / 1.5)} partidos de fútbol enteros.`
-  const days = Math.floor(hours / 24)
-  return `${total} ${days === 1 ? 'Un día entero' : `${days} días enteros`} sin levantarse de la mesa.`
+  return `${total} ${daysText(hours)} sin levantarse de la mesa.`
+}
+
+// Al medio día más cercano, diciendo si se queda corto o se pasa: 45 horas son
+// "casi 2 días enteros", no uno.
+function daysText(hours: number): string {
+  const halves = Math.round(hours / 12)
+  const days = Math.floor(halves / 2)
+  const count = days === 1 ? 'un día' : `${days} días`
+  const text = halves % 2 === 1 ? `${count} y medio` : `${count} ${days === 1 ? 'entero' : 'enteros'}`
+  const diff = hours - halves * 12
+  const full = diff === 0 ? text : `${diff < 0 ? 'casi' : 'más de'} ${text}`
+  return full[0].toUpperCase() + full.slice(1)
 }
 
 // Los nombres largos con espacio van en dos renglones, para que no queden
