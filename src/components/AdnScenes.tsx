@@ -312,7 +312,7 @@ function Comeback({ comeback, self, lead }: { comeback: AdnComeback; self: boole
   const height = 230
   const duration = Math.max(1, m.duration_seconds ?? 0, ...m.score_events.map((e) => e.atSeconds))
   const x = (t: number) => (t / duration) * width
-  const y = (v: number) => height - 8 - (v / TARGET_SCORE) * (height - 24)
+  const y = (v: number) => height - 26 - (v / TARGET_SCORE) * (height - 42)
   // La línea sube en diagonal de un punto al siguiente, pero en el peor momento
   // todavía no había sumado el que viene: sin ese punto, la marca queda en el aire.
   const ours = buildProgressionSeries(m.score_events, side, duration)
@@ -322,7 +322,9 @@ function Comeback({ comeback, self, lead }: { comeback: AdnComeback; self: boole
   // El cartel va abajo del punto, corrido para que entre. La línea solo sube:
   // estando abajo de donde empieza el cartel, no lo pisa en ningún lado.
   const labelX = Math.min(x(atSeconds) + 12, width - LABEL_WIDTH)
-  const labelY = Math.min(y(0) - 8, Math.max(y(mine) + 27, y(evalProgressionAt(ours, (Math.max(0, labelX) / width) * duration)) + 22))
+  // Si iban muy abajo no entra arriba del eje, y va debajo.
+  const under = Math.max(y(mine) + 27, y(evalProgressionAt(ours, (Math.max(0, labelX) / width) * duration)) + 22)
+  const labelY = under > y(0) - 8 ? y(0) + 20 : under
 
   return (
     <>
