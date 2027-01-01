@@ -9,7 +9,7 @@ const ALL: [AdnTitle, string][] = [
   [{ id: 'remontada', count: 3, most: 12 }, 'Dio vuelta 3 partidos. En uno perdía por 12.'],
   [{ id: 'batacazo', count: 4 }, 'Ganó 4 veces contra un equipo con más Elo.'],
   [{ id: 'final', count: 5 }, 'Ganó 5 partidos por 3 puntos o menos.'],
-  [{ id: 'paliza', count: 9 }, 'En 9 de sus triunfos, el rival no pasó de 15.'],
+  [{ id: 'paliza', count: 9 }, 'En 9 de sus triunfos, el rival no pasó de 10.'],
   [{ id: 'racha', count: 7 }, 'Ganó 7 al hilo.'],
   [{ id: 'mano', won: 6, played: 8 }, 'Ganó el pica-pica en 6 de 8 partidos.'],
   [{ id: 'yunta', partner: 'Rulo', won: 9, played: 11 }, 'Con Rulo ganó 9 de 11.'],

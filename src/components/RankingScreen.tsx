@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Tier } from '../../api/_lib/tier'
+import { INITIAL_ELO } from '../../api/_lib/elo'
+import { seasonYearOf } from '../../api/_lib/seasonYear'
 import type { User } from '../types'
 import { FlameIcon } from './icons'
 import { PlayerProfileScreen } from './PlayerProfileScreen'
@@ -61,6 +63,12 @@ export function sortRows(rows: LeaderboardEntry[], mode: SortMode): LeaderboardE
   return sorted
 }
 
+// Entre el 1° de enero y el primer partido del año el servidor manda a todos en
+// 1000: ahí no hay puestos todavía. Con un solo partido ya dejan de estar iguales.
+export function seasonPending(rows: Pick<LeaderboardEntry, 'elo_rating'>[]): boolean {
+  return rows.length > 0 && rows.every((r) => r.elo_rating === INITIAL_ELO)
+}
+
 export function RankingScreen({ currentUser, onBack }: { currentUser: User; onBack: () => void }) {
   useScrollToTop()
   const [sortMode, setSortMode] = useState<SortMode>('elo')
@@ -82,6 +90,8 @@ export function RankingScreen({ currentUser, onBack }: { currentUser: User; onBa
 
   const sortedRows = useMemo(() => (rows ? sortRows(rows, sortMode) : null), [rows, sortMode])
   const myIndex = sortedRows?.findIndex((r) => r.id === currentUser.id) ?? -1
+
+  const unranked = sortMode === 'elo' && rows !== null && seasonPending(rows)
 
   const goToMyRow = () => {
     document.getElementById(`rank-row-${currentUser.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
@@ -130,7 +140,9 @@ export function RankingScreen({ currentUser, onBack }: { currentUser: User; onBa
           <p className="text-sm opacity-60 text-center py-4">Todavía no hay partidos jugados.</p>
         )}
 
-        {myIndex !== -1 && sortedRows && (
+        {unranked && <p className="text-sm opacity-70 text-center">La temporada {seasonYearOf(new Date())} todavía no arrancó</p>}
+
+        {!unranked && myIndex !== -1 && sortedRows && (
           <button
             type="button"
             onClick={goToMyRow}
@@ -177,7 +189,9 @@ export function RankingScreen({ currentUser, onBack }: { currentUser: User; onBa
                 onClick={() => setSelected({ id: r.id, name: r.name })}
                 className="w-full flex items-center gap-3 py-3 text-left"
               >
-                <span className={`w-7 text-center shrink-0 ${i < 3 ? 'text-xl' : 'text-sm opacity-70'}`}>{MEDALS[i] ?? i + 1}</span>
+                {!unranked && (
+                  <span className={`w-7 text-center shrink-0 ${i < 3 ? 'text-xl' : 'text-sm opacity-70'}`}>{MEDALS[i] ?? i + 1}</span>
+                )}
                 <span
                   className="flex-1 truncate font-bold"
                   style={{ color: isMe ? 'var(--color-ember-500)' : 'var(--color-paper-100)' }}

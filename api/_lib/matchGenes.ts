@@ -20,7 +20,7 @@ export interface GeneMatch {
 
 const COMEBACK_MIN = 7
 const CLOSE_MAX = 3
-const BLOWOUT_MAX = 15
+const BLOWOUT_MAX = 10
 const UPSET_MIN_GAP = 40
 
 export const sideOf = (m: GeneMatch, userId: string): 'A' | 'B' => (m.team_a_player_ids.includes(userId) ? 'A' : 'B')

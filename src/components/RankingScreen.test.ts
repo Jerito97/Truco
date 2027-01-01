@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sortRows, type LeaderboardEntry } from './RankingScreen'
+import { seasonPending, sortRows, type LeaderboardEntry } from './RankingScreen'
 
 function entry(overrides: Partial<LeaderboardEntry> & { id: string }): LeaderboardEntry {
   return {
@@ -36,5 +36,19 @@ describe('sortRows - elo', () => {
       entry({ id: 'c', name: 'Bruno', elo_rating: 1000, played: 10, won: 5 }),
     ]
     expect(sortRows(rows, 'elo').map((r) => r.id)).toEqual(['b', 'c', 'a'])
+  })
+})
+
+describe('seasonPending', () => {
+  it('todos en 1000: la temporada no arrancó, no hay puestos', () => {
+    expect(seasonPending([{ elo_rating: 1000 }, { elo_rating: 1000 }])).toBe(true)
+  })
+
+  it('con un partido jugado ya hay puestos, aunque casi todos sigan en 1000', () => {
+    expect(seasonPending([{ elo_rating: 1016 }, { elo_rating: 1000 }, { elo_rating: 984 }])).toBe(false)
+  })
+
+  it('un ranking vacío no es una temporada por arrancar', () => {
+    expect(seasonPending([])).toBe(false)
   })
 })

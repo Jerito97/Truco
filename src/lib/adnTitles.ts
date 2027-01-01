@@ -53,7 +53,7 @@ export function reason(t: AdnTitle): Phrase {
     case 'final':
       return [`Ganaste ${t.count} partidos por 3 puntos o menos.`, `Ganó ${t.count} partidos por 3 puntos o menos.`]
     case 'paliza':
-      return [`En ${t.count} de tus triunfos, el rival no pasó de 15.`, `En ${t.count} de sus triunfos, el rival no pasó de 15.`]
+      return [`En ${t.count} de tus triunfos, el rival no pasó de 10.`, `En ${t.count} de sus triunfos, el rival no pasó de 10.`]
     case 'racha':
       return [`Ganaste ${t.count} al hilo.`, `Ganó ${t.count} al hilo.`]
     case 'mano':
