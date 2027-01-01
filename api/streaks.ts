@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getPool } from './_lib/db.js'
+import { seasonStarted } from './_lib/seasonStarted.js'
 import { ensureSchema } from './_lib/ensureSchema.js'
 import { UUID_RE } from './_lib/validation.js'
 import { CALIBRATION_GAMES } from './_lib/elo.js'
@@ -139,12 +140,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // El tier ya viene calculado y guardado (ver api/_lib/tier.ts y
   // api/_lib/eloRecompute.ts): es relativo a todo el grupo, así que no se
   // puede derivar acá con un solo jugador.
-  const userResult = await pool.query<{ tier: number | null; previous_tier: number | null }>(
-    'select tier, previous_tier from users where id = $1',
+  const userResult = await pool.query<{ tier: number | null; previous_tier: number | null; group_id: string | null }>(
+    'select tier, previous_tier, group_id from users where id = $1',
     [userId],
   )
-  const tier = userResult.rows[0]?.tier ?? null
-  const previousTier = userResult.rows[0]?.previous_tier ?? null
+  const row = userResult.rows[0]
+  const started = row?.group_id ? await seasonStarted(pool, row.group_id) : false
+  const tier = started ? row.tier : null
+  const previousTier = started ? row.previous_tier : null
   // Mismo conteo que el resto de la app: TODOS los partidos generales
   // jugados (ya los tenemos acá arriba, para la racha), sin importar el
   // formato ni si tuvieron pica-pica.
