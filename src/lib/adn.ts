@@ -126,6 +126,9 @@ export interface Adn {
   peak: AdnPeak | null
   scores: AdnScores
   played: number
+  won: number
+  // El día de la semana que más juega (0 = lunes). null si no hay uno claro.
+  busyDay: number | null
   seconds: number
   // Hay partidos sin duración, contados con MISSING_DURATION_SECONDS: es aproximado.
   secondsEstimated: boolean
@@ -312,6 +315,17 @@ export function computeScores(matches: FinishedMatch[], userId: string): AdnScor
   return { won: average(true), lost: average(false) }
 }
 
+export const WEEKDAYS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados', 'domingos']
+
+const weekday = (date: string) => (toArgentina(date).getUTCDay() + 6) % 7
+
+function computeBusyDay(matches: FinishedMatch[]): number | null {
+  const played = [0, 0, 0, 0, 0, 0, 0]
+  for (const m of matches) played[weekday(m.played_at)] += 1
+  const top = Math.max(...played)
+  return top >= MIN_WITH && played.filter((n) => n === top).length === 1 ? played.indexOf(top) : null
+}
+
 // Junta lo que se destaca y elige lo más raro, hasta dos cosas distintas. Cada puntaje está puesto para
 // que 1 sea "ya llama la atención": lo que no llega, no compite.
 export function computeOwn(matches: FinishedMatch[], userId: string): AdnOwn[] {
@@ -328,7 +342,7 @@ export function computeOwn(matches: FinishedMatch[], userId: string): AdnOwn[] {
     const win = m.winner === sideOf(m, userId)
     streak = win ? streak + 1 : 0
     bestStreak = Math.max(bestStreak, streak)
-    const day = (toArgentina(m.played_at).getUTCDay() + 6) % 7
+    const day = weekday(m.played_at)
     played[day] += 1
     if (win) won[day] += 1
     const minutes = (m.duration_seconds ?? 0) / 60
@@ -397,6 +411,8 @@ export function computeAdn(matches: FinishedMatch[], userId: string, now = new D
     peak: computePeak(matches, userId, now),
     scores: computeScores(matches, userId),
     played: matches.length,
+    won: matches.filter((m) => m.winner === sideOf(m, userId)).length,
+    busyDay: computeBusyDay(matches),
     seconds: matches.reduce((sum, m) => sum + (m.duration_seconds || MISSING_DURATION_SECONDS), 0),
     secondsEstimated: matches.some((m) => !m.duration_seconds),
     partner: best(tallyPeople(matches, userId, 'partners'), won),

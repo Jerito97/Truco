@@ -1,4 +1,7 @@
-import { GENES, helixColors, type Adn } from './adn'
+import { GENES, helixColors } from './adn'
+import { drawMatchbox } from './adnMatchbox'
+import { drawWanted } from './adnWanted'
+import type { AdnImageData } from './adnImageData'
 import { buildHelix, HELIX_EDGE, HELIX_GOLD, HELIX_SHINE, HELIX_STICK, HELIX_WIDTH } from './helix'
 import {
   drawTable,
@@ -14,17 +17,32 @@ import {
   sans,
   WIDTH,
   wrapBalanced,
+  type Assets,
 } from './shareImage'
 
-// La imagen del final del ADN, en el mismo formato historia que la del
-// resultado: la hélice arriba y abajo quién es y de qué está hecho.
-export async function generateAdnImageBlob(adn: Adn, name: string): Promise<Blob | null> {
+// Las tres imágenes para compartir el ADN. Cada una cuenta otra cosa.
+export const ADN_IMAGES = [
+  { id: 'adn', label: 'ADN', draw: drawDna },
+  { id: 'caja', label: 'Caja', draw: drawMatchbox },
+  { id: 'busca', label: 'Se busca', draw: drawWanted },
+] as const
+
+export type AdnImageId = (typeof ADN_IMAGES)[number]['id']
+
+export async function generateAdnImageBlob(id: AdnImageId, data: AdnImageData): Promise<Blob | null> {
   const canvas = document.createElement('canvas')
   canvas.width = WIDTH
   canvas.height = HEIGHT
   const ctx = canvas.getContext('2d')
   if (!ctx) return null
   const assets = await loadAssets()
+  ADN_IMAGES.find((i) => i.id === id)?.draw(ctx, assets, data)
+  return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92))
+}
+
+// En el mismo formato historia que la del
+// resultado: la hélice arriba y abajo quién es y de qué está hecho.
+function drawDna(ctx: CanvasRenderingContext2D, assets: Assets, { adn, name }: AdnImageData) {
   drawTable(ctx, assets)
 
   const width = WIDTH - MARGIN * 2
@@ -53,8 +71,6 @@ export async function generateAdnImageBlob(adn: Adn, name: string): Promise<Blob
   left(name, titleTop - 200, fitFont(ctx, name, width, 64, 30, poster), EMBER_400, 1, true)
   left(`ADN de truco  ·  ${adn.played} partidos`, titleTop - 296, sans(36, 500), PAPER_100, 0.8)
   left('Osobuco', HEIGHT - 66, poster(38), EMBER_400, 0.85)
-
-  return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92))
 }
 
 function drawHelix(ctx: CanvasRenderingContext2D, colors: string[], height: number) {
