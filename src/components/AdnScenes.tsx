@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { GENES, helixColors, type Adn, type AdnComeback, type AdnVersus } from '../lib/adn'
 import {
   COMEBACK_PHRASES,
@@ -14,18 +13,16 @@ import {
   victimPhrases,
   type Phrase,
 } from '../lib/adnPhrases'
-import { generateAdnImageBlob } from '../lib/adnImage'
 import { joinNames } from '../lib/joinNames'
 import { buildProgressionSeries, evalProgressionAt, type ProgressionPoint } from '../lib/scoreProgression'
-import { shareBlob } from '../lib/shareBlob'
 import { TARGET_SCORE } from '../types'
 import { AdnHelix } from './AdnHelix'
-import type { SeasonPlace } from '../lib/podiums'
+import { firstPlaceYears, type SeasonPlace } from '../lib/podiums'
 import { buildOwnScene } from './AdnOwnScene'
 import { buildFirstScene, buildPeakScene, buildScoresScene } from './AdnHistoryScenes'
 import { Big, Coin, Sticks, type AdnScene } from './AdnPieces'
 import { buildSeasonScene } from './AdnSeasonScene'
-import { ShareIcon } from './icons'
+import { ShareScene } from './AdnShareScene'
 
 // Solo entran las pantallas que tienen algo para contar: a quien nunca jugó
 // pica-pica, o no tiene remontadas, esa no le aparece.
@@ -260,7 +257,7 @@ export function buildAdnScenes({
     id: 'compartir',
     look: 'madera',
     seconds: 0,
-    content: <ShareScene adn={adn} name={name} self={self} onRestart={onRestart} />,
+    content: <ShareScene data={{ adn, name, firsts: firstPlaceYears(places) }} self={self} onRestart={onRestart} />,
   })
   return scenes
 }
@@ -359,57 +356,6 @@ function Comeback({ comeback, self, lead }: { comeback: AdnComeback; self: boole
           </text>
         </svg>
       </div>
-    </>
-  )
-}
-
-function ShareScene({ adn, name, self, onRestart }: { adn: Adn; name: string; self: boolean; onRestart: () => void }) {
-  const [image, setImage] = useState<{ blob: Blob; url: string } | null>(null)
-  const [failed, setFailed] = useState(false)
-
-  // Se arma al llegar y no al tocar: iOS no abre el menú de compartir si pasa
-  // mucho entre el toque y el pedido.
-  useEffect(() => {
-    let url: string | null = null
-    let alive = true
-    generateAdnImageBlob(adn, name)
-      .catch(() => null)
-      .then((blob) => {
-        if (!alive) return
-        if (!blob) {
-          setFailed(true)
-          return
-        }
-        url = URL.createObjectURL(blob)
-        setImage({ blob, url })
-      })
-    return () => {
-      alive = false
-      if (url) URL.revokeObjectURL(url)
-    }
-  }, [adn, name])
-
-  const title = GENES[adn.top].title
-  const share = async () => {
-    if (!image) return
-    const text = self ? `Mi ADN de truco: ${title}` : `El ADN de truco de ${name}: ${title}`
-    // Si cancela el menú, se queda acá.
-    await shareBlob(image.blob, 'osobuco-adn.jpg', text).catch(() => undefined)
-  }
-
-  return (
-    <>
-      <div className="adn-aire adn-imagen">
-        {image && <img src={image.url} alt={`${name}: ${title}`} />}
-        {failed && <p>No se pudo armar la imagen.</p>}
-      </div>
-      <button type="button" onClick={share} disabled={!image} className="btn-laca w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl font-bold disabled:opacity-50">
-        <ShareIcon className="w-4 h-4" />
-        Compartir
-      </button>
-      <button type="button" onClick={onRestart} className="self-center px-4 py-2 font-bold text-sm" style={{ color: 'var(--color-ember-500)' }}>
-        Ver de nuevo
-      </button>
     </>
   )
 }

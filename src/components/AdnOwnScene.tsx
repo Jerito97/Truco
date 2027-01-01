@@ -1,10 +1,8 @@
 import type { ReactNode } from 'react'
-import type { AdnOwn } from '../lib/adn'
+import { WEEKDAYS, type AdnOwn } from '../lib/adn'
 import type { Phrase } from '../lib/adnPhrases'
 import { joinNames } from '../lib/joinNames'
 import { Big, Coin, Sticks, type AdnScene } from './AdnPieces'
-
-const DAYS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados', 'domingos']
 
 export function longText(minutes: number): { hours: string; rest: string } {
   const h = Math.floor(minutes / 60)
@@ -33,7 +31,7 @@ function parts(own: AdnOwn, self: boolean, say: (slot: string, list: Phrase[]) =
         art: <Sticks count={own.count} />,
       }
     case 'dia': {
-      const day = DAYS[own.day]
+      const day = WEEKDAYS[own.day]
       return {
         lead: self ? 'Tu día' : 'Su día',
         lines: ['Los', day],
@@ -123,7 +121,7 @@ function Week({ own }: { own: Extract<AdnOwn, { kind: 'dia' }> }) {
               <b style={{ height: n > 0 ? `${(own.won[i] / n) * 100}%` : 0 }} />
             </i>
           </span>
-          <small>{DAYS[i][0].toUpperCase()}</small>
+          <small>{WEEKDAYS[i][0].toUpperCase()}</small>
         </div>
       ))}
     </div>

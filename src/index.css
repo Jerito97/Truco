@@ -750,6 +750,25 @@ body::before {
     0 0 0 1px rgba(203, 170, 106, 0.35);
 }
 
+.adn-modelos {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.adn-modelos button {
+  min-height: 40px;
+  padding: 0 17px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-paper-100);
+  background: rgba(253, 246, 230, 0.1);
+}
+.adn-modelos button[aria-pressed='true'] {
+  color: #2a1a0c;
+  background: linear-gradient(#f0cb62, #cb9b24);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .adn-helix-viva > g {
     animation: adn-sube 9s linear infinite;

@@ -62,7 +62,7 @@ export const HEIGHT = 1920
 export const MARGIN = 70
 const CENTER = WIDTH / 2
 
-interface Assets {
+export interface Assets {
   wood: HTMLImageElement | null
   logo: HTMLImageElement | null
   matchstick: HTMLImageElement | null
@@ -184,7 +184,7 @@ export function drawTable(ctx: CanvasRenderingContext2D, { wood }: Assets) {
   ctx.restore()
 }
 
-function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+export function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath()
   ctx.moveTo(x + r, y)
   ctx.arcTo(x + w, y, x + w, y + h, r)
