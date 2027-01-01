@@ -4,6 +4,7 @@
 // agrega lo que ya quedó calculado y guardado por recomputeElo.
 
 import { toArgentina } from './seasonYear.js'
+import { MISSING_DURATION_SECONDS } from './matchDuration.js'
 import { computeTiers, type Tier } from './tier.js'
 import { aggregateMatchPicaPica, CALIBRATION_GAMES, roundElo, type EloRound } from './elo.js'
 import { computeStreaks } from '../streaks.js'
@@ -480,6 +481,8 @@ export interface SeasonFunFacts {
   totalMatches: number
   totalPoints: number
   totalDurationSeconds: number
+  // Hay partidos sin duración: el total es aproximado.
+  totalDurationEstimated: boolean
   busiestMonth: { month: number; count: number } | null
   busiestDay: { date: string; count: number } | null
   clasico: SeasonClasico | null
@@ -512,7 +515,8 @@ export function computeFunFacts(
 
   const totalMatches = matches.length
   const totalPoints = matches.reduce((sum, m) => sum + m.scoreA + m.scoreB, 0)
-  const totalDurationSeconds = matches.reduce((sum, m) => sum + (m.durationSeconds ?? 0), 0)
+  const totalDurationSeconds = matches.reduce((sum, m) => sum + (m.durationSeconds || MISSING_DURATION_SECONDS), 0)
+  const totalDurationEstimated = matches.some((m) => !m.durationSeconds)
 
   // --- El mes con más partidos y la noche (fecha puntual) con más
   // partidos jugados de una sola tanda.
@@ -717,6 +721,7 @@ export function computeFunFacts(
     totalMatches,
     totalPoints,
     totalDurationSeconds,
+    totalDurationEstimated,
     busiestMonth,
     busiestDay,
     clasico,
