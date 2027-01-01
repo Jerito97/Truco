@@ -11,6 +11,7 @@ const HOLD_MS = 250
 // Quien pidió menos movimiento en el celular las pasa a mano.
 export function AdnStory({
   adn,
+  playerId,
   name,
   self,
   viewerName,
@@ -18,6 +19,7 @@ export function AdnStory({
   onClose,
 }: {
   adn: Adn
+  playerId: string
   name: string
   self: boolean
   viewerName: string
@@ -35,8 +37,8 @@ export function AdnStory({
     setIndex(0)
   }, [])
   const scenes = useMemo(
-    () => buildAdnScenes({ adn, name, self, viewerName, versus, onRestart: restart }),
-    [adn, name, self, viewerName, versus, restart],
+    () => buildAdnScenes({ adn, seed: playerId, name, self, viewerName, versus, onRestart: restart }),
+    [adn, playerId, name, self, viewerName, versus, restart],
   )
   const last = scenes.length - 1
   const next = () => setIndex((i) => Math.min(last, i + 1))

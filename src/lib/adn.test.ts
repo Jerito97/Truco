@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { FinishedMatch, ScoreEvent } from '../types'
-import { computeAdn, computeVersus, helixColors, matchGenes, toPercentages, worstMoment, GENES } from './adn'
+import { computeAdn, computeOwn, computeVersus, helixColors, matchGenes, toPercentages, worstMoment, GENES } from './adn'
 import { hoursLine } from '../components/AdnScenes'
+import { longText } from '../components/AdnOwnScene'
+import { nemesisPhrases, pickPhrase } from './adnPhrases'
 import { buildHelix } from './helix'
 
 const U = 'yo'
@@ -91,8 +93,8 @@ describe('computeAdn', () => {
 
 describe('horas', () => {
   it('con partidos sin duración dice "unas"; con todas, el número justo', () => {
-    expect(hoursLine({ seconds: 60 * 3600, secondsEstimated: true })).toBe('Son unas 60 horas de truco. 2 días y medio sin levantarse de la mesa.')
-    expect(hoursLine({ seconds: 10.9 * 3600, secondsEstimated: false })).toContain('Son 10 horas')
+    expect(hoursLine({ seconds: 60 * 3600, secondsEstimated: true }, U)).toContain('Son unas 60 horas de truco. 2 días y medio ')
+    expect(hoursLine({ seconds: 10.9 * 3600, secondsEstimated: false }, U)).toContain('Son 10 horas')
   })
 })
 
@@ -105,7 +107,7 @@ describe('días en la mesa', () => {
     [48, '2 días enteros'],
     [62, 'Más de 2 días y medio'],
   ])('%i horas: %s', (hours, text) => {
-    expect(hoursLine({ seconds: hours * 3600, secondsEstimated: true })).toContain(`horas de truco. ${text} sin`)
+    expect(hoursLine({ seconds: hours * 3600, secondsEstimated: true }, U)).toContain(`horas de truco. ${text} `)
   })
 })
 
@@ -125,6 +127,46 @@ describe('mezcla', () => {
   it('la hélice tiene 8 escalones por vuelta, para que los colores se repitan justo', () => {
     const at = (y: number) => buildHelix(900).sticks.find((s) => s.y === y)!.index
     expect(at(330) - at(30)).toBe(8)
+  })
+})
+
+describe('pantalla propia', () => {
+  it('sin nada que se destaque, no hay', () => {
+    expect(computeOwn(Array.from({ length: 6 }, () => lost()), U)).toBeNull()
+  })
+
+  it('la racha corta al perder', () => {
+    const wins = Array.from({ length: 6 }, () => match())
+    expect(computeOwn([...wins, lost(), match(), match()], U)).toEqual({ kind: 'racha', count: 6 })
+  })
+
+  it('el día se cuenta con la hora de Argentina', () => {
+    // Las 0:30 UTC del sábado son las 21:30 del viernes acá.
+    const fridays = [1, 1, 0, 1, 0, 1, 1].map((w) => (w ? match : lost)({ played_at: '2026-12-05T00:30:00Z' }))
+    const mondays = Array.from({ length: 6 }, () => lost({ played_at: '2026-12-07T23:00:00Z' }))
+    expect(computeOwn([...fridays, ...mondays], U)).toMatchObject({ kind: 'dia', day: 4 })
+  })
+
+  it('un partido que quedó abierto no es "el más largo"', () => {
+    const own = computeOwn([lost({ duration_seconds: 12 * 3600 }), lost({ duration_seconds: 160 * 60 }), lost()], U)
+    expect(own).toMatchObject({ kind: 'largo', minutes: 160, won: false })
+    expect(longText(160)).toEqual({ hours: '2 horas', rest: '40' })
+  })
+
+  it('goleada con el rival en 8 o menos', () => {
+    expect(computeOwn([match({ score_b: 4 }), lost(), match({ score_b: 9 })], U)).toMatchObject({ kind: 'goleada', mine: 30, theirs: 4 })
+  })
+})
+
+describe('frases', () => {
+  it('a cada uno le toca siempre la misma, y no a todos la misma', () => {
+    const say = (id: string) => pickPhrase(nemesisPhrases(7, 10), id, 'pesadilla', false)
+    expect(say('ana')).toBe(say('ana'))
+    expect(new Set(Array.from({ length: 30 }, (_, i) => say(`jugador-${i}`))).size).toBe(4)
+  })
+
+  it('cambia según qué tan feo es el número', () => {
+    expect(nemesisPhrases(9, 10)).not.toEqual(nemesisPhrases(4, 7))
   })
 })
 

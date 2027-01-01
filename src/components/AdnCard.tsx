@@ -53,7 +53,7 @@ export function AdnCard({
           </>
         )}
       </div>
-      {open && adn && <AdnStory adn={adn} name={player.name} self={self} viewerName={viewer.name} versus={versus} onClose={() => setOpen(false)} />}
+      {open && adn && <AdnStory adn={adn} playerId={player.id} name={player.name} self={self} viewerName={viewer.name} versus={versus} onClose={() => setOpen(false)} />}
     </div>
   )
 }

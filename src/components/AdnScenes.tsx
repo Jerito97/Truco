@@ -1,26 +1,34 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { GENES, helixColors, type Adn, type AdnComeback, type AdnVersus } from '../lib/adn'
+import {
+  COMEBACK_PHRASES,
+  DAYS_PHRASES,
+  GENE_PHRASES,
+  hash,
+  HOURS_PHRASES,
+  nemesisPhrases,
+  partnerPhrases,
+  picaPhrases,
+  pickPhrase,
+  VERDICT_PHRASES,
+  victimPhrases,
+  type Phrase,
+} from '../lib/adnPhrases'
 import { generateAdnImageBlob } from '../lib/adnImage'
 import { joinNames } from '../lib/joinNames'
 import { buildProgressionSeries, evalProgressionAt, type ProgressionPoint } from '../lib/scoreProgression'
 import { shareBlob } from '../lib/shareBlob'
-import { placeMatchstick, TALLY_SEGMENTS, TALLY_SIZE } from '../lib/tally'
 import { TARGET_SCORE } from '../types'
 import { AdnHelix } from './AdnHelix'
+import { buildOwnScene } from './AdnOwnScene'
+import { Big, Coin, Sticks, type AdnScene } from './AdnPieces'
 import { ShareIcon } from './icons'
-
-export interface AdnScene {
-  id: string
-  look: 'madera' | 'brasa' | 'oro' | 'laca' | 'papel'
-  seconds: number
-  content: ReactNode
-}
 
 // Solo entran las pantallas que tienen algo para contar: a quien nunca jugó
 // pica-pica, o no tiene remontadas, esa no le aparece.
 export function buildAdnScenes({
   adn,
+  seed,
   name,
   self,
   viewerName,
@@ -28,6 +36,8 @@ export function buildAdnScenes({
   onRestart,
 }: {
   adn: Adn
+  // Elige qué frase le toca a cada uno: el id del dueño del perfil.
+  seed: string
   name: string
   self: boolean
   viewerName: string
@@ -36,6 +46,7 @@ export function buildAdnScenes({
 }): AdnScene[] {
   const colors = helixColors(adn.mix)
   const gene = GENES[adn.top]
+  const say = (slot: string, list: Phrase[]) => pickPhrase(list, seed, slot, self)
   const scenes: AdnScene[] = [
     {
       id: 'tapa',
@@ -59,7 +70,7 @@ export function buildAdnScenes({
         <>
           <p>{self ? 'Te sentaste' : 'Se sentó'} a la mesa</p>
           <Big lines={[String(adn.played), 'veces']} max={104} />
-          <p>{hoursLine(adn)}</p>
+          <p>{hoursLine(adn, seed)}</p>
           <Sticks count={adn.played} />
         </>
       ),
@@ -81,7 +92,7 @@ export function buildAdnScenes({
           <p>{self ? 'Tu' : 'Su'} mejor dupla</p>
           <Big lines={nameLines(partner)} max={140} />
           <p>
-            Jugaron {played} en el mismo equipo y ganaron {won}. Ya ni se hacen señas: se miran.
+            Jugaron {played} en el mismo equipo y ganaron {won}. {say('dupla', partnerPhrases(won, played))}
           </p>
         </>
       ),
@@ -100,7 +111,7 @@ export function buildAdnScenes({
               <p>{self ? 'Tu' : 'Su'} cliente</p>
               <Big lines={[adn.victim.name]} max={110} />
               <p>
-                {self ? 'Le ganaste' : 'Le ganó'} {adn.victim.won} de {adn.victim.played}. Igual siempre pide revancha.
+                {self ? 'Le ganaste' : 'Le ganó'} {adn.victim.won} de {adn.victim.played}. {say('cliente', victimPhrases(adn.victim.won, adn.victim.played))}
               </p>
             </div>
           )}
@@ -110,7 +121,7 @@ export function buildAdnScenes({
               <p>{self ? 'Tu' : 'Su'} pesadilla</p>
               <Big lines={[adn.nemesis.name]} max={110} />
               <p>
-                {self ? 'Perdiste' : 'Perdió'} {adn.nemesis.lost} de {adn.nemesis.played}. De esto mejor no hablar.
+                {self ? 'Perdiste' : 'Perdió'} {adn.nemesis.lost} de {adn.nemesis.played}. {say('pesadilla', nemesisPhrases(adn.nemesis.lost, adn.nemesis.played))}
               </p>
             </div>
           )}
@@ -127,16 +138,6 @@ export function buildAdnScenes({
       { label: self ? 'Perdiste' : 'Perdió', value: lost, tone: 'rojo' },
     ]
     const top = Math.max(won, drawn, lost)
-    const ending =
-      won > lost
-        ? self
-          ? 'De a uno, te agrandás.'
-          : 'De a uno, se agranda.'
-        : won === lost
-          ? 'Ni para un lado ni para el otro.'
-          : self
-            ? 'Por suerte tenés equipo.'
-            : 'Por suerte tiene equipo.'
     scenes.push({
       id: 'pica',
       look: 'brasa',
@@ -157,14 +158,16 @@ export function buildAdnScenes({
           <p>{self ? 'Lo tuyo' : 'Lo suyo'} en el pica-pica</p>
           <Big lines={['Mano', 'a mano']} max={88} />
           <p>
-            {self ? 'Ganaste' : 'Ganó'} el pica-pica en {won} de {played} partidos. {ending}
+            {self ? 'Ganaste' : 'Ganó'} el pica-pica en {won} de {played} partidos. {say('pica', picaPhrases(won, lost))}
           </p>
         </>
       ),
     })
   }
 
-  if (adn.comeback) scenes.push({ id: 'remontada', look: 'papel', seconds: 7.5, content: <Comeback comeback={adn.comeback} self={self} /> })
+  if (adn.own) scenes.push(buildOwnScene(adn.own, { self, say }))
+
+  if (adn.comeback) scenes.push({ id: 'remontada', look: 'papel', seconds: 7.5, content: <Comeback comeback={adn.comeback} self={self} lead={say('remontada', COMEBACK_PHRASES)} /> })
 
   scenes.push(
     {
@@ -195,10 +198,10 @@ export function buildAdnScenes({
           <div className="adn-rayos" />
           <div className="adn-centro">
             <p>
-              Después de {adn.played} partidos, queda claro quién {self ? 'sos' : `es ${name}`}
+              {say('veredicto', VERDICT_PHRASES.map((phrase) => phrase(adn.played, name)))}
             </p>
             <Big lines={splitTitle(gene.title)} max={110} />
-            <p className="font-semibold">{self ? gene.self : gene.other(name)}</p>
+            <p className="font-semibold">{say('titulo', GENE_PHRASES[adn.top](name))}</p>
           </div>
         </>
       ),
@@ -247,13 +250,14 @@ export function buildAdnScenes({
   return scenes
 }
 
-export function hoursLine({ seconds, secondsEstimated }: Pick<Adn, 'seconds' | 'secondsEstimated'>): string {
+export function hoursLine({ seconds, secondsEstimated }: Pick<Adn, 'seconds' | 'secondsEstimated'>, seed: string): string {
   const hours = secondsEstimated ? Math.round(seconds / 3600) : Math.floor(seconds / 3600)
   if (hours < 1) return 'Y siempre hay lugar para una más.'
   const total = hours === 1 ? 'Es 1 hora de truco.' : `Son ${secondsEstimated ? 'unas ' : ''}${hours} horas de truco.`
   if (hours < 3) return `${total} Recién empieza la noche.`
-  if (hours < 24) return `${total} Como ver ${Math.floor(hours / 1.5)} partidos de fútbol enteros.`
-  return `${total} ${daysText(hours)} sin levantarse de la mesa.`
+  const turn = hash(`horas:${seed}`)
+  if (hours < 24) return `${total} ${HOURS_PHRASES[turn % HOURS_PHRASES.length](hours)}`
+  return `${total} ${DAYS_PHRASES[turn % DAYS_PHRASES.length](daysText(hours))}`
 }
 
 // Al medio día más cercano, diciendo si se queda corto o se pasa: 45 horas son
@@ -282,87 +286,10 @@ function splitTitle(title: string): string[] {
   return words.length < 2 ? [title] : [words.slice(0, -1).join(' '), words[words.length - 1]]
 }
 
-// Letra gigante: cada renglón se achica lo que haga falta para entrar a lo
-// ancho, y todos un poco en celulares petisos.
-function Big({ lines, max }: { lines: string[]; max: number }) {
-  const box = useRef<HTMLHeadingElement>(null)
-  const text = lines.join('\n')
-  useLayoutEffect(() => {
-    const el = box.current
-    if (!el) return
-    let alive = true
-    const fit = () => {
-      if (!alive) return
-      const limit = max * Math.min(1, window.innerHeight / 800)
-      for (const span of el.querySelectorAll('span')) {
-        span.style.fontSize = '100px'
-        const width = span.offsetWidth
-        span.style.fontSize = `${width > 0 ? Math.min(limit, (98 * el.clientWidth) / width) : limit}px`
-      }
-    }
-    fit()
-    void document.fonts?.ready.then(fit)
-    window.addEventListener('resize', fit)
-    return () => {
-      alive = false
-      window.removeEventListener('resize', fit)
-    }
-  }, [text, max])
-  return (
-    <h2 ref={box} className="font-poster adn-grande" aria-label={lines.join(' ')}>
-      {lines.map((line, i) => (
-        <span key={i}>{line}</span>
-      ))}
-    </h2>
-  )
-}
-
-function Coin({ name }: { name: string }) {
-  return (
-    <div className="adn-moneda" aria-hidden>
-      <span className="font-poster">{[...name.trim()][0]?.toUpperCase() ?? '?'}</span>
-    </div>
-  )
-}
-
-// Un fósforo por partido, de a cinco como en el marcador.
-const MAX_STICKS = 300
-
-function Sticks({ count }: { count: number }) {
-  const shown = Math.min(count, MAX_STICKS)
-  const groups = Math.ceil(shown / 5)
-  const columns = groups <= 9 ? 3 : groups <= 20 ? 4 : groups <= 42 ? 6 : 8
-  return (
-    <div className="bandeja adn-aire adn-fosforos">
-      <svg viewBox={`0 0 ${columns * TALLY_SIZE} ${Math.ceil(groups / columns) * TALLY_SIZE}`} aria-hidden>
-        {Array.from({ length: shown }, (_, i) => {
-          const group = Math.floor(i / 5)
-          const { cx, cy, length, width, angleDeg } = placeMatchstick(TALLY_SEGMENTS[i % 5])
-          const x = (group % columns) * TALLY_SIZE + cx
-          const y = Math.floor(group / columns) * TALLY_SIZE + cy
-          return (
-            <image
-              key={i}
-              href="/matchstick.webp"
-              x={x - width / 2}
-              y={y - length / 2}
-              width={width}
-              height={length}
-              transform={`rotate(${angleDeg} ${x} ${y})`}
-              preserveAspectRatio="none"
-              style={{ animationDelay: `${0.3 + (i / shown) * 1.6}s` }}
-            />
-          )
-        })}
-      </svg>
-    </div>
-  )
-}
-
 // Lo que ocupa "Acá perdían 22 a 14" en el gráfico.
 const LABEL_WIDTH = 158
 
-function Comeback({ comeback, self }: { comeback: AdnComeback; self: boolean }) {
+function Comeback({ comeback, self, lead }: { comeback: AdnComeback; self: boolean; lead: string }) {
   const { match: m, side, mine, theirs, atSeconds } = comeback
   const rivalSide = side === 'A' ? 'B' : 'A'
   const alone = (side === 'A' ? m.team_a_player_ids : m.team_b_player_ids).length === 1
@@ -390,7 +317,7 @@ function Comeback({ comeback, self }: { comeback: AdnComeback; self: boolean }) 
 
   return (
     <>
-      <p>El partido que todavía {self ? 'contás' : 'cuenta'}</p>
+      <p>{lead}</p>
       <Big lines={[`Del ${mine}`, `al ${final}`]} max={92} />
       <p>
         {was[0].toUpperCase() + was.slice(1)} {theirs} a {mine} contra {rivals}. {won} {final} a {rivalFinal}.

@@ -304,6 +304,11 @@ body::before {
   --tinta: var(--color-paper-50);
   background: radial-gradient(90% 50% at 50% 0, #dd5a4b, transparent), linear-gradient(#b93a31, #6f1a17);
 }
+/* Para la pantalla propia de cada uno. */
+.adn-cuero {
+  --tinta: var(--color-paper-100);
+  background: radial-gradient(100% 55% at 50% 0, rgba(214, 120, 52, 0.42), transparent), linear-gradient(#5a2413, #1c0a05);
+}
 .adn-papel {
   --tinta: #2a1a0c;
   background: radial-gradient(90% 60% at 50% 20%, #fdf6e6, #ecd9b0);
@@ -399,16 +404,18 @@ body::before {
   inset: 0;
   width: 100%;
   height: 100%;
-  mask-image: linear-gradient(transparent 40px, #000 130px, #000 70%, transparent);
-  -webkit-mask-image: linear-gradient(transparent 40px, #000 130px, #000 70%, transparent);
+  --desde: calc(env(safe-area-inset-top, 0px) + 62px);
+  mask-image: linear-gradient(transparent var(--desde), #000 calc(var(--desde) + 60px), #000 70%, transparent);
+  -webkit-mask-image: linear-gradient(transparent var(--desde), #000 calc(var(--desde) + 60px), #000 70%, transparent);
 }
 .adn-costado {
   top: 0;
   right: -20px;
   width: 190px;
   height: 100%;
-  mask-image: linear-gradient(transparent 50px, #000 130px);
-  -webkit-mask-image: linear-gradient(transparent 50px, #000 130px);
+  --desde: calc(env(safe-area-inset-top, 0px) + 62px);
+  mask-image: linear-gradient(transparent var(--desde), #000 calc(var(--desde) + 70px));
+  -webkit-mask-image: linear-gradient(transparent var(--desde), #000 calc(var(--desde) + 70px));
 }
 .adn-genes {
   margin: auto 0;
@@ -465,6 +472,82 @@ body::before {
   gap: 24px;
   font-size: 30px;
   color: var(--color-wood-300);
+}
+
+.adn-dos {
+  display: flex;
+  gap: 12px;
+}
+/* "personas" y "jueves" bajan del renglón: que no toquen el texto. */
+.adn-cuero h2 + p {
+  margin-top: 10px;
+}
+.adn-gente {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  align-content: center;
+  justify-content: space-evenly;
+  gap: min(20px, 2.4dvh) 0;
+}
+.adn-gente .adn-moneda {
+  width: min(62px, 9dvh);
+  margin: 0;
+  font-size: min(28px, 4dvh);
+  box-shadow: 0 0 0 4px #e0b23f;
+}
+.adn-semana {
+  display: flex;
+  gap: 9px;
+  padding-top: 16px;
+}
+.adn-semana > div {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.adn-semana span {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+}
+.adn-semana i {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 8px;
+  background: rgba(253, 246, 230, 0.2);
+  transform-origin: bottom;
+}
+.adn-semana b {
+  width: 100%;
+  background: rgba(240, 203, 98, 0.45);
+}
+.adn-semana .adn-hoy b {
+  background: linear-gradient(#f0cb62, #cb9b24);
+}
+.adn-semana small {
+  font-size: 14px;
+  opacity: 0.6;
+}
+.adn-semana .adn-hoy small {
+  font-weight: 700;
+  opacity: 1;
+}
+.adn-reloj {
+  display: grid;
+  place-items: center;
+  padding-top: 12px;
+}
+.adn-reloj svg {
+  width: 100%;
+  height: 100%;
+  max-height: 260px;
+  fill: none;
 }
 
 .adn-mitad {
@@ -588,13 +671,16 @@ body::before {
     animation: adn-entra 0.6s 0.1s cubic-bezier(0.16, 1, 0.3, 1) backwards;
   }
   .adn-monedas > *,
+  .adn-gente > *,
+  .adn-reloj svg,
   .adn-imagen img {
     animation: adn-salta 0.6s 0.1s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
   }
   .adn-fosforos image {
     animation: adn-aparece 0.2s backwards;
   }
-  .adn-columnas i {
+  .adn-columnas i,
+  .adn-semana i {
     animation: adn-crece 0.8s cubic-bezier(0.16, 1, 0.3, 1) backwards;
   }
   .adn-rayos {

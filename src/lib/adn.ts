@@ -1,5 +1,7 @@
 import type { FinishedMatch, ScoreEvent } from '../types'
 import { MISSING_DURATION_SECONDS } from '../../api/_lib/matchDuration'
+import { toArgentina } from '../../api/_lib/seasonYear'
+import { hash } from './adnPhrases'
 import { computePicaPicaMatchRecord } from '../components/PlayerStats'
 
 // "Tu ADN": cómo juega alguien al truco, calculado en el celular con los
@@ -14,8 +16,6 @@ export interface Gene {
   color: string
   // El título que le toca a quien lo tiene más alto que los demás.
   title: string
-  self: string
-  other: (name: string) => string
 }
 
 export const GENES: Record<GeneId, Gene> = {
@@ -23,43 +23,31 @@ export const GENES: Record<GeneId, Gene> = {
     name: 'Remontada',
     color: '#f08a3c',
     title: 'Último fósforo',
-    self: 'Cuando los demás ya cuentan los puntos, recién ahí empezás a jugar.',
-    other: () => 'Cuando los demás ya cuentan los puntos, recién ahí empieza a jugar.',
   },
   batacazo: {
     name: 'Batacazo',
     color: '#6fb1f5',
     title: 'Matagigantes',
-    self: 'Cuanto mejor es el de enfrente, mejor jugás.',
-    other: () => 'Cuanto mejor es el de enfrente, mejor juega.',
   },
   final: {
     name: 'Final apretado',
     color: '#f0cb62',
     title: 'Pulso de acero',
-    self: 'Con el partido ahí nomás, no te tiembla la mano.',
-    other: () => 'Con el partido ahí nomás, no le tiembla la mano.',
   },
   paliza: {
     name: 'Paliza',
     color: '#6fc49a',
     title: 'Aplanadora',
-    self: 'Vos no ganás: pasás por arriba.',
-    other: () => 'No gana: pasa por arriba.',
   },
   mano: {
     name: 'Mano a mano',
     color: '#ef6a5a',
     title: 'Mano brava',
-    self: 'De a uno no te gana nadie. Bueno, casi nadie.',
-    other: () => 'De a uno no le gana nadie. Bueno, casi nadie.',
   },
   mesa: {
     name: 'Mesa',
     color: '#f5e8cc',
     title: 'Pata de la mesa',
-    self: 'Ganes o pierdas, sin vos la mesa renguea.',
-    other: (name) => `Gane o pierda, sin ${name} la mesa renguea.`,
   },
 }
 
@@ -91,6 +79,15 @@ export interface AdnComeback {
   atSeconds: number
 }
 
+// La pantalla propia: lo que más se destaca de esta persona.
+export type AdnOwn =
+  | { kind: 'racha'; count: number }
+  // played y won van de lunes a domingo; day es el índice del que se destaca.
+  | { kind: 'dia'; day: number; played: number[]; won: number[] }
+  | { kind: 'largo'; minutes: number; won: boolean; rivals: string[] }
+  | { kind: 'goleada'; mine: number; theirs: number; rivals: string[] }
+  | { kind: 'gente'; names: string[] }
+
 export interface Adn {
   played: number
   seconds: number
@@ -101,6 +98,7 @@ export interface Adn {
   nemesis: { name: string; played: number; lost: number } | null
   picaPica: { played: number; won: number; drawn: number; lost: number } | null
   comeback: AdnComeback | null
+  own: AdnOwn | null
   mix: MixEntry[]
   top: GeneId
 }
@@ -208,6 +206,69 @@ function best(people: Record3[], score: (p: Record3) => number): Record3 | null 
   return sorted[0] ?? null
 }
 
+// Una duración más larga que esto es un partido que quedó abierto.
+const LONGEST_REAL_MINUTES = 300
+
+const rivalNames = (m: FinishedMatch, side: 'A' | 'B') => (side === 'A' ? m.team_b_player_names : m.team_a_player_names)
+
+// Junta lo que se destaca y elige lo más raro. Cada puntaje está puesto para
+// que 1 sea "ya llama la atención": lo que no llega, no compite.
+export function computeOwn(matches: FinishedMatch[], userId: string): AdnOwn | null {
+  const found: { own: AdnOwn; score: number }[] = []
+
+  let streak = 0
+  let bestStreak = 0
+  const played = [0, 0, 0, 0, 0, 0, 0]
+  const won = [0, 0, 0, 0, 0, 0, 0]
+  let longest: FinishedMatch | null = null
+  let rout: FinishedMatch | null = null
+  const loserScore = (m: FinishedMatch) => Math.min(m.score_a, m.score_b)
+  for (const m of matches) {
+    const win = m.winner === sideOf(m, userId)
+    streak = win ? streak + 1 : 0
+    bestStreak = Math.max(bestStreak, streak)
+    const day = (toArgentina(m.played_at).getUTCDay() + 6) % 7
+    played[day] += 1
+    if (win) won[day] += 1
+    const minutes = (m.duration_seconds ?? 0) / 60
+    if (minutes <= LONGEST_REAL_MINUTES && minutes > (longest?.duration_seconds ?? 0) / 60) longest = m
+    if (win && (!rout || loserScore(m) < loserScore(rout))) rout = m
+  }
+
+  if (bestStreak >= 5) found.push({ own: { kind: 'racha', count: bestStreak }, score: bestStreak / 5 })
+
+  // Un día en el que gana bastante más que en los otros.
+  const overall = won.reduce((a, b) => a + b, 0) / matches.length
+  played.forEach((n, day) => {
+    const lift = n > 0 ? won[day] / n - overall : 0
+    if (n >= 5 && won[day] / n >= 0.6 && lift >= 0.15) found.push({ own: { kind: 'dia', day, played, won }, score: 0.85 + lift * 2 })
+  })
+
+  if (longest) {
+    const minutes = Math.round(longest.duration_seconds! / 60)
+    const side = sideOf(longest, userId)
+    // Con 6 en la mesa, el mismo partido les puede tocar a 6: pesa menos.
+    if (minutes >= 110)
+      found.push({ own: { kind: 'largo', minutes, won: longest.winner === side, rivals: rivalNames(longest, side) }, score: minutes / 150 })
+  }
+
+  if (rout && loserScore(rout) <= 8) {
+    const side = sideOf(rout, userId)
+    const own: AdnOwn = { kind: 'goleada', mine: Math.max(rout.score_a, rout.score_b), theirs: loserScore(rout), rivals: rivalNames(rout, side) }
+    found.push({ own, score: 1 + (8 - own.theirs) / 10 })
+  }
+
+  // La tiene casi todo el que juega seguido: queda para cuando no hay otra cosa.
+  const partners = tallyPeople(matches, userId, 'partners').sort((a, b) => b.played - a.played)
+  if (partners.length >= 8) found.push({ own: { kind: 'gente', names: partners.map((p) => p.name) }, score: 0.5 + partners.length / 60 })
+
+  // Un empujoncito propio de cada uno, para que dos parecidos no caigan
+  // siempre en lo mismo.
+  const nudge = (kind: string) => (hash(`${kind}:${userId}`) % 100) / 250
+  found.sort((a, b) => b.score + nudge(b.own.kind) - (a.score + nudge(a.own.kind)))
+  return found[0]?.own ?? null
+}
+
 export function computeAdn(matches: FinishedMatch[], userId: string): Adn | null {
   if (matches.length < ADN_MIN_MATCHES) return null
 
@@ -238,6 +299,7 @@ export function computeAdn(matches: FinishedMatch[], userId: string): Adn | null
     nemesis: nemesis && { name: nemesis.name, played: nemesis.played, lost: nemesis.played - nemesis.won },
     picaPica: picaPica.played >= MIN_WITH ? picaPica : null,
     comeback,
+    own: computeOwn(matches, userId),
     mix,
     top: mix[0].gene,
   }
