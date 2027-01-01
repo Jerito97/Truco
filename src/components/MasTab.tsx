@@ -22,7 +22,7 @@ import { SuperAdminScreen } from './SuperAdminScreen'
 import { InviteCodeScreen } from './InviteCodeScreen'
 import { StatsScreen } from './StatsScreen'
 import { PicaPicaStatsScreen } from './PicaPicaStatsScreen'
-import { RankingScreen, sortRows, type LeaderboardEntry } from './RankingScreen'
+import { RankingScreen, seasonPending, sortRows, type LeaderboardEntry } from './RankingScreen'
 import { PlayersScreen } from './PlayersScreen'
 import { MyMatchesScreen } from './MyMatchesScreen'
 import { SeasonsScreen } from './SeasonsScreen'
@@ -192,7 +192,7 @@ export function MasTab({
       .then((r) => (r.ok ? (r.json() as Promise<LeaderboardEntry[]>) : Promise.reject()))
       .then((rows) => {
         const idx = sortRows(rows, 'elo').findIndex((r) => r.id === user.id)
-        setRankPosition(idx === -1 ? null : idx + 1)
+        setRankPosition(idx === -1 || seasonPending(rows) ? null : idx + 1)
       })
       .catch(() => setRankPosition(null))
   }, [user.id])

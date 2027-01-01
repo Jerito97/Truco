@@ -13,7 +13,7 @@ const H = 1470
 
 // Una caja de fósforos apoyada en la mesa, apenas abierta: el título es la
 // marca y los porcentajes, la fórmula.
-export function drawMatchbox(ctx: CanvasRenderingContext2D, assets: Assets, { adn, name, firsts }: AdnImageData) {
+export function drawMatchbox(ctx: CanvasRenderingContext2D, assets: Assets, { adn, title, name, firsts }: AdnImageData) {
   drawTable(ctx, assets)
   ctx.save()
   ctx.translate(WIDTH / 2, HEIGHT / 2 + 10)
@@ -31,7 +31,7 @@ export function drawMatchbox(ctx: CanvasRenderingContext2D, assets: Assets, { ad
   drawEmblem(ctx, assets, center, 352)
 
   ctx.font = poster(132)
-  const lines = wrapBalanced(GENES[adn.top].title, W - 130, (s) => ctx.measureText(s).width)
+  const lines = wrapBalanced(title, W - 130, (s) => ctx.measureText(s).width)
   const lineH = 134
   // El título queda centrado en su lugar, tenga un renglón o dos.
   const first = 690 - ((lines.length - 2) * lineH) / 2 - lineH / 2 + 50

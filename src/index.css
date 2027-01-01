@@ -726,6 +726,7 @@ body::before {
   flex-direction: column;
   gap: 22px;
   text-align: center;
+  text-wrap: balance;
 }
 .adn-centro .adn-grande span {
   margin: 0 auto;

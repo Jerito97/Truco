@@ -3,7 +3,9 @@ import type { User } from '../types'
 import { useMatches } from '../state/useMatches'
 import { useStreaks } from '../state/useStreaks'
 import { buildEloEvolution, currentSeasonMatches } from '../lib/eloEvolution'
-import { computeAdn, GENES } from '../lib/adn'
+import { computeAdn } from '../lib/adn'
+import { titleView } from '../lib/adnTitles'
+import { useAdnTitle } from '../state/useAdnTitle'
 import { AdnCard } from './AdnCard'
 import {
   computePicaPicaMatchRecord,
@@ -100,6 +102,8 @@ export function PlayerProfileScreen({
   useScrollToTop()
   const { matches } = useMatches(player.id, 0)
   const adn = useMemo(() => (matches ? computeAdn(matches, player.id) : null), [matches, player.id])
+  const given = useAdnTitle(currentUser.id, player.id)
+  const title = useMemo(() => (adn ? titleView(given ?? null, adn, player.name) : null), [adn, given, player.name])
   const streaks = useStreaks(player.id, 0)
   const rivalStats = useMemo(() => (matches ? computeRivalStats(matches, player.id) : null), [matches, player.id])
   const picaPicaMatchRecord = useMemo(
@@ -132,9 +136,10 @@ export function PlayerProfileScreen({
             <h3 className="font-poster text-[26px] leading-tight truncate" style={{ color: 'var(--color-paper-50)' }}>
               {player.name}
             </h3>
-            {adn && (
-              <p className="text-sm font-bold truncate" style={{ color: GENES[adn.top].color }}>
-                {GENES[adn.top].title}
+            {title && (
+              <p className="text-sm font-bold truncate" style={{ color: title.color }}>
+                {/* Mientras carga queda el lugar, así no aparece uno y después otro. */}
+                {given === undefined ? '\u00a0' : title.title}
               </p>
             )}
           </div>
@@ -146,7 +151,7 @@ export function PlayerProfileScreen({
             ))}
         </div>
 
-        {matches && played > 0 && <AdnCard player={player} viewer={currentUser} matches={matches} adn={adn} />}
+        {matches && played > 0 && <AdnCard player={player} viewer={currentUser} matches={matches} adn={adn} title={title} />}
 
         {currentUser.id !== player.id && <HeadToHeadCard currentUser={currentUser} player={player} />}
 

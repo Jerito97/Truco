@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { FinishedMatch, User } from '../types'
 import { ADN_MIN_MATCHES, computeVersus, helixColors, type Adn } from '../lib/adn'
+import type { TitleView } from '../lib/adnTitles'
 import { joinNames } from '../lib/joinNames'
 import { firstPlaceYears, seasonPlaces } from '../lib/podiums'
 import { usePodiums } from '../state/usePodiums'
@@ -15,11 +16,13 @@ export function AdnCard({
   viewer,
   matches,
   adn,
+  title: titleGiven,
 }: {
   player: User
   viewer: User
   matches: FinishedMatch[]
   adn: Adn | null
+  title: TitleView | null
 }) {
   const [open, setOpen] = useState(false)
   const self = player.id === viewer.id
@@ -60,7 +63,7 @@ export function AdnCard({
           </>
         )}
       </div>
-      {open && adn && <AdnStory adn={adn} playerId={player.id} name={player.name} self={self} viewerName={viewer.name} versus={versus} places={places} onClose={() => setOpen(false)} />}
+      {open && adn && titleGiven && <AdnStory adn={adn} title={titleGiven} playerId={player.id} name={player.name} self={self} viewerName={viewer.name} versus={versus} places={places} onClose={() => setOpen(false)} />}
     </div>
   )
 }

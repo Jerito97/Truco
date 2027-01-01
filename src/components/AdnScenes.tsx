@@ -2,7 +2,6 @@ import { GENES, helixColors, type Adn, type AdnComeback, type AdnVersus } from '
 import {
   COMEBACK_PHRASES,
   DAYS_PHRASES,
-  GENE_PHRASES,
   hash,
   HOURS_PHRASES,
   nemesisPhrases,
@@ -13,6 +12,7 @@ import {
   victimPhrases,
   type Phrase,
 } from '../lib/adnPhrases'
+import type { TitleView } from '../lib/adnTitles'
 import { joinNames } from '../lib/joinNames'
 import { buildProgressionSeries, evalProgressionAt, type ProgressionPoint } from '../lib/scoreProgression'
 import { TARGET_SCORE } from '../types'
@@ -28,6 +28,7 @@ import { ShareScene } from './AdnShareScene'
 // pica-pica, o no tiene remontadas, esa no le aparece.
 export function buildAdnScenes({
   adn,
+  title,
   seed,
   name,
   self,
@@ -37,6 +38,7 @@ export function buildAdnScenes({
   onRestart,
 }: {
   adn: Adn
+  title: TitleView
   // Elige qué frase le toca a cada uno: el id del dueño del perfil.
   seed: string
   name: string
@@ -47,7 +49,6 @@ export function buildAdnScenes({
   onRestart: () => void
 }): AdnScene[] {
   const colors = helixColors(adn.mix)
-  const gene = GENES[adn.top]
   const say = (slot: string, list: Phrase[]) => pickPhrase(list, seed, slot, self)
   const scenes: AdnScene[] = [
     {
@@ -212,8 +213,8 @@ export function buildAdnScenes({
             <p>
               {say('veredicto', VERDICT_PHRASES.map((phrase) => phrase(adn.played, name)))}
             </p>
-            <Big lines={splitTitle(gene.title)} max={110} />
-            <p className="font-semibold">{say('titulo', GENE_PHRASES[adn.top](name))}</p>
+            <Big lines={splitTitle(title.title)} max={110} />
+            <p className="font-semibold">{say('titulo', title.reasons)}</p>
           </div>
         </>
       ),
@@ -257,7 +258,7 @@ export function buildAdnScenes({
     id: 'compartir',
     look: 'madera',
     seconds: 0,
-    content: <ShareScene data={{ adn, name, firsts: firstPlaceYears(places) }} self={self} onRestart={onRestart} />,
+    content: <ShareScene data={{ adn, title: title.title, name, firsts: firstPlaceYears(places) }} self={self} onRestart={onRestart} />,
   })
   return scenes
 }

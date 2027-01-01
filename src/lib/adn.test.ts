@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FinishedMatch, ScoreEvent } from '../types'
-import { computeAdn, computeOwn, computePeak, computeScores, computeVersus, helixColors, matchGenes, toPercentages, worstMoment, GENES } from './adn'
+import { computeAdn, computeOwn, computePeak, computeScores, computeVersus, helixColors, toPercentages, GENES } from './adn'
+import { matchGenes, worstMoment } from '../../api/_lib/matchGenes'
 import { hoursLine } from '../components/AdnScenes'
 import { longText } from '../components/AdnOwnScene'
 import { nemesisPhrases, pickPhrase } from './adnPhrases'
@@ -48,13 +49,13 @@ describe('genes de un partido', () => {
     expect(worstMoment(match({ score_b: 28, score_events: run(['B', 20]) }), 'A')).toBeNull()
   })
 
-  it('paliza con 15 o menos, y batacazo contra más Elo', () => {
+  it('paliza con 10 o menos, y batacazo contra más Elo', () => {
     const elo = [
       { user_id: U, elo_before: 1000, elo_team_delta: 0, elo_pica_delta: 0, elo_after: 1000 },
       { user_id: 'rulo', elo_before: 1040, elo_team_delta: 0, elo_pica_delta: 0, elo_after: 1000 },
     ]
-    expect(matchGenes(match({ score_b: 15, elo }), U)).toEqual(['batacazo', 'paliza'])
-    expect(matchGenes(match({ score_b: 16, elo: [elo[0]] }), U)).toEqual(['mesa'])
+    expect(matchGenes(match({ score_b: 10, elo }), U)).toEqual(['batacazo', 'paliza'])
+    expect(matchGenes(match({ score_b: 11, elo: [elo[0]] }), U)).toEqual(['mesa'])
   })
 
   it('ganar el pica-pica cuenta aunque se pierda el partido', () => {
@@ -77,7 +78,7 @@ describe('computeAdn', () => {
   })
 
   it('unos pocos partidos especiales pesan más que muchos comunes', () => {
-    const adn = computeAdn([match({ score_b: 10 }), match({ score_b: 12 }), ...Array.from({ length: 8 }, () => lost())], U)!
+    const adn = computeAdn([match({ score_b: 10 }), match({ score_b: 8 }), ...Array.from({ length: 8 }, () => lost())], U)!
     expect(adn.top).toBe('paliza')
   })
 
