@@ -247,11 +247,10 @@ export function buildAdnScenes({
   return scenes
 }
 
-export function hoursLine({ seconds, secondsPartial }: Pick<Adn, 'seconds' | 'secondsPartial'>): string {
-  const hours = Math.floor(seconds / 3600)
+export function hoursLine({ seconds, secondsEstimated }: Pick<Adn, 'seconds' | 'secondsEstimated'>): string {
+  const hours = secondsEstimated ? Math.round(seconds / 3600) : Math.floor(seconds / 3600)
   if (hours < 1) return 'Y siempre hay lugar para una más.'
-  const more = secondsPartial ? 'más de ' : ''
-  const total = hours === 1 ? `Es ${more}1 hora de truco.` : `Son ${more}${hours} horas de truco.`
+  const total = hours === 1 ? 'Es 1 hora de truco.' : `Son ${secondsEstimated ? 'unas ' : ''}${hours} horas de truco.`
   if (hours < 3) return `${total} Recién empieza la noche.`
   if (hours < 24) return `${total} Como ver ${Math.floor(hours / 1.5)} partidos de fútbol enteros.`
   const days = Math.floor(hours / 24)
