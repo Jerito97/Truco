@@ -245,3 +245,400 @@ body::before {
     transform: translateY(-9px) rotate(38deg) scale(1.5);
   }
 }
+
+/* ---------- Tu ADN ---------- */
+.adn-helix {
+  position: absolute;
+  pointer-events: none;
+}
+.adn-card {
+  position: relative;
+  overflow: hidden;
+  min-height: 172px;
+  padding: 20px 128px 20px 20px;
+}
+.adn-card > .adn-helix {
+  top: -70px;
+  right: -18px;
+  width: 150px;
+  height: 340px;
+  rotate: 14deg;
+}
+
+.adn {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: #0c0602;
+  outline: none;
+}
+.adn-stage {
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+  height: 100%;
+  margin: 0 auto;
+  overflow: hidden;
+  color: var(--tinta);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.adn-madera {
+  --tinta: var(--color-paper-100);
+  background: var(--mesa);
+}
+.adn-brasa {
+  --tinta: var(--color-paper-100);
+  background:
+    radial-gradient(110% 60% at 50% 100%, rgba(226, 150, 62, 0.3), transparent),
+    url('/madera.webp') center top / 600px 100% repeat-x,
+    linear-gradient(#170c04, #3a200c);
+}
+.adn-oro {
+  --tinta: #2a1a0c;
+  background: radial-gradient(90% 60% at 50% 25%, #f8dd86, transparent), linear-gradient(#edc657, #c4921f);
+}
+.adn-laca {
+  --tinta: var(--color-paper-50);
+  background: radial-gradient(90% 50% at 50% 0, #dd5a4b, transparent), linear-gradient(#b93a31, #6f1a17);
+}
+.adn-papel {
+  --tinta: #2a1a0c;
+  background: radial-gradient(90% 60% at 50% 20%, #fdf6e6, #ecd9b0);
+}
+
+/* Cada pantalla es una columna; .adn-aire es el dibujo, que se queda con el
+   lugar que dejan los textos. */
+.adn-scene {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: calc(env(safe-area-inset-top, 0px) + 84px) 24px calc(max(env(safe-area-inset-bottom, 0px), 12px) + 30px);
+}
+.adn-scene p {
+  position: relative;
+  font-size: 17.5px;
+  line-height: 1.38;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+.adn-aire {
+  flex: 1;
+  min-height: 0;
+}
+.adn-grande {
+  position: relative;
+  line-height: 1;
+}
+.adn-grande span {
+  display: block;
+  width: max-content;
+  white-space: nowrap;
+}
+.adn-oro .font-poster,
+.adn-papel .font-poster {
+  text-shadow: none;
+}
+
+.adn-bars {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  left: 14px;
+  right: 14px;
+  display: flex;
+  gap: 4px;
+}
+.adn-bars i {
+  flex: 1;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--tinta) 28%, transparent);
+}
+.adn-bars b {
+  display: block;
+  height: 100%;
+  background: var(--tinta);
+  transform-origin: left;
+}
+.adn-bars .adn-corre {
+  transform: scaleX(0);
+}
+.adn-controls {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 18px);
+  right: 6px;
+  display: flex;
+}
+.adn-controls button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+.adn-controls svg {
+  width: 24px;
+  fill: none;
+  stroke: var(--tinta);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* La hélice de la tapa sale hasta los bordes, pero termina donde empieza el
+   texto. */
+.adn-tapa {
+  position: relative;
+  margin: calc(env(safe-area-inset-top, 0px) * -1 - 84px) -24px 0;
+}
+.adn-fondo {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  mask-image: linear-gradient(transparent 40px, #000 130px, #000 70%, transparent);
+  -webkit-mask-image: linear-gradient(transparent 40px, #000 130px, #000 70%, transparent);
+}
+.adn-costado {
+  top: 0;
+  right: -20px;
+  width: 190px;
+  height: 100%;
+  mask-image: linear-gradient(transparent 50px, #000 130px);
+  -webkit-mask-image: linear-gradient(transparent 50px, #000 130px);
+}
+.adn-genes {
+  margin: auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: min(18px, 2.2dvh);
+}
+.adn-genes b {
+  display: block;
+  font-size: min(52px, 6.6dvh);
+  font-weight: 400;
+  line-height: 1;
+}
+.adn-genes span {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.adn-fosforos {
+  margin-top: 12px;
+  padding: 16px;
+}
+.adn-fosforos svg {
+  width: 100%;
+  height: 100%;
+}
+
+.adn-monedas {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.adn-moneda {
+  display: grid;
+  place-items: center;
+  width: min(128px, 18dvh);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  font-size: min(60px, 8.5dvh);
+  line-height: 1;
+  color: var(--color-ember-400);
+  background: linear-gradient(#5e3d15, #2c190a);
+  box-shadow:
+    0 0 0 7px #e0b23f,
+    0 14px 24px -8px rgba(0, 0, 0, 0.5);
+}
+.adn-moneda > span {
+  letter-spacing: 0;
+}
+.adn-moneda + .adn-moneda {
+  margin-left: -14px;
+}
+.adn-separadas {
+  gap: 24px;
+  font-size: 30px;
+  color: var(--color-wood-300);
+}
+
+.adn-mitad {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+}
+.adn-scene hr {
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.28);
+}
+
+.adn-columnas {
+  display: flex;
+  gap: 18px;
+  padding: 0 16px 12px;
+}
+.adn-columnas > div {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.adn-columnas span {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+}
+.adn-columnas i {
+  width: 100%;
+  border-radius: 12px 12px 4px 4px;
+  transform-origin: bottom;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+.adn-columnas b {
+  margin-top: 8px;
+  font-size: 28px;
+  line-height: 1.1;
+}
+.adn-columnas small {
+  font-size: 14px;
+  opacity: 0.8;
+}
+.adn-col-oro {
+  background: linear-gradient(#f0cb62, #b98a1e);
+}
+.adn-col-gris {
+  background: #8d7a5c;
+}
+.adn-col-rojo {
+  background: linear-gradient(#cf4a3c, #8d2622);
+}
+
+.adn-grafico svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.adn-grafico polyline {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.adn-grafico text {
+  font-size: 15px;
+  font-weight: 600;
+  fill: #2a1a0c;
+}
+.adn-grafico .adn-eje {
+  font-size: 12px;
+  fill: #7a5a1c;
+}
+
+.adn-centro {
+  margin: auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  text-align: center;
+}
+.adn-centro .adn-grande span {
+  margin: 0 auto;
+}
+.adn-rayos {
+  position: absolute;
+  inset: -60%;
+  opacity: 0.1;
+  background: repeating-conic-gradient(#2a1a0c 0 9deg, transparent 9deg 18deg);
+}
+.adn-imagen {
+  display: grid;
+  place-items: center;
+}
+.adn-imagen img {
+  max-width: 100%;
+  max-height: 100%;
+  min-height: 0;
+  border-radius: 18px;
+  box-shadow:
+    0 20px 40px -12px #000,
+    0 0 0 1px rgba(203, 170, 106, 0.35);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .adn-helix-viva > g {
+    animation: adn-sube 9s linear infinite;
+  }
+  .adn-bars .adn-corre {
+    transform: none;
+    animation: adn-llena linear both;
+  }
+  .adn-scene > p,
+  .adn-scene > h2,
+  .adn-mitad,
+  .adn-centro > *,
+  .adn-genes > * {
+    animation: adn-entra 0.6s 0.1s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+  .adn-monedas > *,
+  .adn-imagen img {
+    animation: adn-salta 0.6s 0.1s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+  }
+  .adn-fosforos image {
+    animation: adn-aparece 0.2s backwards;
+  }
+  .adn-columnas i {
+    animation: adn-crece 0.8s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+  .adn-rayos {
+    animation: adn-gira 60s linear infinite;
+  }
+}
+.adn-quieta * {
+  animation-play-state: paused !important;
+}
+/* Una vuelta justa de la hélice (HELIX_TURN en src/lib/helix.ts). */
+@keyframes adn-sube {
+  to {
+    transform: translateY(-300px);
+  }
+}
+@keyframes adn-llena {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes adn-entra {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+@keyframes adn-salta {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes adn-aparece {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes adn-crece {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes adn-gira {
+  to {
+    transform: rotate(360deg);
+  }
+}

@@ -45,21 +45,21 @@ export function availableShareVariants(match: Pick<ShareableMatch, 'scoreEvents'
 // Dibujado a mano en canvas (en vez de renderizar el DOM a imagen) para no
 // sumar una librería aparte. Los colores y materiales son los de src/index.css
 // (madera, bandeja, paneles): si cambian allá, conviene cambiarlos acá.
-const PAPER_50 = '#fdf6e6'
-const PAPER_100 = '#f5e8cc'
-const EMBER_400 = '#f0cb62'
+export const PAPER_50 = '#fdf6e6'
+export const PAPER_100 = '#f5e8cc'
+export const EMBER_400 = '#f0cb62'
 const EMBER_500 = '#d2a92c'
 const SKY_400 = '#5aa2f5'
 const LINE = 'rgba(255, 220, 160, 0.16)'
 
-const poster = (px: number) => `400 ${px}px Rye, Georgia, serif`
-const sans = (px: number, weight = 400) => `${weight} ${px}px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`
+export const poster = (px: number) => `400 ${px}px Rye, Georgia, serif`
+export const sans = (px: number, weight = 400) => `${weight} ${px}px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`
 
 // Formato historia (9:16, como Instagram/WhatsApp Stories), no cuadrado: es
 // lo que la gente realmente comparte hoy.
-const WIDTH = 1080
-const HEIGHT = 1920
-const MARGIN = 70
+export const WIDTH = 1080
+export const HEIGHT = 1920
+export const MARGIN = 70
 const CENTER = WIDTH / 2
 
 interface Assets {
@@ -78,7 +78,7 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
   })
 }
 
-async function loadAssets(): Promise<Assets> {
+export async function loadAssets(): Promise<Assets> {
   const [wood, logo, matchstick] = await Promise.all([
     loadImage('/madera.webp'),
     loadImage('/home-hero.webp'),
@@ -162,7 +162,7 @@ function timelineBlocks(ctx: CanvasRenderingContext2D, match: ShareableMatch, as
 
 // ---------- Materiales ----------
 
-function drawTable(ctx: CanvasRenderingContext2D, { wood }: Assets) {
+export function drawTable(ctx: CanvasRenderingContext2D, { wood }: Assets) {
   const base = ctx.createLinearGradient(0, 0, 0, HEIGHT)
   base.addColorStop(0, '#2b1809')
   base.addColorStop(0.55, '#1a0f06')
@@ -269,7 +269,7 @@ interface TextOptions {
   shadow?: boolean
 }
 
-function drawText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, o: TextOptions) {
+export function drawText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, o: TextOptions) {
   ctx.save()
   ctx.font = o.font
   ctx.fillStyle = o.color
@@ -287,7 +287,7 @@ function drawText(ctx: CanvasRenderingContext2D, text: string, x: number, y: num
 
 // Achica la fuente hasta que el texto entre en maxWidth (nombres de equipo o
 // de jugadores largos no se salen de la imagen), en vez de truncar con "...".
-function fitFont(
+export function fitFont(
   ctx: CanvasRenderingContext2D,
   text: string,
   maxWidth: number,
