@@ -91,8 +91,21 @@ describe('computeAdn', () => {
 
 describe('horas', () => {
   it('con partidos sin duración dice "unas"; con todas, el número justo', () => {
-    expect(hoursLine({ seconds: 60 * 3600, secondsEstimated: true })).toBe('Son unas 60 horas de truco. 2 días enteros sin levantarse de la mesa.')
+    expect(hoursLine({ seconds: 60 * 3600, secondsEstimated: true })).toBe('Son unas 60 horas de truco. 2 días y medio sin levantarse de la mesa.')
     expect(hoursLine({ seconds: 10.9 * 3600, secondsEstimated: false })).toContain('Son 10 horas')
+  })
+})
+
+describe('días en la mesa', () => {
+  it.each([
+    [24, 'Un día entero'],
+    [26, 'Más de un día entero'],
+    [33, 'Casi un día y medio'],
+    [45, 'Casi 2 días enteros'],
+    [48, '2 días enteros'],
+    [62, 'Más de 2 días y medio'],
+  ])('%i horas: %s', (hours, text) => {
+    expect(hoursLine({ seconds: hours * 3600, secondsEstimated: true })).toContain(`horas de truco. ${text} sin`)
   })
 })
 
