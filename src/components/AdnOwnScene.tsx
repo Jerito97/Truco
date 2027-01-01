@@ -94,10 +94,10 @@ function parts(own: AdnOwn, self: boolean, say: (slot: string, list: Phrase[]) =
   }
 }
 
-export function buildOwnScene(own: AdnOwn, { self, say }: { self: boolean; say: (slot: string, list: Phrase[]) => string }): AdnScene {
+export function buildOwnScene(own: AdnOwn, { self, say }: { self: boolean; say: (slot: string, list: Phrase[]) => string }, index = 0): AdnScene {
   const { lead, lines, text, art } = parts(own, self, say)
   return {
-    id: 'propia',
+    id: `propia-${index}`,
     look: 'cuero',
     seconds: 7,
     content: (

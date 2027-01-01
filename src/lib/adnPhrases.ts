@@ -34,6 +34,29 @@ export function partnerPhrases(won: number, played: number): Phrase[] {
   return ['No siempre sale, pero se entienden.', 'Más que una dupla, una sociedad.', 'Discuten, pero ganan.', 'Cuando coinciden, algo pasa.']
 }
 
+// ---------- Primer partido ----------
+
+export function firstPhrases(won: boolean): Phrase[] {
+  return won
+    ? ['Parecía fácil.', 'Así cualquiera se engancha.', 'Un debut para encuadrar.', 'Después vinieron los otros.']
+    : [['Igual volviste.', 'Igual volvió.'], 'Alguna vez había que aprender.', 'De algo hay que arrancar.', 'El debut se perdona.']
+}
+
+// ---------- Cómo gana y cómo pierde ----------
+
+// Con el promedio de puntos del que pierde, casi todos caen cerca de 20.
+export function winPhrases(theirs: number): Phrase[] {
+  if (theirs <= 18) return [['Cuando ganás, sobra.', 'Cuando gana, sobra.'], 'Sin despeinarse.', 'Con tiempo para otro mate.']
+  if (theirs <= 22) return ['Sin sobresaltos.', 'Lo justo para dormir en paz.', 'Con margen, pero sin humillar.']
+  return ['Con el corazón en la boca.', 'Siempre sufriendo.', 'Fácil, nunca.']
+}
+
+export function losePhrases(mine: number): Phrase[] {
+  if (mine <= 18) return ['Cuando no sale, no sale.', 'Mejor pasar al próximo.', 'De esas noches hay que olvidarse rápido.']
+  if (mine <= 21) return ['Se pelea, pero no alcanza.', 'Con dignidad.', 'Faltó un ancho.']
+  return [['Vendés cara la derrota.', 'Vende cara la derrota.'], 'De regalo, nunca.', ['Hay que transpirar para ganarte.', 'Hay que transpirar para ganarle.']]
+}
+
 // ---------- Cliente y pesadilla ----------
 
 export function victimPhrases(won: number, played: number): Phrase[] {

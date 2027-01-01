@@ -478,6 +478,41 @@ body::before {
   display: flex;
   gap: 12px;
 }
+/* Los equipos del primer partido: monedas con su nombre abajo. */
+.adn-equipos {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: min(14px, 1.8dvh);
+}
+.adn-equipos > div {
+  display: flex;
+  justify-content: space-evenly;
+}
+.adn-equipos > div > div {
+  width: 30%;
+  text-align: center;
+}
+.adn-equipos .adn-moneda {
+  width: min(70px, 9dvh);
+  margin: 0 auto;
+  font-size: min(32px, 4dvh);
+  box-shadow: 0 0 0 4px #e0b23f;
+}
+.adn-equipos small {
+  display: block;
+  margin-top: 8px;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.adn-equipos > span {
+  text-align: center;
+  font-size: 15px;
+  opacity: 0.7;
+}
 /* "personas" y "jueves" bajan del renglón: que no toquen el texto. */
 .adn-cuero h2 + p {
   margin-top: 10px;

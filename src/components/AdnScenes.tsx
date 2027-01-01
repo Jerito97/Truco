@@ -21,6 +21,7 @@ import { shareBlob } from '../lib/shareBlob'
 import { TARGET_SCORE } from '../types'
 import { AdnHelix } from './AdnHelix'
 import { buildOwnScene } from './AdnOwnScene'
+import { buildFirstScene, buildPeakScene, buildScoresScene } from './AdnHistoryScenes'
 import { Big, Coin, Sticks, type AdnScene } from './AdnPieces'
 import { ShareIcon } from './icons'
 
@@ -62,6 +63,7 @@ export function buildAdnScenes({
         </>
       ),
     },
+    buildFirstScene(adn.first, name, { self, say }),
     {
       id: 'mesa',
       look: 'brasa',
@@ -130,6 +132,9 @@ export function buildAdnScenes({
     })
   }
 
+  const scores = buildScoresScene(adn.scores, { self, say })
+  if (scores) scenes.push(scores)
+
   if (adn.picaPica) {
     const { played, won, drawn, lost } = adn.picaPica
     const bars = [
@@ -165,9 +170,13 @@ export function buildAdnScenes({
     })
   }
 
-  if (adn.own) scenes.push(buildOwnScene(adn.own, { self, say }))
+  const [own, secondOwn] = adn.own.map((o, i) => buildOwnScene(o, { self, say }, i))
+  if (own) scenes.push(own)
 
   if (adn.comeback) scenes.push({ id: 'remontada', look: 'papel', seconds: 7.5, content: <Comeback comeback={adn.comeback} self={self} lead={say('remontada', COMEBACK_PHRASES)} /> })
+
+  if (secondOwn) scenes.push(secondOwn)
+  if (adn.peak) scenes.push(buildPeakScene(adn.peak, { self }))
 
   scenes.push(
     {

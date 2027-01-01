@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FinishedMatch, ScoreEvent } from '../types'
-import { computeAdn, computeOwn, computeVersus, helixColors, matchGenes, toPercentages, worstMoment, GENES } from './adn'
+import { computeAdn, computeOwn, computePeak, computeScores, computeVersus, helixColors, matchGenes, toPercentages, worstMoment, GENES } from './adn'
 import { hoursLine } from '../components/AdnScenes'
 import { longText } from '../components/AdnOwnScene'
 import { nemesisPhrases, pickPhrase } from './adnPhrases'
@@ -132,29 +132,65 @@ describe('mezcla', () => {
 
 describe('pantalla propia', () => {
   it('sin nada que se destaque, no hay', () => {
-    expect(computeOwn(Array.from({ length: 6 }, () => lost()), U)).toBeNull()
+    expect(computeOwn(Array.from({ length: 6 }, () => lost()), U)).toEqual([])
   })
 
   it('la racha corta al perder', () => {
     const wins = Array.from({ length: 6 }, () => match())
-    expect(computeOwn([...wins, lost(), match(), match()], U)).toEqual({ kind: 'racha', count: 6 })
+    expect(computeOwn([...wins, lost(), match(), match()], U)).toEqual([{ kind: 'racha', count: 6 }])
   })
 
   it('el día se cuenta con la hora de Argentina', () => {
     // Las 0:30 UTC del sábado son las 21:30 del viernes acá.
     const fridays = [1, 1, 0, 1, 0, 1, 1].map((w) => (w ? match : lost)({ played_at: '2026-12-05T00:30:00Z' }))
     const mondays = Array.from({ length: 6 }, () => lost({ played_at: '2026-12-07T23:00:00Z' }))
-    expect(computeOwn([...fridays, ...mondays], U)).toMatchObject({ kind: 'dia', day: 4 })
+    expect(computeOwn([...fridays, ...mondays], U)).toMatchObject([{ kind: 'dia', day: 4 }])
   })
 
   it('un partido que quedó abierto no es "el más largo"', () => {
     const own = computeOwn([lost({ duration_seconds: 12 * 3600 }), lost({ duration_seconds: 160 * 60 }), lost()], U)
-    expect(own).toMatchObject({ kind: 'largo', minutes: 160, won: false })
+    expect(own).toMatchObject([{ kind: 'largo', minutes: 160, won: false }])
     expect(longText(160)).toEqual({ hours: '2 horas', rest: '40' })
   })
 
   it('goleada con el rival en 8 o menos', () => {
-    expect(computeOwn([match({ score_b: 4 }), lost(), match({ score_b: 9 })], U)).toMatchObject({ kind: 'goleada', mine: 30, theirs: 4 })
+    expect(computeOwn([match({ score_b: 4 }), lost(), match({ score_b: 9 })], U)).toMatchObject([{ kind: 'goleada', mine: 30, theirs: 4 }])
+  })
+
+  it('si se destacan dos cosas, van las dos', () => {
+    const kinds = computeOwn([...Array.from({ length: 8 }, () => match()), match({ score_b: 2 })], U).map((o) => o.kind)
+    expect(kinds.sort()).toEqual(['goleada', 'racha'])
+  })
+})
+
+describe('su historia', () => {
+  const day = (n: number, year = 2026) => `${year}-08-${String(n).padStart(2, '0')}T23:00:00Z`
+  const elo = (before: number, after: number) => [{ user_id: U, elo_before: before, elo_team_delta: after - before, elo_pica_delta: 0, elo_after: after }]
+  const season = [
+    match({ played_at: day(5), elo: elo(1060, 1040) }),
+    match({ played_at: day(4), elo: elo(1090, 1060) }),
+    match({ played_at: day(3), elo: elo(1050, 1090) }),
+    match({ played_at: day(2), elo: elo(1020, 1050) }),
+    lost({ played_at: day(1), score_a: 18, elo: elo(1000, 1020) }),
+  ]
+
+  it('el primero es el más viejo', () => {
+    expect(computeAdn(season, U)?.first).toMatchObject({ playedAt: day(1), won: false, mine: 18, theirs: 30 })
+  })
+
+  it('el Elo de "hoy" es el de la temporada que se está jugando', () => {
+    expect(computePeak(season, U, new Date('2026-12-31T12:00:00Z'))).toMatchObject({ elo: 1090, playedAt: day(3), last: 1040, current: true, peakIndex: 3 })
+    expect(computePeak(season, U, new Date('2027-01-02T12:00:00Z'))).toMatchObject({ elo: 1090, season: 2026, current: false })
+  })
+
+  it('sin Elo, o si nunca pasó de 1000, no hay mejor momento', () => {
+    expect(computePeak(season.map((m) => ({ ...m, elo: [] })), U, new Date())).toBeNull()
+    expect(computePeak(season.map((m) => ({ ...m, elo: elo(1000, 980) })), U, new Date())).toBeNull()
+  })
+
+  it('promedia por separado lo que gana y lo que pierde', () => {
+    const list = [match({ score_b: 10 }), match({ score_b: 20 }), match({ score_b: 21 }), lost(), lost()]
+    expect(computeScores(list, U)).toEqual({ won: { mine: 30, theirs: 17 }, lost: null })
   })
 })
 

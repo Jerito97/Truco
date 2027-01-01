@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, render } from '@testing-library/react'
 import type { AdnOwn } from '../lib/adn'
-import { GENE_PHRASES, nemesisPhrases, partnerPhrases, picaPhrases, victimPhrases, type Phrase } from '../lib/adnPhrases'
+import { firstPhrases, GENE_PHRASES, losePhrases, nemesisPhrases, partnerPhrases, picaPhrases, victimPhrases, winPhrases, type Phrase } from '../lib/adnPhrases'
 import { buildOwnScene } from './AdnOwnScene'
 
 afterEach(cleanup)
@@ -31,6 +31,7 @@ describe('frases para los demás', () => {
     const lists: Phrase[][] = [
       partnerPhrases(5, 5), partnerPhrases(8, 10), partnerPhrases(5, 9), victimPhrases(9, 10), victimPhrases(6, 10),
       nemesisPhrases(9, 10), nemesisPhrases(7, 10), nemesisPhrases(5, 9), picaPhrases(2, 1), picaPhrases(1, 1), picaPhrases(1, 2),
+      firstPhrases(true), firstPhrases(false), winPhrases(15), winPhrases(20), winPhrases(25), losePhrases(15), losePhrases(20), losePhrases(25),
       ...Object.values(GENE_PHRASES).map((f) => f('Mica')),
     ]
     for (const phrase of lists.flat()) {

@@ -1,6 +1,7 @@
 import type { FinishedMatch, ScoreEvent } from '../types'
 import { MISSING_DURATION_SECONDS } from '../../api/_lib/matchDuration'
-import { toArgentina } from '../../api/_lib/seasonYear'
+import { INITIAL_ELO } from '../../api/_lib/elo'
+import { seasonYearOf, toArgentina } from '../../api/_lib/seasonYear'
 import { hash } from './adnPhrases'
 import { computePicaPicaMatchRecord } from '../components/PlayerStats'
 
@@ -88,7 +89,42 @@ export type AdnOwn =
   | { kind: 'goleada'; mine: number; theirs: number; rivals: string[] }
   | { kind: 'gente'; names: string[] }
 
+// El primer partido: con quién, contra quién y cómo salió.
+export interface AdnFirst {
+  playedAt: string
+  won: boolean
+  mine: number
+  theirs: number
+  partners: string[]
+  rivals: string[]
+}
+
+// El Elo más alto al que llegó. El Elo arranca de nuevo cada temporada, así que
+// la curva y el "hoy" son los de la temporada en la que lo logró.
+export interface AdnPeak {
+  elo: number
+  playedAt: string
+  won: boolean
+  rivals: string[]
+  season: number
+  // La temporada todavía se está jugando: el último valor es el de hoy.
+  current: boolean
+  last: number
+  // El Elo con el que arrancó y el que le quedó después de cada partido.
+  curve: number[]
+  peakIndex: number
+}
+
+// El resultado promedio cuando gana y cuando pierde.
+export interface AdnScores {
+  won: { mine: number; theirs: number } | null
+  lost: { mine: number; theirs: number } | null
+}
+
 export interface Adn {
+  first: AdnFirst
+  peak: AdnPeak | null
+  scores: AdnScores
   played: number
   seconds: number
   // Hay partidos sin duración, contados con MISSING_DURATION_SECONDS: es aproximado.
@@ -98,7 +134,8 @@ export interface Adn {
   nemesis: { name: string; played: number; lost: number } | null
   picaPica: { played: number; won: number; drawn: number; lost: number } | null
   comeback: AdnComeback | null
-  own: AdnOwn | null
+  // Lo que más se destaca, hasta dos cosas.
+  own: AdnOwn[]
   mix: MixEntry[]
   top: GeneId
 }
@@ -211,9 +248,73 @@ const LONGEST_REAL_MINUTES = 300
 
 const rivalNames = (m: FinishedMatch, side: 'A' | 'B') => (side === 'A' ? m.team_b_player_names : m.team_a_player_names)
 
-// Junta lo que se destaca y elige lo más raro. Cada puntaje está puesto para
+function myScore(m: FinishedMatch, side: 'A' | 'B') {
+  return side === 'A' ? { mine: m.score_a, theirs: m.score_b } : { mine: m.score_b, theirs: m.score_a }
+}
+
+// Los partidos vienen en cualquier orden: acá hace falta del más viejo al más nuevo.
+const byDate = (matches: FinishedMatch[]) => [...matches].sort((a, b) => Date.parse(a.played_at) - Date.parse(b.played_at))
+
+function computeFirst(matches: FinishedMatch[], userId: string): AdnFirst {
+  const m = byDate(matches)[0]
+  const side = sideOf(m, userId)
+  const ids = side === 'A' ? m.team_a_player_ids : m.team_b_player_ids
+  const names = side === 'A' ? m.team_a_player_names : m.team_b_player_names
+  return {
+    playedAt: m.played_at,
+    won: m.winner === side,
+    ...myScore(m, side),
+    partners: names.filter((_, i) => ids[i] !== userId),
+    rivals: rivalNames(m, side),
+  }
+}
+
+// Con menos partidos que estos en una temporada la curva no dice nada.
+const PEAK_MIN_MATCHES = 5
+
+export function computePeak(matches: FinishedMatch[], userId: string, now: Date): AdnPeak | null {
+  const seasons = new Map<number, { m: FinishedMatch; before: number; after: number }[]>()
+  for (const m of byDate(matches)) {
+    const row = m.elo.find((r) => r.user_id === userId)
+    if (!row) continue
+    const year = seasonYearOf(m.played_at)
+    seasons.set(year, [...(seasons.get(year) ?? []), { m, before: row.elo_before, after: row.elo_after }])
+  }
+  let peak: AdnPeak | null = null
+  for (const [season, rows] of seasons) {
+    if (rows.length < PEAK_MIN_MATCHES) continue
+    const top = rows.reduce((a, b) => (b.after > a.after ? b : a))
+    // Quien nunca pasó el Elo con el que se arranca no tuvo su momento todavía.
+    if (top.after <= INITIAL_ELO || (peak && top.after <= peak.elo)) continue
+    const side = sideOf(top.m, userId)
+    peak = {
+      elo: Math.round(top.after),
+      playedAt: top.m.played_at,
+      won: top.m.winner === side,
+      rivals: rivalNames(top.m, side),
+      season,
+      current: season === seasonYearOf(now),
+      last: Math.round(rows[rows.length - 1].after),
+      curve: [rows[0].before, ...rows.map((r) => r.after)],
+      peakIndex: rows.indexOf(top) + 1,
+    }
+  }
+  return peak
+}
+
+export function computeScores(matches: FinishedMatch[], userId: string): AdnScores {
+  const average = (win: boolean) => {
+    const scores = matches.filter((m) => (m.winner === sideOf(m, userId)) === win).map((m) => myScore(m, sideOf(m, userId)))
+    if (scores.length < MIN_WITH) return null
+    const mean = (key: 'mine' | 'theirs') => Math.round(scores.reduce((sum, s) => sum + s[key], 0) / scores.length)
+    return { mine: mean('mine'), theirs: mean('theirs') }
+  }
+  return { won: average(true), lost: average(false) }
+}
+
+// Junta lo que se destaca y elige lo más raro, hasta dos cosas distintas. Cada puntaje está puesto para
 // que 1 sea "ya llama la atención": lo que no llega, no compite.
-export function computeOwn(matches: FinishedMatch[], userId: string): AdnOwn | null {
+export function computeOwn(matches: FinishedMatch[], userId: string): AdnOwn[] {
   const found: { own: AdnOwn; score: number }[] = []
 
   let streak = 0
@@ -223,7 +324,7 @@ export function computeOwn(matches: FinishedMatch[], userId: string): AdnOwn | n
   let longest: FinishedMatch | null = null
   let rout: FinishedMatch | null = null
   const loserScore = (m: FinishedMatch) => Math.min(m.score_a, m.score_b)
-  for (const m of matches) {
+  for (const m of byDate(matches)) {
     const win = m.winner === sideOf(m, userId)
     streak = win ? streak + 1 : 0
     bestStreak = Math.max(bestStreak, streak)
@@ -260,16 +361,17 @@ export function computeOwn(matches: FinishedMatch[], userId: string): AdnOwn | n
 
   // La tiene casi todo el que juega seguido: queda para cuando no hay otra cosa.
   const partners = tallyPeople(matches, userId, 'partners').sort((a, b) => b.played - a.played)
-  if (partners.length >= 8) found.push({ own: { kind: 'gente', names: partners.map((p) => p.name) }, score: 0.5 + partners.length / 60 })
+  if (found.length === 0 && partners.length >= 8) return [{ kind: 'gente', names: partners.map((p) => p.name) }]
 
   // Un empujoncito propio de cada uno, para que dos parecidos no caigan
   // siempre en lo mismo.
   const nudge = (kind: string) => (hash(`${kind}:${userId}`) % 100) / 250
   found.sort((a, b) => b.score + nudge(b.own.kind) - (a.score + nudge(a.own.kind)))
-  return found[0]?.own ?? null
+  // Puede destacarse en dos días de la semana: cuenta uno solo.
+  return found.filter((f, i) => found.findIndex((g) => g.own.kind === f.own.kind) === i).slice(0, 2).map((f) => f.own)
 }
 
-export function computeAdn(matches: FinishedMatch[], userId: string): Adn | null {
+export function computeAdn(matches: FinishedMatch[], userId: string, now = new Date()): Adn | null {
   if (matches.length < ADN_MIN_MATCHES) return null
 
   const points: Record<GeneId, number> = { remontada: 0, batacazo: 0, final: 0, paliza: 0, mano: 0, mesa: 0 }
@@ -291,6 +393,9 @@ export function computeAdn(matches: FinishedMatch[], userId: string): Adn | null
   const picaPica = computePicaPicaMatchRecord(matches, userId)
 
   return {
+    first: computeFirst(matches, userId),
+    peak: computePeak(matches, userId, now),
+    scores: computeScores(matches, userId),
     played: matches.length,
     seconds: matches.reduce((sum, m) => sum + (m.duration_seconds || MISSING_DURATION_SECONDS), 0),
     secondsEstimated: matches.some((m) => !m.duration_seconds),
