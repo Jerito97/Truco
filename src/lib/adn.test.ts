@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FinishedMatch, ScoreEvent } from '../types'
 import { computeAdn, computeVersus, helixColors, matchGenes, toPercentages, worstMoment, GENES } from './adn'
+import { hoursLine } from '../components/AdnScenes'
 import { buildHelix } from './helix'
 
 const U = 'yo'
@@ -78,13 +79,20 @@ describe('computeAdn', () => {
     expect(adn.top).toBe('paliza')
   })
 
-  it('elige la remontada más grande y suma solo las duraciones que hay', () => {
+  it('elige la remontada más grande y a los partidos sin duración les pone 1 h 15', () => {
     const big = match({ id: 'grande', score_b: 28, score_events: comebackEvents, duration_seconds: 3600 })
     const small = match({ id: 'chica', score_events: run(['B', 8], ['A', 30], ['B', 12]) })
     const adn = computeAdn([small, big, match(), match(), match()], U)!
     expect(adn.comeback).toMatchObject({ mine: 10, theirs: 20, match: { id: 'grande' } })
-    expect(adn.seconds).toBe(3600)
-    expect(adn.secondsPartial).toBe(true)
+    expect(adn.seconds).toBe(3600 + 4 * 75 * 60)
+    expect(adn.secondsEstimated).toBe(true)
+  })
+})
+
+describe('horas', () => {
+  it('con partidos sin duración dice "unas"; con todas, el número justo', () => {
+    expect(hoursLine({ seconds: 60 * 3600, secondsEstimated: true })).toBe('Son unas 60 horas de truco. 2 días enteros sin levantarse de la mesa.')
+    expect(hoursLine({ seconds: 10.9 * 3600, secondsEstimated: false })).toContain('Son 10 horas')
   })
 })
 
