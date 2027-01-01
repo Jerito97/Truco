@@ -93,6 +93,12 @@ function upsetDetail(u: SeasonUpset): string {
   return `El batacazo del año: ${team(u.winnerNames, u.winnerTiers)} ${verb} a ${team(u.loserNames, u.loserTiers)}, ${u.scoreWinner}-${u.scoreLoser} el ${formatDate(u.playedAt)}${note}: el mayor salto de Elo de la temporada en un solo partido.`
 }
 
+function totalTime(f: Pick<SeasonFunFacts, 'totalDurationSeconds' | 'totalDurationEstimated'>): string {
+  if (!f.totalDurationEstimated) return formatDuration(f.totalDurationSeconds)
+  const hours = Math.round(f.totalDurationSeconds / 3600)
+  return hours <= 1 ? 'una hora' : `unas ${hours} horas`
+}
+
 export function FunFactsScreen({
   year,
   currentUser,
@@ -191,7 +197,7 @@ export function FunFactsScreen({
               {f.totalDurationSeconds > 0 && (
                 <FactCard
                   icon={<ClockIcon className={ICON_CLASS} style={ICON_STYLE} />}
-                  stat={formatDuration(f.totalDurationSeconds)}
+                  stat={totalTime(f)}
                   detail="Jugó el grupo entero de Truco esta temporada, sumando cada partido."
                 />
               )}

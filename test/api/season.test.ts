@@ -293,6 +293,17 @@ describe('computeFunFacts', () => {
     expect(facts.totalMatches).toBe(2)
     expect(facts.totalPoints).toBe(47) // 15+10+15+7
     expect(facts.totalDurationSeconds).toBe(1500)
+    expect(facts.totalDurationEstimated).toBe(false)
+  })
+
+  it('a los partidos sin duración les pone 1 h 15 y avisa que es aproximado', () => {
+    const facts = computeFunFacts(
+      [match({ id: 'm1', playedAt: '2026-01-01', durationSeconds: 3600 }), match({ id: 'm2', playedAt: '2026-01-02' })],
+      [],
+      USERS,
+    )
+    expect(facts.totalDurationSeconds).toBe(3600 + 75 * 60)
+    expect(facts.totalDurationEstimated).toBe(true)
   })
 
   it('el mes con más partidos y la noche con más partidos de una sola tanda', () => {

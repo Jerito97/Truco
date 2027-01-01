@@ -1,4 +1,5 @@
 import type { FinishedMatch, ScoreEvent } from '../types'
+import { MISSING_DURATION_SECONDS } from '../../api/_lib/matchDuration'
 import { computePicaPicaMatchRecord } from '../components/PlayerStats'
 
 // "Tu ADN": cómo juega alguien al truco, calculado en el celular con los
@@ -65,10 +66,6 @@ export const GENES: Record<GeneId, Gene> = {
 // Si dos empatan, gana el que está antes: del más raro al más común.
 const GENE_ORDER = Object.keys(GENES) as GeneId[]
 
-// La duración se guarda desde el 23/11/2026. A los partidos de antes se les
-// pone 1 h 15: en el grupo duran entre 1 hora y 1 hora y media.
-const MISSING_DURATION = 75 * 60
-
 const COMEBACK_MIN = 7
 const CLOSE_MAX = 3
 const BLOWOUT_MAX = 15
@@ -97,7 +94,7 @@ export interface AdnComeback {
 export interface Adn {
   played: number
   seconds: number
-  // Hay partidos sin duración, contados con MISSING_DURATION: es aproximado.
+  // Hay partidos sin duración, contados con MISSING_DURATION_SECONDS: es aproximado.
   secondsEstimated: boolean
   partner: { name: string; played: number; won: number } | null
   victim: { name: string; played: number; won: number } | null
@@ -234,7 +231,7 @@ export function computeAdn(matches: FinishedMatch[], userId: string): Adn | null
 
   return {
     played: matches.length,
-    seconds: matches.reduce((sum, m) => sum + (m.duration_seconds || MISSING_DURATION), 0),
+    seconds: matches.reduce((sum, m) => sum + (m.duration_seconds || MISSING_DURATION_SECONDS), 0),
     secondsEstimated: matches.some((m) => !m.duration_seconds),
     partner: best(tallyPeople(matches, userId, 'partners'), won),
     victim: best(rivals, won),
