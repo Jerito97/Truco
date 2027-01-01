@@ -22,7 +22,7 @@ export function EloHelpScreen({ onBack }: { onBack: () => void }) {
       <div className="flex-1 flex flex-col gap-3 min-h-0 overflow-y-auto pb-4">
         <Section title="¿Qué es?">
           Un número que va subiendo o bajando según contra quién jugaste y si ganaste o perdiste — no solo cuántos
-          partidos ganaste en total. Todos arrancan en 1000.
+          partidos ganaste en total. Cada 1° de enero arranca una temporada nueva y todos vuelven a 1000.
         </Section>
 
         <Section title="Importa contra quién jugaste">
@@ -30,28 +30,31 @@ export function EloHelpScreen({ onBack }: { onBack: () => void }) {
           contra alguien con menos Elo te resta más que perder contra alguien con más.
         </Section>
 
-        <Section title="El pica-pica también cuenta, aparte">
-          Tu duelo contra tu rival directo de pica-pica mueve tu Elo un poco más, además de lo que ya movió el
-          resultado del partido en equipo. Si no jugaron pica-pica, el resultado en equipo pesa un poquito más para
-          compensar. Y no es lo mismo ganarlo justito que por goleada: cuanta más diferencia de puntos le sacaste a
-          tu rival, más sube (o, si perdiste por mucho, más baja).
+        <Section title="Ganar por mucho suma extra">
+          Si ganan y dejan al otro equipo en 15 puntos o menos, cada uno del equipo ganador suma 10 más. Los que
+          perdieron no pierden nada extra por eso.
         </Section>
 
-        <Section title="Los primeros partidos pesan más">
-          Mientras estás "en calibración" (menos de 5 partidos jugados), tu Elo se mueve más fuerte en cada
-          partido, para encontrar tu nivel rápido. Después se mueve más despacio.
+        <Section title="El pica-pica también cuenta, aparte">
+          Tu duelo contra tu rival directo de pica-pica mueve tu Elo además de lo que ya movió el resultado del
+          partido en equipo. Si le ganás por 7 puntos o más, sumás 4 extra. Cuenta el total de todas las rondas del
+          partido, no cada una por separado.
+        </Section>
+
+        <Section title="En calibración">
+          En tus primeros 5 partidos de la temporada todavía no tenés tier. Tu Elo ya se mueve igual que el de todos:
+          ningún partido pesa más que otro por ser de los primeros.
         </Section>
 
         <Section title="Un ejemplo">
-          Arrancás en 1000. Jugás contra un equipo con más Elo que el tuyo y ganás: subís bastante, por ejemplo
-          +18. Si en ese mismo partido también le ganaste cómodo a tu rival de pica-pica (por varios puntos de
-          diferencia, no apenas), subís bastante más por eso aparte, por ejemplo +12 en vez de +8. Ese partido
-          terminaste en 1030.
+          Arrancás en 1000 y juegan 3 contra 3 contra un equipo parejo. Ganan 30 a 12: +24 por ganar y +10 por
+          dejarlos en 15 o menos. Además le ganaste por 8 a tu rival de pica-pica: +8 por ganarle y +4 por la
+          diferencia. Ese partido terminaste en 1046.
         </Section>
 
         <Section title="Los tiers">
-          Tu tier (de 1 a 5, que se ve en el Ranking) sale directo de tu Elo actual: cuanto más alto el Elo, mejor
-          el tier.
+          Tu tier (de 1 a 5, que se ve en el Ranking) sale de comparar tu Elo con el del resto del grupo: los de más
+          arriba son Tier 1. Por eso puede cambiar aunque no hayas jugado, si se movieron los demás.
         </Section>
       </div>
     </div>

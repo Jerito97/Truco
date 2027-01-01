@@ -2,20 +2,24 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getPool } from '../_lib/db.js'
 import { ensureSchema } from '../_lib/ensureSchema.js'
 import { UUID_RE } from '../_lib/validation.js'
-import { roundElo } from '../_lib/elo.js'
+import { INITIAL_ELO, roundElo } from '../_lib/elo.js'
 import { getUserGroupId } from '../_lib/requireAdmin.js'
+import { seasonStarted } from '../_lib/seasonStarted.js'
 
 // El tier relativo ya viene calculado y guardado en cada usuario (ver
 // api/_lib/tier.ts y api/_lib/eloRecompute.ts): es relativo a todo el
 // grupo, así que no se puede derivar fila por fila a partir de elo_rating
 // solo. null es "En calibración".
-function attachTiers(users: { id: string; name: string; elo_rating: number; tier: number | null; previous_tier: number | null }[]) {
+function attachTiers(
+  users: { id: string; name: string; elo_rating: number; tier: number | null; previous_tier: number | null }[],
+  started: boolean,
+) {
   return users.map(({ tier, previous_tier, ...u }) => ({
     ...u,
-    elo_rating: roundElo(u.elo_rating),
-    tier,
-    previousTier: previous_tier,
-    calibrating: tier === null,
+    elo_rating: started ? roundElo(u.elo_rating) : INITIAL_ELO,
+    tier: started ? tier : null,
+    previousTier: started ? previous_tier : null,
+    calibrating: !started || tier === null,
   }))
 }
 
@@ -67,7 +71,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           [groupId, excludeIds],
         )
 
-    res.status(200).json(attachTiers(result.rows))
+    res.status(200).json(attachTiers(result.rows, await seasonStarted(pool, groupId)))
   } catch (err) {
     console.error('users/search failed', err)
     res.status(500).json({ error: 'No se pudo buscar' })

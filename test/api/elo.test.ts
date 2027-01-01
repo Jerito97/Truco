@@ -527,3 +527,23 @@ describe('computeMatchDeltas — ruleset 2027', () => {
     expectCloseTo(rows.find((r) => r.userId === 'debutante')!.eloTeamDelta, 40)
   })
 })
+
+describe('ejemplo de "¿Cómo funciona el Elo?" (EloHelpScreen)', () => {
+  it('de 1000 pasa a 1046: +24, +10, +8 y +4', () => {
+    const duel = (aId: string, bId: string, scoreA: number, scoreB: number) => ({ aId, bId, aName: aId, bName: bId, scoreA, scoreB })
+    const rows = computeMatchDeltas(
+      {
+        id: 'm',
+        teamAPlayerIds: ['yo', 'a2', 'a3'],
+        teamBPlayerIds: ['b1', 'b2', 'b3'],
+        winner: 'A',
+        scoreA: 30,
+        scoreB: 12,
+        picaPicaRounds: [{ duels: [duel('yo', 'b1', 8, 0), duel('a2', 'b2', 0, 0), duel('a3', 'b3', 0, 0)] }],
+      },
+      new Map(),
+      rulesetForYear(2027),
+    )
+    expect(rows[0]).toMatchObject({ eloTeamDelta: 34, eloPicaDelta: 12, eloAfter: 1046 })
+  })
+})

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { FinishedMatch } from '../types'
 import type { Tier } from '../../api/_lib/tier'
+import { INITIAL_ELO } from '../../api/_lib/elo'
 import { EloEvolutionChart } from './EloEvolutionChart'
 import { currentElo, peakElo, type EloEvolutionPoint } from '../lib/eloEvolution'
 import { FlameIcon } from './icons'
@@ -332,17 +333,17 @@ export function PlayerStatBlocks({
   // (no por partido): null solo si todavía no cargó el historial.
   picaPicaPointDiff: number | null
   rivalStats: { best: { name: string; wins: number } | null; worst: { name: string; losses: number } | null } | null
-  // null mientras no cargó el historial; lista vacía si no jugó ningún
-  // partido con Elo todavía (no hay diferencia visual entre los dos: en
-  // ambos casos no se muestra nada).
+  // Solo de la temporada actual. null mientras no cargó el historial; lista
+  // vacía si todavía no jugó este año (está en el Elo de arranque).
   eloEvolution: EloEvolutionPoint[] | null
   pronoun: 'self' | 'other'
 }) {
   const pct = played > 0 ? Math.round((won / played) * 100) : 0
   const bestLabel = pronoun === 'self' ? 'Rival al que más le ganaste' : 'Rival al que más le ganó'
   const worstLabel = pronoun === 'self' ? 'Rival contra el que más perdiste' : 'Rival contra el que más perdió'
-  const myElo = eloEvolution ? currentElo(eloEvolution) : null
-  const myPeakElo = eloEvolution ? peakElo(eloEvolution) : null
+  const showElo = eloEvolution !== null && played > 0
+  const myElo = showElo ? (currentElo(eloEvolution) ?? INITIAL_ELO) : null
+  const myPeakElo = showElo ? Math.max(INITIAL_ELO, peakElo(eloEvolution) ?? INITIAL_ELO) : null
 
   return (
     <div className="space-y-4">

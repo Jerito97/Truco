@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import type { User } from '../types'
 import { useMatches } from '../state/useMatches'
 import { useStreaks } from '../state/useStreaks'
-import { buildEloEvolution } from '../lib/eloEvolution'
+import { buildEloEvolution, currentSeasonMatches } from '../lib/eloEvolution'
 import { PencilIcon } from './icons'
 import { PlayerCoin } from './PlayerCoin'
 import {
@@ -34,7 +34,7 @@ export function ProfileTab({
     () => (matches ? computePicaPicaPointDiff(listPicaPicaDuels(matches, user.id)) : null),
     [matches, user.id],
   )
-  const eloEvolution = useMemo(() => (matches ? buildEloEvolution(matches, user.id) : null), [matches, user.id])
+  const eloEvolution = useMemo(() => (matches ? buildEloEvolution(currentSeasonMatches(matches), user.id) : null), [matches, user.id])
   const played = matches?.length ?? 0
   const won =
     matches?.filter(

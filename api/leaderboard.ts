@@ -1,9 +1,10 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getPool } from './_lib/db.js'
-import { roundElo } from './_lib/elo.js'
+import { INITIAL_ELO, roundElo } from './_lib/elo.js'
 import { ensureSchema } from './_lib/ensureSchema.js'
 import { getUserGroupId } from './_lib/requireAdmin.js'
 import { computeFunFacts, computeSeasonSummary, type SeasonEloRow, type SeasonMatchRow } from './_lib/season.js'
+import { seasonStarted } from './_lib/seasonStarted.js'
 import { seasonStart, seasonYearOf } from './_lib/seasonYear.js'
 import { UUID_RE } from './_lib/validation.js'
 import { computeStreaks } from './streaks.js'
@@ -211,17 +212,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     result.rows.map((r) => r.id),
   )
 
+  const started = await seasonStarted(pool, groupId)
   res.status(200).json(
-    result.rows.map(({ tier, previous_tier, ...r }) => ({
-      ...r,
-      elo_rating: roundElo(r.elo_rating),
-      streak: streaks.get(r.id) ?? 0,
-      // El tier relativo ya viene calculado y guardado (ver api/_lib/tier.ts
-      // y api/_lib/eloRecompute.ts): es relativo a todo el grupo, no se
-      // puede derivar acá fila por fila. null es "En calibración".
-      eloTier: tier,
-      previousTier: previous_tier,
-      calibrating: tier === null,
-    })),
+    result.rows.map(({ tier: savedTier, previous_tier, ...r }) => {
+      const tier = started ? savedTier : null
+      return {
+        ...r,
+        elo_rating: started ? roundElo(r.elo_rating) : INITIAL_ELO,
+        streak: streaks.get(r.id) ?? 0,
+        // El tier relativo ya viene calculado y guardado (ver api/_lib/tier.ts
+        // y api/_lib/eloRecompute.ts): es relativo a todo el grupo, no se
+        // puede derivar acá fila por fila. null es "En calibración".
+        eloTier: tier,
+        previousTier: started ? previous_tier : null,
+        calibrating: tier === null,
+      }
+    }),
   )
 }

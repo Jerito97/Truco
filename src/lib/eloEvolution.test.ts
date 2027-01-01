@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildEloEvolution, currentElo, peakElo } from './eloEvolution'
+import { buildEloEvolution, currentElo, currentSeasonMatches, peakElo } from './eloEvolution'
 import type { FinishedMatch } from '../types'
 
 function match(overrides: Partial<FinishedMatch> & { id: string }): FinishedMatch {
@@ -79,5 +79,16 @@ describe('currentElo / peakElo', () => {
   it('sin puntos, los dos dan null', () => {
     expect(currentElo([])).toBeNull()
     expect(peakElo([])).toBeNull()
+  })
+})
+
+describe('currentSeasonMatches', () => {
+  it('deja solo la temporada actual, con el corte a las 0 de Argentina', () => {
+    const matches = [
+      match({ id: 'enero', played_at: '2027-01-01T03:00:00Z' }),
+      match({ id: 'nochevieja', played_at: '2027-01-01T02:59:00Z' }),
+      match({ id: 'viejo', played_at: '2026-08-01T00:00:00Z' }),
+    ]
+    expect(currentSeasonMatches(matches, new Date('2027-01-05T12:00:00Z')).map((m) => m.id)).toEqual(['enero'])
   })
 })

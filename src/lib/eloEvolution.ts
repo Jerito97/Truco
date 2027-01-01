@@ -1,4 +1,5 @@
 import type { FinishedMatch } from '../types'
+import { seasonYearOf } from '../../api/_lib/seasonYear'
 import { joinNames } from './joinNames'
 
 export interface EloEvolutionPoint {
@@ -13,6 +14,13 @@ export interface EloEvolutionPoint {
   scoreSelf?: number
   scoreRival?: number
   won?: boolean
+}
+
+// El Elo arranca de nuevo cada 1° de enero: mezclar dos temporadas mostraría un
+// salto a 1000 en el medio del gráfico y un pico que ya no vale.
+export function currentSeasonMatches(matches: FinishedMatch[], now: Date = new Date()): FinishedMatch[] {
+  const year = seasonYearOf(now)
+  return matches.filter((m) => seasonYearOf(m.played_at) === year)
 }
 
 // matches viene en el mismo orden que devuelve /api/matches (más nuevo
