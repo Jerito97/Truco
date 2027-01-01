@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import type { Adn, AdnVersus } from '../lib/adn'
+import type { SeasonPlace } from '../lib/podiums'
 import { buildAdnScenes } from './AdnScenes'
 
 const HOLD_MS = 250
@@ -11,17 +12,21 @@ const HOLD_MS = 250
 // Quien pidió menos movimiento en el celular las pasa a mano.
 export function AdnStory({
   adn,
+  playerId,
   name,
   self,
   viewerName,
   versus,
+  places,
   onClose,
 }: {
   adn: Adn
+  playerId: string
   name: string
   self: boolean
   viewerName: string
   versus: AdnVersus | null
+  places: SeasonPlace[]
   onClose: () => void
 }) {
   const [index, setIndex] = useState(0)
@@ -35,8 +40,8 @@ export function AdnStory({
     setIndex(0)
   }, [])
   const scenes = useMemo(
-    () => buildAdnScenes({ adn, name, self, viewerName, versus, onRestart: restart }),
-    [adn, name, self, viewerName, versus, restart],
+    () => buildAdnScenes({ adn, seed: playerId, name, self, viewerName, versus, places, onRestart: restart }),
+    [adn, playerId, name, self, viewerName, versus, places, restart],
   )
   const last = scenes.length - 1
   const next = () => setIndex((i) => Math.min(last, i + 1))

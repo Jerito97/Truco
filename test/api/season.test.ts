@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeFunFacts, computeSeasonSummary, type SeasonEloRow, type SeasonMatchRow } from '../../api/_lib/season.js'
+import { computeFunFacts, computePodium, computeSeasonSummary, type SeasonEloRow, type SeasonMatchRow } from '../../api/_lib/season.js'
 
 const USERS = [
   { id: 'a', name: 'Ana' },
@@ -516,5 +516,15 @@ describe('computeFunFacts', () => {
     expect(facts.biggestUpset).toBeNull()
     expect(facts.totalPicaPicaDuels).toBe(0)
     expect(facts.biggestPicaPicaMargin).toBeNull()
+  })
+})
+
+describe('computePodium', () => {
+  const standing = (userId: string, elo: number, calibrating = false) => ({ userId, name: userId, elo, tier: null, calibrating })
+
+  it('quien jugó menos de 5 en el año no ocupa puesto ni cuenta', () => {
+    const result = computePodium([standing('a', 1200, true), standing('b', 1100), standing('c', 1050), standing('d', 1000), standing('e', 950)])
+    expect(result.of).toBe(4)
+    expect(result.top.map((t) => t.userId)).toEqual(['b', 'c', 'd'])
   })
 })
