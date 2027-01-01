@@ -69,6 +69,21 @@ export function seasonPending(rows: Pick<LeaderboardEntry, 'elo_rating'>[]): boo
   return rows.length > 0 && rows.every((r) => r.elo_rating === INITIAL_ELO)
 }
 
+// El número por el que se ordena. Es el mismo en la fila de cada uno y en "Tu posición".
+function Highlight({ row, mode }: { row: LeaderboardEntry; mode: SortMode }) {
+  if (mode === 'elo') return row.elo_rating
+  if (mode === 'wins') return row.won
+  if (mode === 'active') return row.played
+  if (mode === 'performance') return `${Math.round((row.won / row.played) * 100)}%`
+  if (row.streak === 0) return 0
+  return (
+    <span className="inline-flex items-center gap-1 justify-end">
+      {row.streak}
+      <FlameIcon className="w-4 h-4" />
+    </span>
+  )
+}
+
 export function RankingScreen({ currentUser, onBack }: { currentUser: User; onBack: () => void }) {
   useScrollToTop()
   const [sortMode, setSortMode] = useState<SortMode>('elo')
@@ -152,9 +167,7 @@ export function RankingScreen({ currentUser, onBack }: { currentUser: User; onBa
               Tu posición: #{myIndex + 1}
             </span>
             <span className="font-num text-sm font-bold" style={{ color: 'var(--color-ember-500)' }}>
-              {sortMode === 'elo'
-                ? sortedRows[myIndex].elo_rating
-                : `${Math.round((sortedRows[myIndex].won / sortedRows[myIndex].played) * 100)}%`}
+              <Highlight row={sortedRows[myIndex]} mode={sortMode} />
             </span>
           </button>
         )}
@@ -162,25 +175,7 @@ export function RankingScreen({ currentUser, onBack }: { currentUser: User; onBa
         {!error && sortedRows !== null && sortedRows.length > 0 && (
           <div className="panel divide-y rounded-2xl px-4">
             {sortedRows.map((r, i) => {
-            const pct = Math.round((r.won / r.played) * 100)
             const isMe = r.id === currentUser.id
-            const highlight =
-              sortMode === 'elo'
-                ? String(r.elo_rating)
-                : sortMode === 'wins'
-                  ? String(r.won)
-                  : sortMode === 'active'
-                    ? String(r.played)
-                    : sortMode === 'streak'
-                      ? r.streak > 0
-                        ? (
-                            <span className="inline-flex items-center gap-1 justify-end">
-                              {r.streak}
-                              <FlameIcon className="w-4 h-4" />
-                            </span>
-                          )
-                        : '0'
-                      : `${pct}%`
             return (
               <button
                 key={r.id}
@@ -214,7 +209,7 @@ export function RankingScreen({ currentUser, onBack }: { currentUser: User; onBa
                   className="font-num text-sm font-bold w-14 text-right shrink-0"
                   style={{ color: 'var(--color-ember-500)' }}
                 >
-                  {highlight}
+                  <Highlight row={r} mode={sortMode} />
                 </span>
               </button>
             )
