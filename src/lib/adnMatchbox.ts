@@ -45,7 +45,7 @@ export function drawMatchbox(ctx: CanvasRenderingContext2D, assets: Assets, { ad
   text('Mantener lejos de los que no saben perder.', H - 204, sans(29, 500), CREAM)
   text('Osobuco', H - 148, poster(38), GOLD)
   const seal = sealText(firsts)
-  if (seal) drawSeal(ctx, W - 34, 796, seal)
+  if (seal) drawSeal(ctx, W - 46, 440, seal)
   ctx.restore()
 }
 
@@ -175,7 +175,8 @@ function drawFormula(ctx: CanvasRenderingContext2D, adn: AdnImageData['adn'], y:
   })
 }
 
-// El sello de quien salió primero, pegado en la esquina.
+// El sello de quien salió primero. Va al costado del sol, donde no hay letras:
+// más abajo taparía un título largo.
 function drawSeal(ctx: CanvasRenderingContext2D, x: number, y: number, text: string) {
   ctx.save()
   ctx.translate(x, y)
