@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { GENES, helixColors, type Adn, type AdnComeback, type AdnVersus } from '../lib/adn'
 import { generateAdnImageBlob } from '../lib/adnImage'
 import { joinNames } from '../lib/joinNames'
-import { buildProgressionSeries } from '../lib/scoreProgression'
+import { buildProgressionSeries, evalProgressionAt, type ProgressionPoint } from '../lib/scoreProgression'
 import { shareBlob } from '../lib/shareBlob'
 import { placeMatchstick, TALLY_SEGMENTS, TALLY_SIZE } from '../lib/tally'
 import { TARGET_SCORE } from '../types'
@@ -359,6 +359,9 @@ function Sticks({ count }: { count: number }) {
   )
 }
 
+// Lo que ocupa "Acá perdían 22 a 14" en el gráfico.
+const LABEL_WIDTH = 158
+
 function Comeback({ comeback, self }: { comeback: AdnComeback; self: boolean }) {
   const { match: m, side, mine, theirs, atSeconds } = comeback
   const rivalSide = side === 'A' ? 'B' : 'A'
@@ -374,10 +377,16 @@ function Comeback({ comeback, self }: { comeback: AdnComeback; self: boolean }) 
   const duration = Math.max(1, m.duration_seconds ?? 0, ...m.score_events.map((e) => e.atSeconds))
   const x = (t: number) => (t / duration) * width
   const y = (v: number) => height - 8 - (v / TARGET_SCORE) * (height - 24)
-  const line = (team: 'A' | 'B') => buildProgressionSeries(m.score_events, team, duration).map((p) => `${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ')
-  // Su línea solo sube: a la derecha y abajo del punto siempre hay lugar,
-  // salvo que el punto esté muy a la derecha.
-  const early = atSeconds / duration < 0.5
+  // La línea sube en diagonal de un punto al siguiente, pero en el peor momento
+  // todavía no había sumado el que viene: sin ese punto, la marca queda en el aire.
+  const ours = buildProgressionSeries(m.score_events, side, duration)
+  const after = ours.findIndex((p) => p.v > mine)
+  ours.splice(after === -1 ? ours.length : after, 0, { t: atSeconds, v: mine })
+  const path = (points: ProgressionPoint[]) => points.map((p) => `${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ')
+  // El cartel va abajo del punto, corrido para que entre. La línea solo sube:
+  // estando abajo de donde empieza el cartel, no lo pisa en ningún lado.
+  const labelX = Math.min(x(atSeconds) + 12, width - LABEL_WIDTH)
+  const labelY = Math.min(y(0) - 8, Math.max(y(mine) + 27, y(evalProgressionAt(ours, (Math.max(0, labelX) / width) * duration)) + 22))
 
   return (
     <>
@@ -398,10 +407,10 @@ function Comeback({ comeback, self }: { comeback: AdnComeback; self: boolean }) 
               )}
             </g>
           ))}
-          <polyline points={line(rivalSide)} stroke="#a5302a" strokeWidth="4.5" />
-          <polyline points={line(side)} stroke="#b07d12" strokeWidth="6.5" />
+          <polyline points={path(buildProgressionSeries(m.score_events, rivalSide, duration))} stroke="#a5302a" strokeWidth="4.5" />
+          <polyline points={path(ours)} stroke="#b07d12" strokeWidth="6.5" />
           <circle cx={x(atSeconds)} cy={y(mine)} r="8" fill="#fdf6e6" stroke="#b07d12" strokeWidth="4.5" />
-          <text x={early ? x(atSeconds) + 14 : width} y={early ? Math.min(y(0) - 8, y(mine) + 26) : y(0) - 8} textAnchor={early ? 'start' : 'end'}>
+          <text x={labelX} y={labelY}>
             Acá {was} {theirs} a {mine}
           </text>
         </svg>
