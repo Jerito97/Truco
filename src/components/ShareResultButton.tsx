@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ShareIcon } from './icons'
 import { ShareVariantPicker } from './ShareVariantPicker'
 import { availableShareVariants, generateShareImageBlob } from '../lib/shareImage'
+import { shareBlob } from '../lib/shareBlob'
 import type { ShareableMatch, ShareVariant } from '../lib/shareImage'
 
 interface ReadyImage {
@@ -69,21 +70,8 @@ export function ShareResultButton({
   const share = async (variant: ShareVariant) => {
     const image = images[variant]
     if (!image) return
-    const file = new File([image.blob], 'osobuco-resultado.jpg', { type: 'image/jpeg' })
-    const shareData = { files: [file], title: 'Osobuco', text: shareText }
     try {
-      if (navigator.canShare?.(shareData)) {
-        await navigator.share(shareData)
-      } else {
-        const url = URL.createObjectURL(image.blob)
-        const a = document.createElement('a')
-        a.href = url
-        a.download = file.name
-        document.body.appendChild(a)
-        a.click()
-        a.remove()
-        setTimeout(() => URL.revokeObjectURL(url), 10000)
-      }
+      await shareBlob(image.blob, 'osobuco-resultado.jpg', shareText)
       close()
     } catch {
       // Canceló el menú de compartir: el selector queda abierto, por si quería

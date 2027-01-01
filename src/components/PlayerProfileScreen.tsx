@@ -3,6 +3,8 @@ import type { User } from '../types'
 import { useMatches } from '../state/useMatches'
 import { useStreaks } from '../state/useStreaks'
 import { buildEloEvolution, currentSeasonMatches } from '../lib/eloEvolution'
+import { computeAdn, GENES } from '../lib/adn'
+import { AdnCard } from './AdnCard'
 import {
   computePicaPicaMatchRecord,
   computePicaPicaMatchRecordFromDuels,
@@ -97,6 +99,7 @@ export function PlayerProfileScreen({
 }) {
   useScrollToTop()
   const { matches } = useMatches(player.id, 0)
+  const adn = useMemo(() => (matches ? computeAdn(matches, player.id) : null), [matches, player.id])
   const streaks = useStreaks(player.id, 0)
   const rivalStats = useMemo(() => (matches ? computeRivalStats(matches, player.id) : null), [matches, player.id])
   const picaPicaMatchRecord = useMemo(
@@ -125,9 +128,16 @@ export function PlayerProfileScreen({
             visual va para las tarjetas de estadísticas de abajo. */}
         <div className="flex items-center gap-4 pt-1">
           <PlayerCoin name={player.name} />
-          <h3 className="font-poster text-[26px] leading-tight truncate flex-1 min-w-0" style={{ color: 'var(--color-paper-50)' }}>
-            {player.name}
-          </h3>
+          <div className="flex-1 min-w-0">
+            <h3 className="font-poster text-[26px] leading-tight truncate" style={{ color: 'var(--color-paper-50)' }}>
+              {player.name}
+            </h3>
+            {adn && (
+              <p className="text-sm font-bold truncate" style={{ color: GENES[adn.top].color }}>
+                {GENES[adn.top].title}
+              </p>
+            )}
+          </div>
           {streaks &&
             (streaks.tier == null ? (
               <span className="text-xs opacity-60 shrink-0">En calibración</span>
@@ -135,6 +145,8 @@ export function PlayerProfileScreen({
               <TierTag tier={streaks.tier} previousTier={streaks.previousTier} />
             ))}
         </div>
+
+        {matches && played > 0 && <AdnCard player={player} viewer={currentUser} matches={matches} adn={adn} />}
 
         {currentUser.id !== player.id && <HeadToHeadCard currentUser={currentUser} player={player} />}
 

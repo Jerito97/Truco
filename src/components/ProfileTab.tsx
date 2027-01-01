@@ -3,6 +3,8 @@ import type { User } from '../types'
 import { useMatches } from '../state/useMatches'
 import { useStreaks } from '../state/useStreaks'
 import { buildEloEvolution, currentSeasonMatches } from '../lib/eloEvolution'
+import { computeAdn, GENES } from '../lib/adn'
+import { AdnCard } from './AdnCard'
 import { PencilIcon } from './icons'
 import { PlayerCoin } from './PlayerCoin'
 import {
@@ -27,6 +29,7 @@ export function ProfileTab({
   const [renameError, setRenameError] = useState<string | null>(null)
   const [renaming, setRenaming] = useState(false)
   const { matches } = useMatches(user.id, 0)
+  const adn = useMemo(() => (matches ? computeAdn(matches, user.id) : null), [matches, user.id])
   const streaks = useStreaks(user.id, 0)
   const rivalStats = useMemo(() => (matches ? computeRivalStats(matches, user.id) : null), [matches, user.id])
   const picaPicaMatchRecord = useMemo(() => (matches ? computePicaPicaMatchRecord(matches, user.id) : null), [matches, user.id])
@@ -103,6 +106,11 @@ export function ProfileTab({
               {renameError}
             </p>
           )}
+          {adn && (
+            <p className="text-sm font-bold truncate" style={{ color: GENES[adn.top].color }}>
+              {GENES[adn.top].title}
+            </p>
+          )}
           {since && <p className="text-xs opacity-60 truncate">Jugando desde {since}</p>}
         </div>
         {streaks &&
@@ -112,6 +120,8 @@ export function ProfileTab({
             <TierTag tier={streaks.tier} previousTier={streaks.previousTier} />
           ))}
       </div>
+
+      {matches && <AdnCard player={user} viewer={user} matches={matches} adn={adn} />}
 
       <PlayerStatBlocks
         played={played}
