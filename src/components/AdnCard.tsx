@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react'
 import type { FinishedMatch, User } from '../types'
 import { ADN_MIN_MATCHES, computeVersus, helixColors, type Adn } from '../lib/adn'
+import { joinNames } from '../lib/joinNames'
+import { firstPlaceYears, seasonPlaces } from '../lib/podiums'
+import { usePodiums } from '../state/usePodiums'
 import { AdnHelix } from './AdnHelix'
 import { AdnStory } from './AdnStory'
 import { TallyGroup } from './MatchstickGroup'
@@ -22,6 +25,9 @@ export function AdnCard({
   const self = player.id === viewer.id
   const colors = useMemo(() => (adn ? helixColors(adn.mix) : null), [adn])
   const versus = useMemo(() => (self ? null : computeVersus(matches, player.id, viewer.id)), [self, matches, player.id, viewer.id])
+  const podiums = usePodiums(viewer.id)
+  const places = useMemo(() => seasonPlaces(podiums ?? [], player.id), [podiums, player.id])
+  const firsts = firstPlaceYears(places)
   const missing = ADN_MIN_MATCHES - matches.length
   const title = self ? 'Tu ADN' : `El ADN de ${player.name}`
 
@@ -32,6 +38,7 @@ export function AdnCard({
         <h3 className="font-poster text-2xl leading-tight break-words" style={{ color: 'var(--color-paper-50)' }}>
           {title}
         </h3>
+        {firsts.length > 0 && <p className="adn-primero">1° en {joinNames(firsts.map(String))}</p>}
         {adn ? (
           <>
             <p className="text-sm opacity-75 mt-2">
@@ -53,7 +60,7 @@ export function AdnCard({
           </>
         )}
       </div>
-      {open && adn && <AdnStory adn={adn} playerId={player.id} name={player.name} self={self} viewerName={viewer.name} versus={versus} onClose={() => setOpen(false)} />}
+      {open && adn && <AdnStory adn={adn} playerId={player.id} name={player.name} self={self} viewerName={viewer.name} versus={versus} places={places} onClose={() => setOpen(false)} />}
     </div>
   )
 }

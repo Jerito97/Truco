@@ -3,7 +3,7 @@ import { getPool } from './_lib/db.js'
 import { INITIAL_ELO, roundElo } from './_lib/elo.js'
 import { ensureSchema } from './_lib/ensureSchema.js'
 import { getUserGroupId } from './_lib/requireAdmin.js'
-import { computeFunFacts, computeSeasonSummary, type SeasonEloRow, type SeasonMatchRow } from './_lib/season.js'
+import { computeFunFacts, computePodium, computeSeasonSummary, type SeasonEloRow, type SeasonMatchRow } from './_lib/season.js'
 import { seasonStarted } from './_lib/seasonStarted.js'
 import { seasonStart, seasonYearOf } from './_lib/seasonYear.js'
 import { UUID_RE } from './_lib/validation.js'
@@ -37,6 +37,83 @@ export function computeBestStreaks(matchRows: StreakMatchRow[], playerIds: strin
   return streaks
 }
 
+async function closedSeasons(pool: ReturnType<typeof getPool>, groupId: string): Promise<number[]> {
+  const result = await pool.query<{ year: number }>(
+    `select distinct extract(year from played_at at time zone 'America/Argentina/Buenos_Aires')::int as year
+     from matches
+     where group_id = $1 and played_at < $2
+     order by year desc`,
+    [groupId, seasonStart(seasonYearOf(new Date())).toISOString()],
+  )
+  return result.rows.map((r) => r.year)
+}
+
+// Los partidos y el Elo de una temporada de un grupo, del más viejo al más nuevo.
+async function loadSeason(pool: ReturnType<typeof getPool>, groupId: string, year: number) {
+  const start = seasonStart(year).toISOString()
+  const end = seasonStart(year + 1).toISOString()
+
+  const matchesResult = await pool.query<{
+    id: string
+    team_a_player_ids: string[]
+    team_b_player_ids: string[]
+    team_a_player_names: string[]
+    team_b_player_names: string[]
+    winner: 'A' | 'B'
+    score_a: number
+    score_b: number
+    pica_pica_rounds: SeasonMatchRow['picaPicaRounds']
+    played_at: string
+    duration_seconds: number | null
+  }>(
+    `select id, team_a_player_ids, team_b_player_ids, team_a_player_names, team_b_player_names,
+            winner, score_a, score_b, pica_pica_rounds, played_at, duration_seconds
+     from matches
+     where group_id = $1 and played_at >= $2 and played_at < $3
+     order by played_at asc, id asc`,
+    [groupId, start, end],
+  )
+  const eloRowsResult = await pool.query<{
+    match_id: string
+    user_id: string
+    elo_before: number
+    elo_team_delta: number
+    elo_pica_delta: number
+    elo_after: number
+  }>(
+    `select me.match_id, me.user_id, me.elo_before, me.elo_team_delta, me.elo_pica_delta, me.elo_after
+     from match_elo me
+     join matches m on m.id = me.match_id
+     where m.group_id = $1 and m.played_at >= $2 and m.played_at < $3`,
+    [groupId, start, end],
+  )
+  const matches: SeasonMatchRow[] = matchesResult.rows.map((m) => ({
+    id: m.id,
+    teamAPlayerIds: m.team_a_player_ids,
+    teamBPlayerIds: m.team_b_player_ids,
+    teamAPlayerNames: m.team_a_player_names,
+    teamBPlayerNames: m.team_b_player_names,
+    winner: m.winner,
+    scoreA: m.score_a,
+    scoreB: m.score_b,
+    picaPicaRounds: m.pica_pica_rounds,
+    // pg devuelve las columnas timestamptz como Date, no como string: hay
+    // que normalizarlas acá porque computeSeasonSummary compara playedAt
+    // con localeCompare (espera string).
+    playedAt: new Date(m.played_at).toISOString(),
+    durationSeconds: m.duration_seconds,
+  }))
+  const eloRows: SeasonEloRow[] = eloRowsResult.rows.map((r) => ({
+    matchId: r.match_id,
+    userId: r.user_id,
+    eloBefore: r.elo_before,
+    eloTeamDelta: r.elo_team_delta,
+    eloPicaDelta: r.elo_pica_delta,
+    eloAfter: r.elo_after,
+  }))
+  return { start, end, matches, eloRows }
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'GET') {
     res.status(405).json({ error: 'Method not allowed' })
@@ -61,14 +138,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // de Temporadas (lista aparte en vez de un endpoint nuevo por el tope de
   // 12 funciones serverless de Vercel Hobby).
   if (req.query.seasons === '1') {
-    const result = await pool.query<{ year: number }>(
-      `select distinct extract(year from played_at at time zone 'America/Argentina/Buenos_Aires')::int as year
-       from matches
-       where group_id = $1 and played_at < $2
-       order by year desc`,
-      [groupId, seasonStart(seasonYearOf(new Date())).toISOString()],
+    res.status(200).json(await closedSeasons(pool, groupId))
+    return
+  }
+
+  // ?podiums=1: los tres primeros de cada temporada cerrada, para el perfil.
+  if (req.query.podiums === '1') {
+    const [years, users] = await Promise.all([
+      closedSeasons(pool, groupId),
+      pool.query<{ id: string; name: string }>('select id, name from users where group_id = $1', [groupId]),
+    ])
+    const podiums = await Promise.all(
+      years.map(async (year) => {
+        const { matches, eloRows } = await loadSeason(pool, groupId, year)
+        return { year, ...computePodium(computeSeasonSummary(matches, eloRows, users.rows).standings) }
+      }),
     )
-    res.status(200).json(result.rows.map((r) => r.year))
+    res.status(200).json(podiums)
     return
   }
 
@@ -78,72 +164,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const seasonParam = typeof req.query.season === 'string' ? req.query.season : ''
   if (/^\d{4}$/.test(seasonParam)) {
     const year = Number(seasonParam)
-    const start = seasonStart(year).toISOString()
-    const end = seasonStart(year + 1).toISOString()
     const seasonUserId = UUID_RE.test(userId) ? userId : undefined
-
-    const matchesResult = await pool.query<{
-      id: string
-      team_a_player_ids: string[]
-      team_b_player_ids: string[]
-      team_a_player_names: string[]
-      team_b_player_names: string[]
-      winner: 'A' | 'B'
-      score_a: number
-      score_b: number
-      pica_pica_rounds: SeasonMatchRow['picaPicaRounds']
-      played_at: string
-      duration_seconds: number | null
-    }>(
-      `select id, team_a_player_ids, team_b_player_ids, team_a_player_names, team_b_player_names,
-              winner, score_a, score_b, pica_pica_rounds, played_at, duration_seconds
-       from matches
-       where group_id = $1 and played_at >= $2 and played_at < $3
-       order by played_at asc, id asc`,
-      [groupId, start, end],
-    )
-    const eloRowsResult = await pool.query<{
-      match_id: string
-      user_id: string
-      elo_before: number
-      elo_team_delta: number
-      elo_pica_delta: number
-      elo_after: number
-    }>(
-      `select me.match_id, me.user_id, me.elo_before, me.elo_team_delta, me.elo_pica_delta, me.elo_after
-       from match_elo me
-       join matches m on m.id = me.match_id
-       where m.group_id = $1 and m.played_at >= $2 and m.played_at < $3`,
-      [groupId, start, end],
-    )
+    const { start, end, matches, eloRows } = await loadSeason(pool, groupId, year)
     const usersResult = await pool.query<{ id: string; name: string }>('select id, name from users where group_id = $1', [
       groupId,
     ])
-
-    const matches: SeasonMatchRow[] = matchesResult.rows.map((m) => ({
-      id: m.id,
-      teamAPlayerIds: m.team_a_player_ids,
-      teamBPlayerIds: m.team_b_player_ids,
-      teamAPlayerNames: m.team_a_player_names,
-      teamBPlayerNames: m.team_b_player_names,
-      winner: m.winner,
-      scoreA: m.score_a,
-      scoreB: m.score_b,
-      picaPicaRounds: m.pica_pica_rounds,
-      // pg devuelve las columnas timestamptz como Date, no como string: hay
-      // que normalizarlas acá porque computeSeasonSummary compara playedAt
-      // con localeCompare (espera string).
-      playedAt: new Date(m.played_at).toISOString(),
-      durationSeconds: m.duration_seconds,
-    }))
-    const eloRows: SeasonEloRow[] = eloRowsResult.rows.map((r) => ({
-      matchId: r.match_id,
-      userId: r.user_id,
-      eloBefore: r.elo_before,
-      eloTeamDelta: r.elo_team_delta,
-      eloPicaDelta: r.elo_pica_delta,
-      eloAfter: r.elo_after,
-    }))
 
     const summary = computeSeasonSummary(matches, eloRows, usersResult.rows, seasonUserId)
     // Los datos curiosos (pantalla aparte) salen de los mismos partidos ya

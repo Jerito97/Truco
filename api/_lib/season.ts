@@ -197,6 +197,13 @@ function standingAfter(matches: SeasonMatchRow[], eloRowsByMatch: Map<string, Se
   return { eloByUser, peakByUser, tierByUser: new Map(tiers.map((t) => [t.userId, t.tier])) }
 }
 
+// Los tres primeros y entre cuántos. Quien jugó menos de CALIBRATION_GAMES en
+// el año no ocupa puesto ni cuenta.
+export function computePodium(standings: SeasonStanding[]): { of: number; top: { userId: string; name: string; elo: number }[] } {
+  const ranked = standings.filter((s) => !s.calibrating)
+  return { of: ranked.length, top: ranked.slice(0, 3).map(({ userId, name, elo }) => ({ userId, name, elo })) }
+}
+
 // El llamador garantiza que matches venga ordenado cronológicamente
 // ascendente (mismo contrato que recomputeEloHistory): varios cálculos de
 // acá (standings, evolución) dependen de ese orden.

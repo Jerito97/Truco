@@ -20,9 +20,11 @@ import { buildProgressionSeries, evalProgressionAt, type ProgressionPoint } from
 import { shareBlob } from '../lib/shareBlob'
 import { TARGET_SCORE } from '../types'
 import { AdnHelix } from './AdnHelix'
+import type { SeasonPlace } from '../lib/podiums'
 import { buildOwnScene } from './AdnOwnScene'
 import { buildFirstScene, buildPeakScene, buildScoresScene } from './AdnHistoryScenes'
 import { Big, Coin, Sticks, type AdnScene } from './AdnPieces'
+import { buildSeasonScene } from './AdnSeasonScene'
 import { ShareIcon } from './icons'
 
 // Solo entran las pantallas que tienen algo para contar: a quien nunca jugó
@@ -34,6 +36,7 @@ export function buildAdnScenes({
   self,
   viewerName,
   versus,
+  places,
   onRestart,
 }: {
   adn: Adn
@@ -43,6 +46,7 @@ export function buildAdnScenes({
   self: boolean
   viewerName: string
   versus: AdnVersus | null
+  places: SeasonPlace[]
   onRestart: () => void
 }): AdnScene[] {
   const colors = helixColors(adn.mix)
@@ -177,6 +181,8 @@ export function buildAdnScenes({
 
   if (secondOwn) scenes.push(secondOwn)
   if (adn.peak) scenes.push(buildPeakScene(adn.peak, { self }))
+  const season = buildSeasonScene(places, seed, { self, say })
+  if (season) scenes.push(season)
 
   scenes.push(
     {

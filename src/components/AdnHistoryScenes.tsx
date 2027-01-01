@@ -2,6 +2,7 @@ import { INITIAL_ELO } from '../../api/_lib/elo'
 import { seasonYearOf } from '../../api/_lib/seasonYear'
 import type { AdnFirst, AdnPeak, AdnScores } from '../lib/adn'
 import { firstPhrases, losePhrases, winPhrases, type Phrase } from '../lib/adnPhrases'
+import { eloText } from '../lib/eloText'
 import { joinNames } from '../lib/joinNames'
 import { Big, Coin, type AdnScene } from './AdnPieces'
 
@@ -22,8 +23,6 @@ const YEAR_MS = 365 * 24 * 3600 * 1000
 function fullDayText(date: string): string {
   return Date.now() - Date.parse(date) > YEAR_MS ? `${dayText(date)} de ${seasonYearOf(date)}` : dayText(date)
 }
-
-const eloText = (elo: number) => String(elo).replace(/\B(?=(\d{3})+$)/g, '.')
 
 export function buildFirstScene(first: AdnFirst, name: string, { self, say }: Voice): AdnScene {
   const { partners, rivals, won, mine, theirs } = first

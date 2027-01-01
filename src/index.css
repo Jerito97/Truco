@@ -478,6 +478,66 @@ body::before {
   display: flex;
   gap: 12px;
 }
+/* La marca de quien salió primero, en la tarjeta del perfil. */
+.adn-primero {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 3px 11px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #2a1a0c;
+  background: linear-gradient(#f0cb62, #cb9b24);
+}
+.adn-podio {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.adn-podio > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+.adn-podio .adn-moneda {
+  width: min(64px, 9dvh);
+  font-size: min(29px, 4dvh);
+  box-shadow: 0 0 0 4px #e0b23f;
+}
+.adn-podio small {
+  max-width: 100%;
+  margin: 9px 0 7px;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.adn-podio > div > span.font-poster {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  border-radius: 10px 10px 0 0;
+  font-size: min(34px, 5dvh);
+  color: #f5e8cc;
+  background: linear-gradient(#5e3d15, #2c190a);
+}
+.adn-podio .adn-hoy > span.font-poster {
+  background: linear-gradient(#c5433a, #7c1c17);
+}
+.adn-escalon-1 > span.font-poster {
+  height: min(215px, 20dvh);
+}
+.adn-escalon-2 > span.font-poster {
+  height: min(150px, 14dvh);
+}
+.adn-escalon-3 > span.font-poster {
+  height: min(95px, 9dvh);
+}
 /* Los equipos del primer partido: monedas con su nombre abajo. */
 .adn-equipos {
   display: flex;

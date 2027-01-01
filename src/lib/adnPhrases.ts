@@ -116,6 +116,10 @@ export const COMEBACK_PHRASES: Phrase[] = [
   'El que nadie vio venir',
 ]
 
+// ---------- Primer puesto ----------
+
+export const FIRST_PLACE_PHRASES: Phrase[] = ['Que lo vengan a buscar.', 'El resto, a mirar desde abajo.', 'Y que conste en actas.']
+
 // ---------- Título ----------
 
 export const VERDICT_PHRASES: ((played: number, name: string) => Phrase)[] = [
