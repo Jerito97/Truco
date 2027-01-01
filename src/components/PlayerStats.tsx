@@ -2,24 +2,10 @@ import type { ReactNode } from 'react'
 import type { FinishedMatch } from '../types'
 import type { Tier } from '../../api/_lib/tier'
 import { INITIAL_ELO } from '../../api/_lib/elo'
+import { isMyDuel, picaPicaResult } from '../../api/_lib/matchGenes'
 import { EloEvolutionChart } from './EloEvolutionChart'
 import { currentElo, peakElo, type EloEvolutionPoint } from '../lib/eloEvolution'
 import { FlameIcon } from './icons'
-
-function isMyDuel(
-  duel: { aId?: string; bId?: string; aName: string; bName: string },
-  userId: string,
-  aIdx: number,
-  bIdx: number,
-  teamANames: string[],
-  teamBNames: string[],
-): 'A' | 'B' | null {
-  const isA = duel.aId !== undefined ? duel.aId === userId : aIdx !== -1 && duel.aName === teamANames[aIdx]
-  const isB = duel.bId !== undefined ? duel.bId === userId : bIdx !== -1 && duel.bName === teamBNames[bIdx]
-  if (isA) return 'A'
-  if (isB) return 'B'
-  return null
-}
 
 // Los duelos guardados antes de que empezáramos a persistir aId/bId no
 // tienen el id del rival, solo su nombre de aquel momento. Pero el partido
@@ -43,31 +29,12 @@ export function computePicaPicaMatchRecord(
   matches: FinishedMatch[],
   userId: string,
 ): { played: number; won: number; drawn: number; lost: number } {
-  let won = 0
-  let drawn = 0
-  let lost = 0
+  const count = { won: 0, drawn: 0, lost: 0 }
   for (const m of matches) {
-    const aIdx = m.team_a_player_ids.indexOf(userId)
-    const bIdx = m.team_b_player_ids.indexOf(userId)
-    let myTotal = 0
-    let rivalTotal = 0
-    let playedAny = false
-    for (const round of m.pica_pica_rounds) {
-      for (const duel of round.duels) {
-        const side = isMyDuel(duel, userId, aIdx, bIdx, m.team_a_player_names, m.team_b_player_names)
-        if (!side) continue
-        if (duel.scoreA === 0 && duel.scoreB === 0) continue
-        playedAny = true
-        myTotal += side === 'A' ? duel.scoreA : duel.scoreB
-        rivalTotal += side === 'A' ? duel.scoreB : duel.scoreA
-      }
-    }
-    if (!playedAny) continue
-    if (myTotal > rivalTotal) won += 1
-    else if (myTotal < rivalTotal) lost += 1
-    else drawn += 1
+    const result = picaPicaResult(m, userId)
+    if (result) count[result] += 1
   }
-  return { played: won + drawn + lost, won, drawn, lost }
+  return { played: count.won + count.drawn + count.lost, ...count }
 }
 
 export interface PicaPicaDuelEntry {

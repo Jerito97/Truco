@@ -1,4 +1,3 @@
-import { GENES } from './adn'
 import { wantedReward, wantedRows, type AdnImageData } from './adnImageData'
 import { drawTable, drawText, fitFont, HEIGHT, poster, sans, WIDTH, type Assets } from './shareImage'
 
@@ -12,7 +11,7 @@ const H = HEIGHT - Y * 2
 
 // Un cartel de "Se busca" en papel viejo, clavado en la madera.
 export function drawWanted(ctx: CanvasRenderingContext2D, assets: Assets, data: AdnImageData) {
-  const { adn, name } = data
+  const { title, name } = data
   drawTable(ctx, assets)
   drawPaper(ctx)
   const center = WIDTH / 2
@@ -24,7 +23,7 @@ export function drawWanted(ctx: CanvasRenderingContext2D, assets: Assets, data: 
   drawPortrait(ctx, center, Y + 558)
 
   text(name, Y + 928, fitFont(ctx, name, inner, 128, 54, poster))
-  const alias = `Alias “${GENES[adn.top].title}”`
+  const alias = `Alias “${title}”`
   text(alias, Y + 1000, fitFont(ctx, alias, inner, 52, 30, (px) => sans(px, 600)), RUST)
 
   const rows = wantedRows(data)

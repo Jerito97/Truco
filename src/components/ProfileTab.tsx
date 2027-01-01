@@ -3,7 +3,9 @@ import type { User } from '../types'
 import { useMatches } from '../state/useMatches'
 import { useStreaks } from '../state/useStreaks'
 import { buildEloEvolution, currentSeasonMatches } from '../lib/eloEvolution'
-import { computeAdn, GENES } from '../lib/adn'
+import { computeAdn } from '../lib/adn'
+import { titleView } from '../lib/adnTitles'
+import { useAdnTitle } from '../state/useAdnTitle'
 import { AdnCard } from './AdnCard'
 import { PencilIcon } from './icons'
 import { PlayerCoin } from './PlayerCoin'
@@ -30,6 +32,8 @@ export function ProfileTab({
   const [renaming, setRenaming] = useState(false)
   const { matches } = useMatches(user.id, 0)
   const adn = useMemo(() => (matches ? computeAdn(matches, user.id) : null), [matches, user.id])
+  const given = useAdnTitle(user.id, user.id)
+  const title = useMemo(() => (adn ? titleView(given ?? null, adn, user.name) : null), [adn, given, user.name])
   const streaks = useStreaks(user.id, 0)
   const rivalStats = useMemo(() => (matches ? computeRivalStats(matches, user.id) : null), [matches, user.id])
   const picaPicaMatchRecord = useMemo(() => (matches ? computePicaPicaMatchRecord(matches, user.id) : null), [matches, user.id])
@@ -106,9 +110,10 @@ export function ProfileTab({
               {renameError}
             </p>
           )}
-          {adn && (
-            <p className="text-sm font-bold truncate" style={{ color: GENES[adn.top].color }}>
-              {GENES[adn.top].title}
+          {title && (
+            <p className="text-sm font-bold truncate" style={{ color: title.color }}>
+              {/* Mientras carga queda el lugar, así no aparece uno y después otro. */}
+              {given === undefined ? '\u00a0' : title.title}
             </p>
           )}
           {since && <p className="text-xs opacity-60 truncate">Jugando desde {since}</p>}
@@ -121,7 +126,7 @@ export function ProfileTab({
           ))}
       </div>
 
-      {matches && <AdnCard player={user} viewer={user} matches={matches} adn={adn} />}
+      {matches && <AdnCard player={user} viewer={user} matches={matches} adn={adn} title={title} />}
 
       <PlayerStatBlocks
         played={played}

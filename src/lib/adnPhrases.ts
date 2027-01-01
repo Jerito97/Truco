@@ -1,4 +1,4 @@
-import type { GeneId } from './adn'
+import type { GeneId } from '../../api/_lib/matchGenes'
 
 // Las frases del ADN. Cada una viene para el dueño ("vos") y para los demás;
 // si es igual para los dos, va una sola. Cada persona cae siempre en la misma

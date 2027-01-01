@@ -42,7 +42,7 @@ export async function generateAdnImageBlob(id: AdnImageId, data: AdnImageData): 
 
 // En el mismo formato historia que la del
 // resultado: la hélice arriba y abajo quién es y de qué está hecho.
-function drawDna(ctx: CanvasRenderingContext2D, assets: Assets, { adn, name }: AdnImageData) {
+function drawDna(ctx: CanvasRenderingContext2D, assets: Assets, { adn, title, name }: AdnImageData) {
   drawTable(ctx, assets)
 
   const width = WIDTH - MARGIN * 2
@@ -60,9 +60,8 @@ function drawDna(ctx: CanvasRenderingContext2D, assets: Assets, { adn, name }: A
     drawText(ctx, label, x + 138, y, { font: sans(36, 600), color, align: 'left' })
   })
 
-  const words = GENES[adn.top].title
   ctx.font = poster(168)
-  const lines = wrapBalanced(words, width, (s) => ctx.measureText(s).width)
+  const lines = wrapBalanced(title, width, (s) => ctx.measureText(s).width)
   const lineH = 176
   const titleTop = genesTop - 130 - lineH * (lines.length - 1)
   // La hélice llega hasta donde empieza el texto.

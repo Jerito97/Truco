@@ -3,6 +3,7 @@ import { eloText } from './eloText'
 
 export interface AdnImageData {
   adn: Adn
+  title: string
   name: string
   // Los años en los que salió primero.
   firsts: number[]

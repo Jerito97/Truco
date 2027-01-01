@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FinishedMatch, ScoreEvent } from '../types'
-import { computeAdn, computeOwn, computePeak, computeScores, computeVersus, helixColors, matchGenes, toPercentages, worstMoment, GENES } from './adn'
+import { computeAdn, computeOwn, computePeak, computeScores, computeVersus, helixColors, toPercentages, GENES } from './adn'
+import { matchGenes, worstMoment } from '../../api/_lib/matchGenes'
 import { hoursLine } from '../components/AdnScenes'
 import { longText } from '../components/AdnOwnScene'
 import { nemesisPhrases, pickPhrase } from './adnPhrases'

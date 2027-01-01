@@ -1,4 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
+import { assignTitles, type TitleMatch } from './_lib/adnTitles.js'
 import { getPool } from './_lib/db.js'
 import { INITIAL_ELO, roundElo } from './_lib/elo.js'
 import { ensureSchema } from './_lib/ensureSchema.js'
@@ -114,6 +115,19 @@ async function loadSeason(pool: ReturnType<typeof getPool>, groupId: string, yea
   return { start, end, matches, eloRows }
 }
 
+async function loadPodiums(pool: ReturnType<typeof getPool>, groupId: string) {
+  const [years, users] = await Promise.all([
+    closedSeasons(pool, groupId),
+    pool.query<{ id: string; name: string }>('select id, name from users where group_id = $1', [groupId]),
+  ])
+  return Promise.all(
+    years.map(async (year) => {
+      const { matches, eloRows } = await loadSeason(pool, groupId, year)
+      return { year, ...computePodium(computeSeasonSummary(matches, eloRows, users.rows).standings) }
+    }),
+  )
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'GET') {
     res.status(405).json({ error: 'Method not allowed' })
@@ -144,17 +158,39 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   // ?podiums=1: los tres primeros de cada temporada cerrada, para el perfil.
   if (req.query.podiums === '1') {
-    const [years, users] = await Promise.all([
-      closedSeasons(pool, groupId),
-      pool.query<{ id: string; name: string }>('select id, name from users where group_id = $1', [groupId]),
+    res.status(200).json(await loadPodiums(pool, groupId))
+    return
+  }
+
+  // ?titles=1: el título del ADN de cada uno. Se reparten entre todo el grupo,
+  // así que no se pueden calcular en el celular con los partidos de uno solo.
+  if (req.query.titles === '1') {
+    const [matches, elo, podiums] = await Promise.all([
+      pool.query<Omit<TitleMatch, 'elo'> & { id: string }>(
+        `select id, team_a_player_ids, team_b_player_ids, team_a_player_names, team_b_player_names, winner,
+                score_a, score_b, pica_pica_rounds, score_events, played_at, duration_seconds
+         from matches where group_id = $1
+         order by played_at asc, id asc`,
+        [groupId],
+      ),
+      pool.query<{ match_id: string; user_id: string; elo_before: number }>(
+        `select me.match_id, me.user_id, me.elo_before
+         from match_elo me join matches m on m.id = me.match_id
+         where m.group_id = $1`,
+        [groupId],
+      ),
+      loadPodiums(pool, groupId),
     ])
-    const podiums = await Promise.all(
-      years.map(async (year) => {
-        const { matches, eloRows } = await loadSeason(pool, groupId, year)
-        return { year, ...computePodium(computeSeasonSummary(matches, eloRows, users.rows).standings) }
-      }),
-    )
-    res.status(200).json(podiums)
+    const eloByMatch = new Map<string, TitleMatch['elo']>()
+    for (const { match_id, user_id, elo_before } of elo.rows) {
+      const row = { user_id, elo_before: roundElo(elo_before) }
+      const list = eloByMatch.get(match_id)
+      if (list) list.push(row)
+      else eloByMatch.set(match_id, [row])
+    }
+    const rows = matches.rows.map((m) => ({ ...m, played_at: new Date(m.played_at).toISOString(), elo: eloByMatch.get(m.id) ?? [] }))
+    const firsts = podiums.filter((p) => p.of > 1).map((p) => ({ year: p.year, userId: p.top[0].userId }))
+    res.status(200).json(assignTitles(rows, firsts))
     return
   }
 

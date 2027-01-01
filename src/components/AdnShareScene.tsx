@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { GENES } from '../lib/adn'
 import { ADN_IMAGES, generateAdnImageBlob, type AdnImageId } from '../lib/adnImage'
 import type { AdnImageData } from '../lib/adnImageData'
 import { shareBlob } from '../lib/shareBlob'
@@ -33,7 +32,7 @@ export function ShareScene({ data, self, onRestart }: { data: AdnImageData; self
     }
   }, [data])
 
-  const title = GENES[data.adn.top].title
+  const { title } = data
   const image = images[id]
   const ready = image && image !== 'falla' ? image : null
   const share = async () => {
